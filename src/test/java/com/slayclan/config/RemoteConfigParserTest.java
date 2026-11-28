@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -278,8 +279,7 @@ public class RemoteConfigParserTest
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
 		assertEquals(List.of("listed", "nested"), ids(config.getTasks()));
-		assertNull(config.getTasks().get(0).getDescription());
-		assertNull(config.getTasks().get(1).getDescription());
+		assertEquals(Arrays.asList(null, null), descriptions(config.getTasks()));
 		assertEquals(100, config.getTasks().get(1).getPoints());
 	}
 
@@ -295,10 +295,7 @@ public class RemoteConfigParserTest
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
 		assertEquals(List.of("letters", "fraction", "list", "whole"), ids(config.getTasks()));
-		assertEquals(0, config.getTasks().get(0).getOrder());
-		assertEquals(0, config.getTasks().get(1).getOrder());
-		assertEquals(0, config.getTasks().get(2).getOrder());
-		assertEquals(6, config.getTasks().get(3).getOrder());
+		assertEquals(List.of(0, 0, 0, 6), orders(config.getTasks()));
 	}
 
 	@Test
@@ -337,11 +334,8 @@ public class RemoteConfigParserTest
 
 		assertEquals(List.of("cox"), ids(config.getTasks()));
 		assertEquals(List.of("one-of-us", "clan-supporter"), ids(config.getListedOnlyTasks()));
-		TaskDefinition oneOfUs = config.getListedOnlyTasks().get(0);
-		assertTrue(oneOfUs.isHandledByBot());
-		assertEquals("Social", oneOfUs.getTier());
-		assertEquals("Join your first clan event", oneOfUs.getDescription());
-		assertEquals(50, oneOfUs.getPoints());
+		assertEquals("Social | One of Us | Join your first clan event | 50 points | bot",
+			listing(config.getListedOnlyTasks().get(0)));
 	}
 
 	@Test
@@ -381,11 +375,7 @@ public class RemoteConfigParserTest
 
 		assertEquals(List.of("zulrah"), ids(config.getTasks()));
 		assertEquals(List.of("sailing-trip"), ids(config.getListedOnlyTasks()));
-		TaskDefinition sailing = config.getListedOnlyTasks().get(0);
-		assertFalse(sailing.isHandledByBot());
-		assertEquals("Sailing Trip", sailing.getName());
-		assertEquals("PvM", sailing.getTier());
-		assertEquals(100, sailing.getPoints());
+		assertEquals("PvM | Sailing Trip | null | 100 points | plugin", listing(config.getListedOnlyTasks().get(0)));
 	}
 
 	@Test
@@ -420,15 +410,12 @@ public class RemoteConfigParserTest
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
-		assertEquals(53, config.getTasks().size());
-		assertEquals(12, config.getListedOnlyTasks().size());
-		assertTrue(config.getListedOnlyTasks().stream().allMatch(TaskDefinition::isHandledByBot));
+		long handedOutByTheBot = config.getListedOnlyTasks().stream().filter(TaskDefinition::isHandledByBot).count();
+		assertEquals(List.of(53, 12, 12L, 14, 23), List.of(config.getTasks().size(), config.getListedOnlyTasks().size(),
+			handedOutByTheBot, config.tasksInTier("Social").size(), config.getRanks().size()));
 		assertEquals(List.of("Social", "PvM", "Speed-chaser", "Clogging", "Repeatable"), config.getTiers());
-		assertEquals(14, config.tasksInTier("Social").size());
-		assertEquals("one-of-us", config.tasksInTier("Social").get(5).getId());
-		assertEquals("drops", config.getAllTasks().get(64).getId());
-		assertEquals(23, config.getRanks().size());
-		assertEquals("Serenist", config.rank("Alt Account").orElseThrow().getIcon());
+		assertEquals(List.of("one-of-us", "drops", "Serenist"), List.of(config.tasksInTier("Social").get(5).getId(),
+			config.getAllTasks().get(64).getId(), config.rank("Alt Account").orElseThrow().getIcon()));
 	}
 
 	@Test
@@ -503,9 +490,8 @@ public class RemoteConfigParserTest
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
-		assertEquals(2, config.getRanks().size());
-		assertEquals("Pathfinder", config.getRanks().get(0).getName());
-		assertEquals("Adventurer", config.getRanks().get(0).getIcon());
+		assertEquals(List.of("Pathfinder: Adventurer", "Alt Account: Serenist"), config.getRanks().stream()
+			.map(rank -> rank.getName() + ": " + rank.getIcon()).collect(Collectors.toList()));
 		assertEquals("Serenist", config.rank("alt account").orElseThrow().getIcon());
 		assertFalse(config.rank("Grandmaster").isPresent());
 	}
@@ -553,5 +539,21 @@ public class RemoteConfigParserTest
 	private static List<String> ids(List<TaskDefinition> tasks)
 	{
 		return tasks.stream().map(TaskDefinition::getId).collect(Collectors.toList());
+	}
+
+	private static List<String> descriptions(List<TaskDefinition> tasks)
+	{
+		return tasks.stream().map(TaskDefinition::getDescription).collect(Collectors.toList());
+	}
+
+	private static List<Integer> orders(List<TaskDefinition> tasks)
+	{
+		return tasks.stream().map(TaskDefinition::getOrder).collect(Collectors.toList());
+	}
+
+	private static String listing(TaskDefinition task)
+	{
+		return task.getTier() + " | " + task.getName() + " | " + task.getDescription() + " | " + task.getPoints()
+			+ " points | " + (task.isHandledByBot() ? "bot" : "plugin");
 	}
 }
