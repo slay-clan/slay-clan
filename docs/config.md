@@ -16,6 +16,8 @@ The plugin reads its tasks from a JSON file hosted by the clan, for example as a
 |---|---|
 | `clanName` | The exact in-game clan name. Players logged into another clan never post |
 | `tasks` | Either a plain list of tasks, or an object grouping tasks by tier. In the grouped form a task without its own `tier` uses the group name |
+| `botTasks` | Optional. The tasks the bot hands out, in the same two forms as `tasks`, see [Tasks the plugin only lists](#tasks-the-plugin-only-lists) |
+| `ranks` | Optional. The clan ranks from the lowest to the highest, see [Ranks](#ranks) |
 | `ignoredContent` | Optional. Boss and raid names the plugin must stay silent about, for example `["Fractured Archive"]`. The name is matched against the kill count or completion message, so it silences every `KILL:` and `RAID:` task, every `CONTRACT:` task and every personal best for that content; `CA:`, `CLOG` and `DELVE` tasks are not affected, since their messages do not name the boss. Names match like triggers, ignoring case and apostrophes, and a trailing `*` matches every name starting with the rest, so `Chambers of Xeric*` also covers Challenge Mode. A single name may be written without brackets. Use it to switch new content off within minutes when its game messages turn out to post things they should not, such as a practice mode, until a plugin release handles it |
 | `pbSeasonStart` | Optional. The first day of the current PB season as `yyyy-mm-dd`, the same date staff set in the bot with `/config pb season-start`. The plugin reports a kill when it is the member's fastest at that team size since they installed the plugin; with a season set, that memory starts over at the season, so the first kill of a season is reported even when an earlier season was faster. Any change of the value starts the memory over again, so set it once per season and put an empty string between seasons, which goes back to the memory since install. Members pick a change up at their next login or within 10 minutes. The plugin does not check the format, so a mistyped date is simply a season of its own |
 
@@ -27,6 +29,8 @@ The plugin refreshes the file at login, every 10 minutes and when its settings c
 |---|---|
 | `id` | Unique identifier, required. The whole config is rejected when an id is missing or used twice. One-time tasks are remembered by this id, so do not reuse or rename ids |
 | `name` | Shown in the Discord post |
+| `description` | Optional. What the member has to do, in the clan's own words. Read for the coming side panel and not shown anywhere yet; never sent. A value that is not text is ignored |
+| `order` | Optional. The task's number within its tier on the clan's task list, a whole number; anything else is ignored. Read for the coming side panel, which will list a tier by this number, whichever of `tasks` and `botTasks` a task sits in. Tasks sharing a number, or having none (those come last), keep the order written, `tasks` before `botTasks` |
 | `trigger` | What completes the task, see below |
 | `tier` | Shown in the Discord post. Defaults to the group name |
 | `points` | Shown in the Discord post |
@@ -53,6 +57,40 @@ Names in triggers and item lists ignore case and apostrophes. A trigger or item 
 | `HOLD` | The listed items are worn or in the inventory | `items`, `required` |
 | `XP:<skill>` | Experience in that skill reaches `minXp`, for example `XP:Slayer` | `minXp` |
 | `CLOG_COUNT` | The collection log reaches `minCount` slots | `minCount` |
+
+## Tasks the plugin only lists
+
+Some tasks cannot be seen in the game, such as joining a clan event, recruiting a member or boosting the Discord server. The bot hands those out. They go in `botTasks`, with `id`, `name`, `description`, `order` and `points`, so the coming side panel can list every task of the clan. Today the plugin only reads them and shows them nowhere. It never detects or posts a task from `botTasks`, whatever else is written on it.
+
+```json
+"botTasks": {
+  "Social": [
+    { "id": "one-of-us", "name": "One of Us", "description": "Join your first clan event", "order": 6, "points": 50 }
+  ]
+}
+```
+
+Keep these tasks out of `tasks`. Plugin versions from before `botTasks` existed read every entry of `tasks` and reject the whole config when one of them has a missing or repeated id, while they skip `botTasks` entirely. A mistake inside `botTasks` only leaves bot tasks out of the list: an entry without an id, with a `:` in its id or with an id that is already used, is skipped, and a list that cannot be read is skipped as a whole.
+
+A task in `tasks` whose trigger this plugin version does not know, for example a trigger type added for a newer version, is kept for the list the same way and never detected or posted, and the other tasks keep working. The same goes for a task without a trigger.
+
+A task in `tasks` marked `"handledBy": "bot"` is treated like a bot task only by plugin versions that know the field. Every older version ignores the mark and still detects and posts the task when its trigger matches. So `botTasks` is the safe place for a bot task, and `handledBy` must not be relied on while older versions are in use.
+
+## Ranks
+
+`ranks` lists the clan ranks from the lowest to the highest, each with the in-game clan title whose picture it uses. The list is read for the coming side panel and not shown anywhere yet. The panel will look the picture up in the game by the title's name, ignoring case, so a rank or a picture changes here without a plugin release, and a title the game does not have will show no picture.
+
+```json
+"ranks": [
+  { "name": "Pathfinder", "icon": "Corporal" },
+  { "name": "Alt Account", "icon": "Serenist" }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | The rank as the bot names it. An entry without a name is skipped |
+| `icon` | Optional. The name of an in-game clan title as shown in the clan settings, for example `Serenist`, `Paladin` or `Maxed` |
 
 ## Extra fields
 
