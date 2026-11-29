@@ -1,0 +1,639 @@
+package com.slayclan.panel;
+
+import com.slayclan.SlayClanConfig;
+import com.slayclan.config.RemoteConfigService;
+import com.slayclan.discord.BotTarget;
+import com.slayclan.discord.PendingPost;
+import com.slayclan.discord.PendingPostStore;
+import com.slayclan.discord.PostPayload;
+import com.slayclan.progress.TaskProgressStore;
+import java.awt.Component;
+import java.awt.Container;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicLong;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.Player;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.ProfileChanged;
+import net.runelite.client.game.SpriteManager;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import org.junit.After;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import org.mockito.junit.MockitoJUnitRunner;
+
+@RunWith(MockitoJUnitRunner.Silent.class)
+public class SidePanelTest
+{
+	private static final String BOT = "https://bot.example/api/v1/posts";
+	private static final String POINTS = "9,807";
+	private static final String ON_AN_ALT = "· alt of Amu2e";
+	private static final String LOADING = "Loading your clan numbers...";
+
+	@Mock
+	private Client client;
+	@Mock
+	private ClientThread clientThread;
+	@Mock
+	private ClientToolbar clientToolbar;
+	@Mock
+	private EventBus eventBus;
+	@Mock
+	private SlayClanConfig config;
+	@Mock
+	private ConfigManager configManager;
+	@Mock
+	private RemoteConfigService remoteConfigService;
+	@Mock
+	private PanelClient panelClient;
+	@Mock
+	private PendingPostStore pendingPostStore;
+	@Mock
+	private TaskProgressStore progressStore;
+	@Mock
+	private ScheduledExecutorService executor;
+	@Mock
+	private SpriteManager spriteManager;
+	@Mock
+	private Player player;
+
+	private final AtomicLong clock = new AtomicLong(1_000_000);
+	private final AtomicLong untilRetry = new AtomicLong(120);
+	private SidePanel sidePanel;
+
+	@Before
+	public void setUp()
+	{
+		when(config.showSidePanel()).thenReturn(true);
+		when(config.enabled()).thenReturn(true);
+		when(config.botUrl()).thenReturn(BOT);
+		when(config.clanToken()).thenReturn("sc_token");
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getLocalPlayer()).thenReturn(player);
+		when(player.getName()).thenReturn("Amu2e");
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of());
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.member())));
+		doAnswer(call -> runNow(call.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
+		doAnswer(call -> runNow(call.getArgument(0))).when(executor).execute(any());
+		sidePanel = new SidePanel(client, clientThread, clientToolbar, eventBus, config, configManager, remoteConfigService,
+			panelClient, pendingPostStore, progressStore, executor, spriteManager, clock::get);
+	}
+
+	@After
+	public void tearDown() throws Exception
+	{
+		sidePanel.shutDown();
+		settle();
+	}
+
+	@Test
+	public void openingThePanelAsksTheBotWithTheMembersTokenAndShowsTheNumbers() throws Exception
+	{
+		NavigationButton button = started();
+
+		open(button);
+
+		ArgumentCaptor<BotTarget> target = ArgumentCaptor.forClass(BotTarget.class);
+		verify(panelClient).fetch(target.capture());
+		assertEquals(BOT, target.getValue().getBotUrl());
+		assertEquals("sc_token", target.getValue().getToken());
+		assertTrue(texts(button).contains(POINTS));
+	}
+
+	@Test
+	public void nothingIsAskedWhileThePanelStaysClosed() throws Exception
+	{
+		started();
+
+		verify(panelClient, never()).fetch(any());
+	}
+
+	@Test
+	public void nothingIsAskedWithoutAClanToken() throws Exception
+	{
+		when(config.clanToken()).thenReturn("");
+
+		open(started());
+
+		verify(panelClient, never()).fetch(any());
+	}
+
+	@Test
+	public void aTokenWithCharactersNoTokenHasIsNeverSentAndThePanelSaysSo() throws Exception
+	{
+		when(config.clanToken()).thenReturn("sc_töken");
+		NavigationButton button = started();
+
+		open(button);
+
+		verify(panelClient, never()).fetch(any());
+		assertTrue(texts(button).contains(PanelSetup.UNUSABLE_TOKEN.getMessage()));
+	}
+
+	@Test
+	public void nothingIsAskedWhilePostingIsSwitchedOff() throws Exception
+	{
+		when(config.enabled()).thenReturn(false);
+
+		open(started());
+
+		verify(panelClient, never()).fetch(any());
+	}
+
+	@Test
+	public void nothingIsAskedWhileLoggedOutAndTheBotIsAskedOnceThePlayerLogsIn() throws Exception
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
+		open(started());
+		verify(panelClient, never()).fetch(any());
+
+		sidePanel.onGameStateChanged(gameState(GameState.LOGGED_IN));
+		settle();
+
+		verify(panelClient).fetch(any());
+	}
+
+	@Test
+	public void reopeningThePanelRightAwayDoesNotAskTheBotAgain() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+
+		open(button);
+
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void pastingANewTokenWhileThePanelIsOpenAsksTheBotAgain() throws Exception
+	{
+		open(started());
+
+		sidePanel.onConfigChanged(changed(SlayClanConfig.CLAN_TOKEN_KEY));
+		settle();
+
+		verify(panelClient, times(2)).fetch(any());
+	}
+
+	@Test
+	public void anAnswerForTheOldTokenIsDroppedAfterANewTokenIsPasted() throws Exception
+	{
+		CompletableFuture<PanelFetch> forOldToken = new CompletableFuture<>();
+		CompletableFuture<PanelFetch> forNewToken = new CompletableFuture<>();
+		when(panelClient.fetch(any())).thenReturn(forOldToken, forNewToken);
+		NavigationButton button = started();
+		open(button);
+		sidePanel.onConfigChanged(changed(SlayClanConfig.CLAN_TOKEN_KEY));
+		settle();
+
+		forOldToken.complete(PanelFetch.loaded(PanelJson.member()));
+		settle();
+
+		assertFalse(texts(button).contains(POINTS));
+		assertTrue(texts(button).contains(LOADING));
+
+		forNewToken.complete(PanelFetch.loaded(PanelJson.panel(PanelJson.MEMBER.replace("\"total\":9807", "\"total\":4321"))));
+		settle();
+
+		assertTrue(texts(button).contains("4,321"));
+	}
+
+	@Test
+	public void switchingToAnotherProfileDropsTheNumbersAndAsksWithThatProfilesToken() throws Exception
+	{
+		CompletableFuture<PanelFetch> forOtherProfile = new CompletableFuture<>();
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.member())), forOtherProfile);
+		NavigationButton button = started();
+		open(button);
+
+		sidePanel.onProfileChanged(new ProfileChanged());
+		settle();
+
+		verify(panelClient, times(2)).fetch(any());
+		assertFalse(texts(button).contains(POINTS));
+	}
+
+	@Test
+	public void anAnswerThatArrivesAfterLoggingOutIsNotShown() throws Exception
+	{
+		CompletableFuture<PanelFetch> answer = new CompletableFuture<>();
+		when(panelClient.fetch(any())).thenReturn(answer);
+		NavigationButton button = started();
+		open(button);
+		sidePanel.onGameStateChanged(gameState(GameState.LOGIN_SCREEN));
+		settle();
+
+		answer.complete(PanelFetch.loaded(PanelJson.member()));
+		settle();
+
+		assertFalse(texts(button).contains(POINTS));
+		assertTrue(texts(button).contains(PanelSetup.LOGGED_OUT.getMessage()));
+	}
+
+	@Test
+	public void aSettingThatDoesNotChangeWhoIsAskedLeavesTheBotAlone() throws Exception
+	{
+		open(started());
+
+		sidePanel.onConfigChanged(changed(SlayClanConfig.HIDE_PLAYER_CHAT_KEY));
+		settle();
+
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void refreshWithinAMinuteRedrawsFromTheLastAnswerWithoutAskingTheBot() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		when(player.getName()).thenReturn("Amu Alt");
+
+		pressRefresh(button);
+
+		verify(panelClient, times(1)).fetch(any());
+		assertTrue(texts(button).contains(ON_AN_ALT));
+	}
+
+	@Test
+	public void refreshAfterAMinuteAsksTheBotAgain() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		clock.addAndGet(60_000);
+
+		pressRefresh(button);
+
+		verify(panelClient, times(2)).fetch(any());
+	}
+
+	@Test
+	public void anOpenPanelAsksTheBotAgainAfterFiveMinutes() throws Exception
+	{
+		open(started());
+		clock.addAndGet(299_000);
+		tick();
+		verify(panelClient, times(1)).fetch(any());
+
+		clock.addAndGet(1_000);
+		tick();
+
+		verify(panelClient, times(2)).fetch(any());
+	}
+
+	@Test
+	public void aClosedPanelDoesNotAskTheBotHoweverLongItStaysClosed() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		clock.addAndGet(600_000);
+
+		tick();
+
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void rightAfterLoginTheAccountLineFollowsOnceTheGameNamesThePlayer() throws Exception
+	{
+		when(client.getLocalPlayer()).thenReturn(null);
+		NavigationButton button = started();
+		open(button);
+		assertTrue(texts(button).contains(POINTS));
+		assertFalse(texts(button).contains(ON_AN_ALT));
+
+		when(client.getLocalPlayer()).thenReturn(player);
+		when(player.getName()).thenReturn("Amu Alt");
+		sidePanel.onGameTick(new GameTick());
+		settle();
+
+		assertTrue(texts(button).contains(ON_AN_ALT));
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void theAccountIsStillReadWhileTheGameLoadsANewArea() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+		when(player.getName()).thenReturn("Amu Alt");
+
+		pressRefresh(button);
+
+		assertTrue(texts(button).contains(ON_AN_ALT));
+	}
+
+	@Test
+	public void switchingTheSidePanelOffAndOnAgainShowsTheNumbersWhenItIsOpened() throws Exception
+	{
+		open(started());
+		when(config.showSidePanel()).thenReturn(false);
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_SIDE_PANEL_KEY));
+		settle();
+		when(config.showSidePanel()).thenReturn(true);
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_SIDE_PANEL_KEY));
+		settle();
+		NavigationButton readded = lastAdded();
+
+		open(readded);
+
+		verify(panelClient, times(2)).fetch(any());
+		assertTrue(texts(readded).contains(POINTS));
+	}
+
+	@Test
+	public void numbersThatCannotBeDrawnShowTheUnreachableNoteInsteadOfAnError() throws Exception
+	{
+		when(pendingPostStore.load(anyLong(), any())).thenThrow(new IllegalStateException("broken"));
+		NavigationButton button = started();
+
+		open(button);
+
+		assertFalse(texts(button).contains(POINTS));
+		assertTrue(texts(button).contains("The clan bot could not be reached. The panel tries again by itself."));
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void aPostThePluginKeepsIsListedWithTheTimeUntilItIsSentAgain() throws Exception
+	{
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(keptDrop()));
+		NavigationButton button = started();
+
+		open(button);
+		press(button, "Posts");
+
+		assertTrue(texts(button).contains("retry 2 min"));
+	}
+
+	@Test
+	public void theRetryTimeOfAKeptPostCountsDownWhileThePanelStaysOpen() throws Exception
+	{
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(keptDrop()));
+		NavigationButton button = started();
+		open(button);
+		press(button, "Posts");
+
+		clock.addAndGet(60_000);
+		untilRetry.set(60);
+		tick();
+
+		assertTrue(texts(button).contains("retry 1 min"));
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void aKeptPostThatWasSentInTheRetryRoundLeavesTheListWithoutWaitingForTheBot() throws Exception
+	{
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(keptDrop()));
+		untilRetry.set(5);
+		NavigationButton button = started();
+		open(button);
+		press(button, "Posts");
+		assertTrue(texts(button).contains("Waiting in the plugin"));
+
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of());
+		clock.addAndGet(6_000);
+		untilRetry.set(599);
+		tick();
+
+		assertFalse(texts(button).contains("Waiting in the plugin"));
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void thePostsAreNotReadAgainOnEveryTick() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		untilRetry.set(119);
+		clock.addAndGet(1_000);
+
+		tick();
+
+		verify(pendingPostStore, times(1)).load(anyLong(), any());
+	}
+
+	@Test
+	public void turningThePluginOffGivesUpOnAnAnswerThatIsStillOnItsWay() throws Exception
+	{
+		CompletableFuture<PanelFetch> answer = new CompletableFuture<>();
+		when(panelClient.fetch(any())).thenReturn(answer);
+		open(started());
+
+		sidePanel.shutDown();
+		settle();
+
+		assertTrue(answer.isCancelled());
+	}
+
+	@Test
+	public void switchingTheSidePanelOffGivesUpOnAnAnswerThatIsStillOnItsWay() throws Exception
+	{
+		CompletableFuture<PanelFetch> answer = new CompletableFuture<>();
+		when(panelClient.fetch(any())).thenReturn(answer);
+		open(started());
+		when(config.showSidePanel()).thenReturn(false);
+
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_SIDE_PANEL_KEY));
+		settle();
+
+		assertTrue(answer.isCancelled());
+	}
+
+	@Test
+	public void switchingTheSidePanelOffTakesItOutOfTheSidebar() throws Exception
+	{
+		NavigationButton button = started();
+		when(config.showSidePanel()).thenReturn(false);
+
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_SIDE_PANEL_KEY));
+		settle();
+
+		verify(clientToolbar).removeNavigation(button);
+	}
+
+	@Test
+	public void turningThePluginOffTakesThePanelOutOfTheSidebar() throws Exception
+	{
+		NavigationButton button = started();
+
+		sidePanel.shutDown();
+		settle();
+
+		verify(clientToolbar).removeNavigation(button);
+		verify(eventBus, atLeastOnce()).unregister(sidePanel);
+	}
+
+	@Test
+	public void withTheSidePanelSwitchedOffNoButtonIsAdded() throws Exception
+	{
+		when(config.showSidePanel()).thenReturn(false);
+
+		sidePanel.startUp(untilRetry::get);
+		settle();
+
+		verify(clientToolbar, never()).addNavigation(any());
+	}
+
+	private static PendingPost keptDrop()
+	{
+		return new PendingPost("2026-11-28T09:00:00Z",
+			new PostPayload("drop", "0123456789abcdef", "Amu2e", null, "2026-11-28T09:00:00Z", Map.of("Item", "Dragon warhammer"), null, null));
+	}
+
+	private NavigationButton started() throws Exception
+	{
+		sidePanel.startUp(untilRetry::get);
+		settle();
+		return lastAdded();
+	}
+
+	private NavigationButton lastAdded()
+	{
+		ArgumentCaptor<NavigationButton> button = ArgumentCaptor.forClass(NavigationButton.class);
+		verify(clientToolbar, atLeastOnce()).addNavigation(button.capture());
+		return button.getValue();
+	}
+
+	private static Object runNow(Runnable work)
+	{
+		work.run();
+		return null;
+	}
+
+	private static void open(NavigationButton button) throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> button.getPanel().onActivate());
+		settle();
+	}
+
+	private static void close(NavigationButton button) throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> button.getPanel().onDeactivate());
+	}
+
+	private void tick() throws Exception
+	{
+		SwingUtilities.invokeAndWait(sidePanel::tick);
+		settle();
+	}
+
+	private static void pressRefresh(NavigationButton button) throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> buttons(button.getPanel()).stream()
+			.filter(candidate -> SlayClanPanel.REFRESH_TOOLTIP.equals(candidate.getToolTipText()))
+			.findFirst().orElseThrow().doClick(0));
+		settle();
+	}
+
+	private static void press(NavigationButton button, String label) throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> buttons(button.getPanel()).stream()
+			.filter(candidate -> label.equals(candidate.getText()))
+			.findFirst().orElseThrow().doClick(0));
+		settle();
+	}
+
+	// Lets everything queued for the Swing thread run, including what those runs queue themselves
+	private static void settle() throws Exception
+	{
+		for (int round = 0; round < 5; round++)
+		{
+			SwingUtilities.invokeAndWait(() -> { });
+		}
+	}
+
+	private static List<String> texts(NavigationButton button) throws Exception
+	{
+		List<String> texts = new ArrayList<>();
+		SwingUtilities.invokeAndWait(() -> collectVisibleTexts(button.getPanel(), texts));
+		return texts;
+	}
+
+	private static void collectVisibleTexts(Container container, List<String> texts)
+	{
+		for (Component child : container.getComponents())
+		{
+			if (!child.isVisible())
+			{
+				continue;
+			}
+			if (child instanceof JLabel)
+			{
+				texts.add(((JLabel) child).getText());
+			}
+			if (child instanceof JTextComponent)
+			{
+				texts.add(((JTextComponent) child).getText());
+			}
+			if (child instanceof Container)
+			{
+				collectVisibleTexts((Container) child, texts);
+			}
+		}
+	}
+
+	private static List<JButton> buttons(Container container)
+	{
+		List<JButton> buttons = new ArrayList<>();
+		for (Component child : container.getComponents())
+		{
+			if (child instanceof JButton)
+			{
+				buttons.add((JButton) child);
+			}
+			else if (child instanceof Container)
+			{
+				buttons.addAll(buttons((Container) child));
+			}
+		}
+		return buttons;
+	}
+
+	private static GameStateChanged gameState(GameState state)
+	{
+		GameStateChanged event = new GameStateChanged();
+		event.setGameState(state);
+		return event;
+	}
+
+	private static ConfigChanged changed(String key)
+	{
+		ConfigChanged event = new ConfigChanged();
+		event.setGroup(SlayClanConfig.GROUP);
+		event.setKey(key);
+		return event;
+	}
+}

@@ -18,6 +18,7 @@ The plugin reads its tasks from a JSON file hosted by the clan, for example as a
 | `tasks` | Either a plain list of tasks, or an object grouping tasks by tier. In the grouped form a task without its own `tier` uses the group name |
 | `botTasks` | Optional. The tasks the bot hands out, in the same two forms as `tasks`, see [Tasks the plugin only lists](#tasks-the-plugin-only-lists) |
 | `ranks` | Optional. The clan ranks from the lowest to the highest, see [Ranks](#ranks) |
+| `panel` | Optional. The names the side panel has to recognise in what the bot sends, see [Panel names](#panel-names) |
 | `ignoredContent` | Optional. Boss and raid names the plugin must stay silent about, for example `["Fractured Archive"]`. The name is matched against the kill count or completion message, so it silences every `KILL:` and `RAID:` task, every `CONTRACT:` task and every personal best for that content; `CA:`, `CLOG` and `DELVE` tasks are not affected, since their messages do not name the boss. Names match like triggers, ignoring case and apostrophes, and a trailing `*` matches every name starting with the rest, so `Chambers of Xeric*` also covers Challenge Mode. A single name may be written without brackets. Use it to switch new content off within minutes when its game messages turn out to post things they should not, such as a practice mode, until a plugin release handles it |
 | `pbSeasonStart` | Optional. The first day of the current PB season as `yyyy-mm-dd`, the same date staff set in the bot with `/config pb season-start`. The plugin reports a kill when it is the member's fastest at that team size since they installed the plugin; with a season set, that memory starts over at the season, so the first kill of a season is reported even when an earlier season was faster. Any change of the value starts the memory over again, so set it once per season and put an empty string between seasons, which goes back to the memory since install. Members pick a change up at their next login or within 10 minutes. The plugin does not check the format, so a mistyped date is simply a season of its own |
 
@@ -29,8 +30,8 @@ The plugin refreshes the file at login, every 10 minutes and when its settings c
 |---|---|
 | `id` | Unique identifier, required. The whole config is rejected when an id is missing or used twice. One-time tasks are remembered by this id, so do not reuse or rename ids |
 | `name` | Shown in the Discord post |
-| `description` | Optional. What the member has to do, in the clan's own words. Read for the coming side panel and not shown anywhere yet; never sent. A value that is not text is ignored |
-| `order` | Optional. The task's number within its tier on the clan's task list, a whole number; anything else is ignored. Read for the coming side panel, which will list a tier by this number, whichever of `tasks` and `botTasks` a task sits in. Tasks sharing a number, or having none (those come last), keep the order written, `tasks` before `botTasks` |
+| `description` | Optional. What the member has to do, in the clan's own words. Shown under the task name in the side panel; never sent. A value that is not text is ignored |
+| `order` | Optional. The task's number within its tier on the clan's task list, a whole number; anything else is ignored. The side panel lists a tier by this number, whichever of `tasks` and `botTasks` a task sits in. Tasks sharing a number, or having none (those come last), keep the order written, `tasks` before `botTasks` |
 | `trigger` | What completes the task, see below |
 | `tier` | Shown in the Discord post. Defaults to the group name |
 | `points` | Shown in the Discord post |
@@ -60,12 +61,12 @@ Names in triggers and item lists ignore case and apostrophes. A trigger or item 
 
 ## Tasks the plugin only lists
 
-Some tasks cannot be seen in the game, such as joining a clan event, recruiting a member or boosting the Discord server. The bot hands those out. They go in `botTasks`, with `id`, `name`, `description`, `order` and `points`, so the coming side panel can list every task of the clan. Today the plugin only reads them and shows them nowhere. It never detects or posts a task from `botTasks`, whatever else is written on it.
+Some tasks cannot be seen in the game, such as joining a clan event, recruiting a member or boosting the Discord server. The bot hands those out. They go in `botTasks`, with `id`, `name`, `description`, `order`, `points` and `once`, so the side panel can list every task of the clan. Write `"once": true` on a bot task a member gets one time and `"once": false` on one that repeats: the panel has no trigger to tell them apart, and a bot task without `once` is shown as one-time. It never detects or posts a task from `botTasks`, whatever else is written on it.
 
 ```json
 "botTasks": {
   "Social": [
-    { "id": "one-of-us", "name": "One of Us", "description": "Join your first clan event", "order": 6, "points": 50 }
+    { "id": "one-of-us", "name": "One of Us", "description": "Join your first clan event", "order": 6, "points": 50, "once": true }
   ]
 }
 ```
@@ -78,12 +79,12 @@ A task in `tasks` marked `"handledBy": "bot"` is treated like a bot task only by
 
 ## Ranks
 
-`ranks` lists the clan ranks from the lowest to the highest, each with the in-game clan title whose picture it uses. The list is read for the coming side panel and not shown anywhere yet. The panel will look the picture up in the game by the title's name, ignoring case, so a rank or a picture changes here without a plugin release, and a title the game does not have will show no picture.
+`ranks` lists the clan ranks from the lowest to the highest, each with the in-game clan title whose picture it uses. The side panel looks the picture up in the game by the title's name, ignoring case, so a rank or a picture changes here without a plugin release, and a title the game does not have shows no picture. The rank name must match the name the bot gives the member. The rank marked `"alt": true` is the one shown while the member is logged in on an alt, and a rank whose initials spell an event kind, such as `Boss of the Week` for `botw`, lends its picture to that event in the Events tab.
 
 ```json
 "ranks": [
   { "name": "Pathfinder", "icon": "Corporal" },
-  { "name": "Alt Account", "icon": "Serenist" }
+  { "name": "Alt Account", "icon": "Serenist", "alt": true }
 ]
 ```
 
@@ -91,6 +92,51 @@ A task in `tasks` marked `"handledBy": "bot"` is treated like a bot task only by
 |---|---|
 | `name` | The rank as the bot names it. An entry without a name is skipped |
 | `icon` | Optional. The name of an in-game clan title as shown in the clan settings, for example `Serenist`, `Paladin` or `Maxed` |
+| `alt` | Optional. `true` on the rank the clan gives alt accounts. Only `true` and `false` are read, anything else counts as not marked. When no rank is marked, an alt shows the main's rank with "on main" beside it |
+
+## Panel names
+
+The side panel recognises a few things by the name the bot gives them. They are written here so the clan can rename them in the bot without a plugin release. Every field is optional, and one that is missing or has the wrong type falls back to the value shown, without touching the rest of the config.
+
+```json
+"panel": {
+  "manualCategory": "Manual",
+  "oneOffEventKinds": ["unique", "none"],
+  "rankUpChannel": "#request-to-rankup",
+  "rankUpUrl": "https://discord.com/channels/1049805003453386822/1059059296521949255"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `manualCategory` | The bot's point category for points staff award by hand. The panel shows it as "Manual awards", greyed and last. Defaults to `Manual` |
+| `oneOffEventKinds` | A list of the bot's event kinds that are no recurring event. Such an event is shown under its own Wise Old Man title, while every other kind is shown as the kind in capitals, such as BOTW, with the rest of the title beside it. Names ignore case and entries that are not text are skipped. Defaults to `["unique", "none"]` |
+| `rankUpChannel` | The Discord channel where members ask staff for a rank up, written as members know it. The panel names it in "Ask staff in #request-to-rankup once you meet it." and on the button "Open #request-to-rankup". Without it the panel says "Ask staff for a rank up" instead. No default |
+| `rankUpUrl` | The link the button opens in the member's browser. It must be an `https` link to `discord.com`, `ptb.discord.com` or `canary.discord.com`, anything else is dropped. Without it the ready box has no button. No default |
+
+A rank changes only when staff approve it, so the panel always shows the rank the bot gives. When the bot says the points for the next rank are reached, the bar turns green and a "Ready to rank up" box appears with the button. When the bot sends a note for the next rank, such as "Also 150 EHB or 450 EHP" from the clan's rank sheet, the panel shows it as written, followed by where to ask.
+
+## The side panel
+
+The panel has four tabs. **Me** shows the member's rank, points, the next rank, where the points come from and the member's accounts. **Tasks** lists every task of the clan per tier in the order of `order`, from both `tasks` and `botTasks`. **Events** shows the running Wise Old Man competitions. **Posts** shows the posts that still wait in the plugin and those that wait for staff.
+
+The numbers come from the bot: while the panel is open and the member is logged in, the plugin sends a `GET` request to `/api/v1/me` beside the address in **Clan bot URL**, with the header `Authorization: Bearer <clan token>` and nothing else. It asks when the panel opens, every 5 minutes while it stays open and when the member presses Refresh, never more than once a minute. Nothing is asked while **Enable posting** is off, without a token or a usable bot URL, or while logged out. A bot from before the panel answers `404`, and the panel then says the bot does not support it yet.
+
+What the Tasks tab shows for a task follows from its fields, so a new task or tier needs no plugin release:
+
+| In the config | What the panel shows |
+|---|---|
+| The tier | Which tier button the task is under |
+| `description` | The line under the name |
+| `once`, or an `EQUIP`, `HOLD`, `XP:` or `CLOG_COUNT` trigger | A one-time task with its points |
+| None of those | A repeatable task with how many times the bot approved it. A task in `botTasks`, or one whose trigger this plugin version does not know, is repeatable only with `"once": false` written on it and one-time otherwise |
+| `maxTime` | The stored best time against the limit |
+| `minXp` | An experience bar |
+| `minCount` | A collection log slots bar |
+| `items` with `required` above 1 on a `CLOG` task | How many of the items are logged |
+| A `DROP` trigger | Not listed, since drops are paid by value and show under the member's point categories |
+
+A tick always comes from the bot's approved posts, matched by tier and task name, so a task submitted by hand ticks too, and so does a task whose trigger this plugin version does not know.
 
 ## Extra fields
 

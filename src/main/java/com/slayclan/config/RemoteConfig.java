@@ -27,6 +27,7 @@ public class RemoteConfig
 	private List<String> tiers = List.of();
 	/** From the lowest rank to the highest, special ranks where the clan placed them. */
 	private List<ClanRankDefinition> ranks = List.of();
+	private PanelSettings panel = PanelSettings.DEFAULTS;
 	private List<String> ignoredContent;
 	private String pbSeasonStart;
 
