@@ -68,8 +68,7 @@ public class PanelViewTest
 	@Test
 	public void thePicturesToFetchAreEveryTitleThePanelDrawsOnce()
 	{
-		PanelView view = PanelView.of(PanelJson.withEvents("[{\"kind\":\"aa\",\"running\":false}]"), config, "Amu Alt",
-			GameProgress.UNKNOWN, List.of(), OptionalLong.empty(), NOW);
+		PanelView view = PanelView.of(sources(PanelJson.withEvents("[{\"kind\":\"aa\",\"running\":false}]"), config, "Amu Alt").build());
 
 		assertEquals(List.of("Serenist", "Brigadier"), new ArrayList<>(view.iconTitles()));
 	}
@@ -80,7 +79,7 @@ public class PanelViewTest
 		PendingPost kept = new PendingPost("2026-11-28T09:00:00Z",
 			new PostPayload("drop", "0123456789abcdef", "Amu2e", null, "2026-11-28T09:00:00Z", Map.of("Item", "Dragon warhammer"), null, null));
 
-		PanelView view = PanelView.of(PanelJson.member(), config, "Amu2e", GameProgress.UNKNOWN, List.of(kept), OptionalLong.of(120), NOW);
+		PanelView view = PanelView.of(sources(PanelJson.member(), config, "Amu2e").keptPosts(List.of(kept)).secondsUntilRetry(OptionalLong.of(120)).build());
 
 		assertEquals(List.of("Drop · Dragon warhammer"), view.getPostsInPlugin());
 		assertEquals("retry 2 min", view.getRetryText());
@@ -118,8 +117,7 @@ public class PanelViewTest
 		RemoteConfig renamed = new RemoteConfigParser(new Gson()).parse(CLAN_CONFIG
 			.replace("\"ranks\"", "\"panel\":{\"manualCategory\":\"Clan Tasks\",\"oneOffEventKinds\":[\"botw\"]},\"ranks\"")).orElseThrow();
 
-		PanelView view = PanelView.of(PanelJson.withEvents("[{\"running\":true,\"title\":\"BOTW - Nex\",\"kind\":\"botw\"}]"), renamed, "Amu2e",
-			GameProgress.UNKNOWN, List.of(), OptionalLong.empty(), NOW);
+		PanelView view = PanelView.of(sources(PanelJson.withEvents("[{\"running\":true,\"title\":\"BOTW - Nex\",\"kind\":\"botw\"}]"), renamed, "Amu2e").build());
 
 		assertEquals("Manual awards", view.getCategories().getEarning().get(2).getName());
 		assertEquals("2,180", view.getCategories().getEarning().get(2).getPoints());
@@ -133,7 +131,7 @@ public class PanelViewTest
 			.replace("\"ranks\"", "\"panel\":{\"rankUpChannel\":\"#rank-me\",\"rankUpUrl\":\"https://discord.com/channels/1/2\"},\"ranks\"")).orElseThrow();
 		MemberPanel reached = PanelJson.panel(PanelJson.MEMBER.replace("\"total\":9807", "\"total\":11240").replace("\"pointsToGo\":193", "\"pointsToGo\":0"));
 
-		PanelView view = PanelView.of(reached, withChannel, "Amu2e", GameProgress.UNKNOWN, List.of(), OptionalLong.empty(), NOW);
+		PanelView view = PanelView.of(sources(reached, withChannel, "Amu2e").build());
 
 		assertTrue(view.getRankUp().isReady());
 		assertEquals("Open #rank-me", view.getRankUp().getButtonLabel());
@@ -146,11 +144,16 @@ public class PanelViewTest
 		MemberPanel top = PanelJson.panel(PanelJson.MEMBER
 			.replace("\"nextRank\":{\"name\":\"Legend\",\"points\":10000,\"pointsToGo\":193}", "\"nextRank\":null"));
 
-		assertNull(PanelView.of(top, config, "Amu2e", GameProgress.UNKNOWN, List.of(), OptionalLong.empty(), NOW).getRankUp());
+		assertNull(PanelView.of(sources(top, config, "Amu2e").build()).getRankUp());
 	}
 
 	private PanelView view(RemoteConfig clanConfig, String loggedInName)
 	{
-		return PanelView.of(PanelJson.member(), clanConfig, loggedInName, GameProgress.UNKNOWN, List.of(), OptionalLong.empty(), NOW);
+		return PanelView.of(sources(PanelJson.member(), clanConfig, loggedInName).build());
+	}
+
+	private static PanelSources.PanelSourcesBuilder sources(MemberPanel member, RemoteConfig clanConfig, String loggedInName)
+	{
+		return PanelSources.builder().member(member).clanConfig(clanConfig).loggedInName(loggedInName).now(NOW);
 	}
 }

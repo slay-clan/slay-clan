@@ -54,7 +54,7 @@ class SlayClanPanel extends PluginPanel
 		JLabel title = PanelParts.bold("Slay Clan");
 		if (headerIcon != null)
 		{
-			int width = PanelParts.widthAtHeight(headerIcon, HEADER_ICON_HEIGHT);
+			int width = PanelIcons.widthAtHeight(headerIcon, HEADER_ICON_HEIGHT);
 			title.setIcon(new ImageIcon(headerIcon.getScaledInstance(width, HEADER_ICON_HEIGHT, Image.SCALE_SMOOTH)));
 			title.setIconTextGap(8);
 		}

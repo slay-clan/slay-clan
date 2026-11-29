@@ -3,15 +3,12 @@ package com.slayclan.panel;
 import com.slayclan.config.ClanRankDefinition;
 import com.slayclan.config.PanelSettings;
 import com.slayclan.config.RemoteConfig;
-import com.slayclan.discord.PendingPost;
 import com.slayclan.task.Names;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.OptionalLong;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -37,17 +34,13 @@ public class PanelView
 	String retryText;
 	List<String> postsForStaff;
 
-	/**
-	 * @param clanConfig null while it has not loaded
-	 * @param loggedInName null while logged out
-	 * @param secondsUntilRetry until the plugin sends its kept posts again, empty when that is not known
-	 */
-	public static PanelView of(MemberPanel panel, RemoteConfig clanConfig, String loggedInName, GameProgress game,
-		List<PendingPost> keptPosts, OptionalLong secondsUntilRetry, Instant now)
+	public static PanelView of(PanelSources sources)
 	{
+		MemberPanel panel = sources.getMember();
+		RemoteConfig clanConfig = sources.getClanConfig();
 		List<ClanRankDefinition> ranks = clanConfig == null ? List.of() : clanConfig.getRanks();
 		PanelSettings names = clanConfig == null ? PanelSettings.DEFAULTS : clanConfig.getPanel();
-		AccountList accounts = AccountList.of(panel, loggedInName, altRankName(ranks));
+		AccountList accounts = AccountList.of(panel, sources.getLoggedInName(), altRankName(ranks));
 		RankBar rankBar = RankBar.of(panel).orElse(null);
 		return new PanelView(
 			accounts,
@@ -57,10 +50,10 @@ public class PanelView
 			RankUp.of(panel, names).orElse(null),
 			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
-			tiers(clanConfig, panel, game),
-			EventCards.of(panel, ranks, names.getOneOffEventKinds(), now),
-			WaitingPosts.inPlugin(keptPosts),
-			WaitingPosts.retryText(secondsUntilRetry),
+			tiers(sources),
+			EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow()),
+			WaitingPosts.inPlugin(sources.getKeptPosts()),
+			WaitingPosts.retryText(sources.getSecondsUntilRetry()),
 			WaitingPosts.forStaff(panel.getWaitingForStaff()));
 	}
 
@@ -71,12 +64,14 @@ public class PanelView
 			.collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
-	private static Map<String, TaskList.Tier> tiers(RemoteConfig clanConfig, MemberPanel panel, GameProgress game)
+	private static Map<String, TaskList.Tier> tiers(PanelSources sources)
 	{
 		Map<String, TaskList.Tier> tiers = new LinkedHashMap<>();
+		RemoteConfig clanConfig = sources.getClanConfig();
 		if (clanConfig != null)
 		{
-			TaskList.tiers(clanConfig).forEach(tier -> tiers.put(tier, TaskList.tier(clanConfig, tier, panel.getDoneTasks(), game)));
+			TaskList.tiers(clanConfig).forEach(tier ->
+				tiers.put(tier, TaskList.tier(clanConfig, tier, sources.getMember().getDoneTasks(), sources.getGame())));
 		}
 		return tiers;
 	}

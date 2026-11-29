@@ -1,46 +1,25 @@
 package com.slayclan.panel;
 
 import com.slayclan.SlayClanConfig;
-import com.slayclan.activity.PersonalBestReader;
-import com.slayclan.clan.ClanTitleIcons;
 import com.slayclan.config.RemoteConfig;
-import com.slayclan.config.RemoteConfigService;
-import com.slayclan.config.TaskDefinition;
-import com.slayclan.discord.BotTarget;
-import com.slayclan.discord.PendingPost;
-import com.slayclan.discord.PendingPostStore;
-import com.slayclan.progress.TaskProgressStore;
 import java.awt.image.BufferedImage;
 import java.time.Instant;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.LongSupplier;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
-import net.runelite.api.Client;
 import net.runelite.api.GameState;
-import net.runelite.api.Player;
-import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
-import net.runelite.api.gameval.VarPlayerID;
-import net.runelite.client.callback.ClientThread;
-import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.ProfileChanged;
-import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.util.ImageUtil;
@@ -50,7 +29,7 @@ import net.runelite.client.util.LinkBrowser;
  * Puts the Slay Clan panel in the sidebar and keeps it current. The bot is asked only while the panel is open,
  * the member is logged in and posting is set up, and never from the client thread: the request runs on OkHttp's
  * threads, the game is read on the client thread, the kept posts on the executor, and the drawing on the Swing
- * thread, which also owns every field here except the two volatile ones.
+ * thread, which also owns every field here except the volatile ones.
  */
 @Slf4j
 @Singleton
@@ -61,23 +40,13 @@ public class SidePanel
 	private static final int SIDEBAR_PRIORITY = 7;
 	private static final int TICK_MILLIS = 1_000;
 	private static final long POSTS_REDRAW_MILLIS = 60_000;
-	private static final long NO_ACCOUNT = -1;
 	private static final Set<String> KEYS_THAT_CHANGE_WHO_IS_ASKED = Set.of(
 		SlayClanConfig.ENABLED_KEY, SlayClanConfig.BOT_URL_KEY, SlayClanConfig.CLAN_TOKEN_KEY);
-	// The player stays in the game while a new area loads or a world hop runs, and keeps its name meanwhile
-	private static final Set<GameState> STATES_WITH_A_PLAYER = EnumSet.of(GameState.LOGGED_IN, GameState.LOADING, GameState.HOPPING);
 
-	private final Client client;
-	private final ClientThread clientThread;
+	private final GameSide game;
+	private final BotSide bot;
 	private final ClientToolbar clientToolbar;
 	private final EventBus eventBus;
-	private final SlayClanConfig config;
-	private final ConfigManager configManager;
-	private final RemoteConfigService remoteConfigService;
-	private final PanelClient panelClient;
-	private final PendingPostStore pendingPostStore;
-	private final TaskProgressStore progressStore;
-	private final ScheduledExecutorService executor;
 	private final RankIcons icons;
 	private final RefreshGate gate;
 	private final LongSupplier clockMillis;
@@ -102,39 +71,19 @@ public class SidePanel
 	private PanelFetch latest;
 	private MemberPanel numbers;
 
-	@Value
-	private static class GameRead
-	{
-		String playerName;
-		long accountHash;
-		GameProgress progress;
-	}
-
 	@Inject
-	public SidePanel(Client client, ClientThread clientThread, ClientToolbar clientToolbar, EventBus eventBus, SlayClanConfig config,
-		ConfigManager configManager, RemoteConfigService remoteConfigService, PanelClient panelClient, PendingPostStore pendingPostStore,
-		TaskProgressStore progressStore, ScheduledExecutorService executor, SpriteManager spriteManager)
+	public SidePanel(GameSide game, BotSide bot, ClientToolbar clientToolbar, EventBus eventBus)
 	{
-		this(client, clientThread, clientToolbar, eventBus, config, configManager, remoteConfigService, panelClient, pendingPostStore,
-			progressStore, executor, spriteManager, System::currentTimeMillis);
+		this(game, bot, clientToolbar, eventBus, System::currentTimeMillis);
 	}
 
-	SidePanel(Client client, ClientThread clientThread, ClientToolbar clientToolbar, EventBus eventBus, SlayClanConfig config,
-		ConfigManager configManager, RemoteConfigService remoteConfigService, PanelClient panelClient, PendingPostStore pendingPostStore,
-		TaskProgressStore progressStore, ScheduledExecutorService executor, SpriteManager spriteManager, LongSupplier clockMillis)
+	SidePanel(GameSide game, BotSide bot, ClientToolbar clientToolbar, EventBus eventBus, LongSupplier clockMillis)
 	{
-		this.client = client;
-		this.clientThread = clientThread;
+		this.game = game;
+		this.bot = bot;
 		this.clientToolbar = clientToolbar;
 		this.eventBus = eventBus;
-		this.config = config;
-		this.configManager = configManager;
-		this.remoteConfigService = remoteConfigService;
-		this.panelClient = panelClient;
-		this.pendingPostStore = pendingPostStore;
-		this.progressStore = progressStore;
-		this.executor = executor;
-		this.icons = new RankIcons(clientThread, new ClanTitleIcons(client), spriteManager);
+		this.icons = game.rankIcons();
 		this.gate = new RefreshGate(clockMillis);
 		this.clockMillis = clockMillis;
 	}
@@ -143,7 +92,7 @@ public class SidePanel
 	public void startUp(LongSupplier secondsUntilRetry)
 	{
 		this.secondsUntilRetry = secondsUntilRetry;
-		loggedIn = client.getGameState() == GameState.LOGGED_IN;
+		loggedIn = game.isLoggedIn();
 		eventBus.register(this);
 		SwingUtilities.invokeLater(() ->
 		{
@@ -192,7 +141,7 @@ public class SidePanel
 
 	private boolean thePlayerGotItsName()
 	{
-		return redrawOnceThePlayerIsNamed && canReadTheGame(client.getLocalPlayer());
+		return redrawOnceThePlayerIsNamed && game.hasANamedPlayer();
 	}
 
 	@Subscribe
@@ -229,7 +178,7 @@ public class SidePanel
 		{
 			return;
 		}
-		if (config.showSidePanel())
+		if (bot.wantsThePanelShown())
 		{
 			addToSidebar();
 		}
@@ -273,7 +222,7 @@ public class SidePanel
 
 	private static BufferedImage sidebarIcon(BufferedImage icon)
 	{
-		int width = PanelParts.widthAtHeight(icon, SIDEBAR_ICON_SIZE);
+		int width = PanelIcons.widthAtHeight(icon, SIDEBAR_ICON_SIZE);
 		return ImageUtil.resizeCanvas(ImageUtil.resizeImage(icon, width, SIDEBAR_ICON_SIZE), SIDEBAR_ICON_SIZE, SIDEBAR_ICON_SIZE);
 	}
 
@@ -381,7 +330,7 @@ public class SidePanel
 		if (canAskNow())
 		{
 			int asked = generation;
-			CompletableFuture<PanelFetch> answer = panelClient.fetch(new BotTarget(PanelText.trimmed(config.botUrl()), PanelText.trimmed(config.clanToken())));
+			CompletableFuture<PanelFetch> answer = bot.ask();
 			asking = true;
 			onItsWay = answer;
 			gate.asked();
@@ -418,7 +367,7 @@ public class SidePanel
 
 	private PanelSetup setup()
 	{
-		return PanelSetup.of(config.enabled(), config.botUrl(), config.clanToken(), loggedIn);
+		return bot.setup(loggedIn);
 	}
 
 	private void draw()
@@ -440,16 +389,22 @@ public class SidePanel
 		drawnAtMillis = clockMillis.getAsLong();
 		secondsUntilRetryWhenDrawn = secondsUntilRetry.getAsLong();
 		MemberPanel shown = numbers;
-		clientThread.invoke(() -> readTheGameThenBuild(shown, request));
+		game.onClientThread(() -> readTheGameThenBuild(shown, request));
 	}
 
 	private void readTheGameThenBuild(MemberPanel shown, int request)
 	{
 		try
 		{
-			RemoteConfig clanConfig = remoteConfigService.current();
-			GameRead game = readGame(clanConfig);
-			executor.execute(() -> buildTheView(shown, clanConfig, game, request));
+			RemoteConfig clanConfig = bot.clanConfig();
+			GameRead read = game.read(clanConfig);
+			redrawOnceThePlayerIsNamed |= !read.isOfANamedPlayer();
+			PanelSources.PanelSourcesBuilder sources = PanelSources.builder()
+				.member(shown)
+				.clanConfig(clanConfig)
+				.loggedInName(read.getPlayerName())
+				.game(read.getProgress());
+			bot.offTheGameAndSwingThreads(() -> buildTheView(sources, read, request));
 		}
 		catch (RuntimeException failure)
 		{
@@ -457,12 +412,15 @@ public class SidePanel
 		}
 	}
 
-	private void buildTheView(MemberPanel shown, RemoteConfig clanConfig, GameRead game, int request)
+	private void buildTheView(PanelSources.PanelSourcesBuilder sources, GameRead read, int request)
 	{
 		try
 		{
-			List<PendingPost> kept = pendingPostStore.load(game.getAccountHash(), Instant.now());
-			PanelView view = PanelView.of(shown, clanConfig, game.getPlayerName(), game.getProgress(), kept, untilTheNextRetry(), Instant.now());
+			PanelView view = PanelView.of(sources
+				.keptPosts(bot.keptPosts(read))
+				.secondsUntilRetry(untilTheNextRetry())
+				.now(Instant.now())
+				.build());
 			SwingUtilities.invokeLater(() -> show(view, request));
 		}
 		catch (RuntimeException failure)
@@ -513,41 +471,10 @@ public class SidePanel
 		panel.showRefresh(seconds > 0 ? seconds + "s" : "Refresh");
 	}
 
-	private GameRead readGame(RemoteConfig clanConfig)
-	{
-		Player player = client.getLocalPlayer();
-		if (!canReadTheGame(player))
-		{
-			redrawOnceThePlayerIsNamed = true;
-			return new GameRead(null, NO_ACCOUNT, GameProgress.UNKNOWN);
-		}
-		Map<String, Integer> experience = new HashMap<>();
-		for (Skill skill : Skill.values())
-		{
-			experience.put(skill.getName(), client.getSkillExperience(skill));
-		}
-		Map<String, Integer> loggedItems = new HashMap<>();
-		if (clanConfig != null)
-		{
-			for (TaskDefinition task : clanConfig.getAllTasks())
-			{
-				loggedItems.put(task.getId(), progressStore.loggedItems(task.getId()).size());
-			}
-		}
-		GameProgress progress = new GameProgress(experience, client.getVarpValue(VarPlayerID.COLLECTION_COUNT),
-			new PersonalBestReader(configManager).read(), loggedItems);
-		return new GameRead(player.getName(), client.getAccountHash(), progress);
-	}
-
 	private OptionalLong untilTheNextRetry()
 	{
 		long seconds = secondsUntilRetry.getAsLong();
 		return seconds > 0 ? OptionalLong.of(seconds) : OptionalLong.empty();
-	}
-
-	private boolean canReadTheGame(Player player)
-	{
-		return player != null && player.getName() != null && STATES_WITH_A_PLAYER.contains(client.getGameState());
 	}
 
 	private boolean isOutdated(int request)

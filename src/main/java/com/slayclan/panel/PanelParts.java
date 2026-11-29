@@ -10,7 +10,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -19,6 +18,7 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
+import lombok.RequiredArgsConstructor;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
@@ -30,6 +30,7 @@ final class PanelParts
 	static final int BOX_TEXT_WIDTH = CONTENT_WIDTH - 2 * BOX_PADDING;
 	private static final int BOX_CORNER = 3;
 	private static final int CHIP_CORNER = 4;
+	private static final int ROW_CORNER = 2;
 
 	private PanelParts()
 	{
@@ -91,12 +92,12 @@ final class PanelParts
 
 	static JPanel box()
 	{
-		return new Rounded(PanelColors.BOX, null, 8);
+		return new Rounded(new Rounding(PanelColors.BOX, null, BOX_CORNER), new DynamicGridLayout(0, 1, 0, 8));
 	}
 
 	static JPanel readyBox()
 	{
-		return new Rounded(PanelColors.READY_FILL, PanelColors.READY_EDGE, 6);
+		return new Rounded(new Rounding(PanelColors.READY_FILL, PanelColors.READY_EDGE, BOX_CORNER), new DynamicGridLayout(0, 1, 0, 6));
 	}
 
 	static JPanel noteBox(String note)
@@ -143,19 +144,21 @@ final class PanelParts
 		return button;
 	}
 
-	static JButton chip(String text, Color color, Color outline, Color fill, Runnable onClick)
+	static JButton chip(String text, ChipLook look, Runnable onClick)
 	{
-		JButton chip = plain(new Filled(text, fill, outline), color, onClick);
+		Filled filled = new Filled(new Rounding(look.getFill(), look.getOutline(), CHIP_CORNER));
+		filled.setText(text);
+		JButton chip = plain(filled, look.getText(), onClick);
 		chip.setHorizontalAlignment(SwingConstants.CENTER);
 		chip.setBorder(new EmptyBorder(3, 7, 3, 7));
 		return chip;
 	}
 
 	/** A chip that opens a page in the member's browser, marked with the design's arrow. */
-	static JButton linkChip(String text, Color outline, Runnable onClick)
+	static JButton linkChip(String text, ChipLook look, Runnable onClick)
 	{
-		JButton link = chip(text, PanelColors.TEXT, outline, PanelColors.LINK_FILL, onClick);
-		link.setIcon(PanelIcons.opensInBrowser(PanelColors.TEXT));
+		JButton link = chip(text, look, onClick);
+		link.setIcon(PanelIcons.opensInBrowser(look.getText()));
 		link.setHorizontalTextPosition(SwingConstants.LEFT);
 		link.setIconTextGap(4);
 		link.setToolTipText("Opens in your browser");
@@ -178,36 +181,6 @@ final class PanelParts
 		return button;
 	}
 
-	static Bar accentBar(double fraction, int height)
-	{
-		return new Bar(fraction, PanelColors.ACCENT_DEEP, PanelColors.ACCENT, height);
-	}
-
-	static Bar goodBar(double fraction, int height)
-	{
-		return new Bar(fraction, PanelColors.GOOD_DEEP, PanelColors.GOOD_GREEN, height);
-	}
-
-	static Pill livePill(String text)
-	{
-		return new Pill(text, PanelColors.GOOD_GREEN, PanelColors.GOOD_SOFT);
-	}
-
-	static Pill quietPill(String text)
-	{
-		return new Pill(text, PanelColors.MUTED, PanelColors.MUTED_SOFT);
-	}
-
-	static Pill waitPill(String text)
-	{
-		return new Pill(text, PanelColors.WAIT_YELLOW, PanelColors.WAIT_SOFT);
-	}
-
-	static int widthAtHeight(BufferedImage image, int height)
-	{
-		return Math.max(1, image.getWidth() * height / image.getHeight());
-	}
-
 	private static Graphics2D smooth(Graphics graphics)
 	{
 		Graphics2D smooth = (Graphics2D) graphics.create();
@@ -215,30 +188,36 @@ final class PanelParts
 		return smooth;
 	}
 
-	private static void paintRounded(Graphics graphics, JComponent on, Color fill, Color outline, int corner)
-	{
-		Graphics2D painter = smooth(graphics);
-		painter.setColor(fill);
-		painter.fillRoundRect(0, 0, on.getWidth(), on.getHeight(), 2 * corner, 2 * corner);
-		if (outline != null)
-		{
-			painter.setColor(outline);
-			painter.drawRoundRect(0, 0, on.getWidth() - 1, on.getHeight() - 1, 2 * corner, 2 * corner);
-		}
-		painter.dispose();
-	}
-
-	/** A box with the design's rounded corners; its colours may be see-through, so it paints over what lies under it. */
-	private static class Rounded extends JPanel
+	/** A fill with rounded corners and, when it has one, an outline. The colours may be see-through, so it is painted over what lies under it. */
+	@RequiredArgsConstructor
+	private static class Rounding
 	{
 		private final Color fill;
 		private final Color outline;
+		private final int corner;
 
-		Rounded(Color fill, Color outline, int gap)
+		void paint(Graphics graphics, JComponent on)
 		{
-			super(new DynamicGridLayout(0, 1, 0, gap));
-			this.fill = fill;
-			this.outline = outline;
+			Graphics2D painter = smooth(graphics);
+			painter.setColor(fill);
+			painter.fillRoundRect(0, 0, on.getWidth(), on.getHeight(), 2 * corner, 2 * corner);
+			if (outline != null)
+			{
+				painter.setColor(outline);
+				painter.drawRoundRect(0, 0, on.getWidth() - 1, on.getHeight() - 1, 2 * corner, 2 * corner);
+			}
+			painter.dispose();
+		}
+	}
+
+	private static class Rounded extends JPanel
+	{
+		private final Rounding rounding;
+
+		Rounded(Rounding rounding, DynamicGridLayout layout)
+		{
+			super(layout);
+			this.rounding = rounding;
 			setOpaque(false);
 			setBorder(new EmptyBorder(BOX_PADDING, BOX_PADDING, BOX_PADDING, BOX_PADDING));
 		}
@@ -246,11 +225,11 @@ final class PanelParts
 		@Override
 		protected void paintComponent(Graphics graphics)
 		{
-			paintRounded(graphics, this, fill, outline, BOX_CORNER);
+			rounding.paint(graphics, this);
 		}
 	}
 
-	/** A line of the panel that can carry one of the see-through colours, which Swing only gets right when painted over the parent. */
+	/** A line of the panel that can carry one of the see-through colours. */
 	static class Row extends JPanel
 	{
 		private Color tint;
@@ -279,27 +258,20 @@ final class PanelParts
 		{
 			if (tint != null)
 			{
-				paintRounded(graphics, this, tint, outline, 2);
+				new Rounding(tint, outline, ROW_CORNER).paint(graphics, this);
 			}
 		}
 	}
 
+	@RequiredArgsConstructor
 	private static class Filled extends JButton
 	{
-		private final Color fill;
-		private final Color outline;
-
-		Filled(String text, Color fill, Color outline)
-		{
-			super(text);
-			this.fill = fill;
-			this.outline = outline;
-		}
+		private final Rounding rounding;
 
 		@Override
 		protected void paintComponent(Graphics graphics)
 		{
-			paintRounded(graphics, this, fill, outline, CHIP_CORNER);
+			rounding.paint(graphics, this);
 			super.paintComponent(graphics);
 		}
 	}
@@ -307,15 +279,13 @@ final class PanelParts
 	static class Bar extends JComponent
 	{
 		private final double fraction;
-		private final Color from;
-		private final Color to;
+		private final BarLook look;
 
-		Bar(double fraction, Color from, Color to, int height)
+		Bar(double fraction, BarLook look)
 		{
 			this.fraction = fraction;
-			this.from = from;
-			this.to = to;
-			setPreferredSize(new Dimension(0, height));
+			this.look = look;
+			setPreferredSize(new Dimension(0, look.getHeight()));
 		}
 
 		@Override
@@ -327,7 +297,7 @@ final class PanelParts
 			painter.setColor(PanelColors.BAR_TRACK);
 			painter.fillRect(1, 1, getWidth() - 2, getHeight() - 2);
 			int filled = (int) Math.round((getWidth() - 2) * fraction);
-			painter.setPaint(new GradientPaint(1, 0, from, Math.max(2, filled), 0, to));
+			painter.setPaint(new GradientPaint(1, 0, look.getFrom(), Math.max(2, filled), 0, look.getTo()));
 			painter.fillRect(1, 1, filled, getHeight() - 2);
 			painter.dispose();
 		}
@@ -335,15 +305,15 @@ final class PanelParts
 
 	static class Pill extends JLabel
 	{
-		private final Color fill;
+		private final PillLook look;
 
-		Pill(String text, Color color, Color fill)
+		Pill(String text, PillLook look)
 		{
 			super(text);
-			this.fill = fill;
+			this.look = look;
 			putClientProperty("html.disable", Boolean.TRUE);
 			setFont(FontManager.getRunescapeSmallFont());
-			setForeground(color);
+			setForeground(look.getText());
 			setBorder(new EmptyBorder(1, 6, 1, 6));
 		}
 
@@ -351,7 +321,7 @@ final class PanelParts
 		protected void paintComponent(Graphics graphics)
 		{
 			Graphics2D painter = smooth(graphics);
-			painter.setColor(fill);
+			painter.setColor(look.getFill());
 			painter.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
 			painter.dispose();
 			super.paintComponent(graphics);

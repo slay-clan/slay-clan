@@ -54,7 +54,7 @@ class EventsTab extends JPanel
 		}
 		if (event.getMinimum() != null)
 		{
-			box.add(PanelParts.goodBar(event.getMinimum().getFraction(), 10));
+			box.add(new PanelParts.Bar(event.getMinimum().getFraction(), BarLook.GOOD));
 			box.add(minimumLine(event.getMinimum()));
 		}
 		if (!event.getDropBonus().isEmpty())
@@ -77,7 +77,7 @@ class EventsTab extends JPanel
 		JLabel label = PanelParts.bold(event.getLabel());
 		label.setIcon(icons.icon(event.getIconTitle(), ICON_SIZE));
 		label.setIconTextGap(8);
-		PanelParts.Pill pill = event.isRunning() ? PanelParts.livePill(event.getPill()) : PanelParts.quietPill(event.getPill());
+		PanelParts.Pill pill = new PanelParts.Pill(event.getPill(), event.isRunning() ? PillLook.LIVE : PillLook.QUIET);
 		if (event.getName().isEmpty())
 		{
 			return PanelParts.row(null, label, pill);
@@ -128,7 +128,7 @@ class EventsTab extends JPanel
 	{
 		JPanel row = new JPanel(new WrappingRow(PanelParts.BOX_TEXT_WIDTH, 6));
 		row.setOpaque(false);
-		links.forEach(link -> row.add(PanelParts.linkChip(link.getLabel(), PanelColors.LINE, () -> openLink.accept(link.getUrl()))));
+		links.forEach(link -> row.add(PanelParts.linkChip(link.getLabel(), ChipLook.LINK, () -> openLink.accept(link.getUrl()))));
 		return row;
 	}
 }

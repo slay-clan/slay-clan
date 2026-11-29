@@ -123,7 +123,7 @@ class MeTab extends JPanel
 		next.setIcon(icons.icon(view.getNextRankIconTitle(), NEXT_RANK_ICON_SIZE));
 		next.setIconTextGap(8);
 		box.add(PanelParts.row(null, PanelParts.small("Next rank", PanelColors.MUTED), next));
-		box.add(bar.isReady() ? PanelParts.goodBar(bar.getFraction(), 10) : PanelParts.accentBar(bar.getFraction(), 10));
+		box.add(new PanelParts.Bar(bar.getFraction(), bar.isReady() ? BarLook.GOOD : BarLook.ACCENT));
 
 		JLabel from = PanelParts.small(bar.getFrom(), PanelColors.MUTED);
 		from.setIcon(icons.icon(view.getRankIconTitle(), TICK_ICON_SIZE));
@@ -156,7 +156,7 @@ class MeTab extends JPanel
 		if (rankUp.getButtonLabel() != null)
 		{
 			box.add(PanelParts.row(
-				PanelParts.linkChip(rankUp.getButtonLabel(), PanelColors.READY_EDGE, () -> openLink.accept(rankUp.getButtonUrl())), null, null));
+				PanelParts.linkChip(rankUp.getButtonLabel(), ChipLook.LINK_IN_THE_READY_BOX, () -> openLink.accept(rankUp.getButtonUrl())), null, null));
 		}
 		return box;
 	}

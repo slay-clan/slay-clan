@@ -39,7 +39,7 @@ class PostsTab extends JPanel
 	{
 		JPanel box = PanelParts.box();
 		box.add(PanelParts.row(null, PanelParts.small(title, PanelColors.MUTED), PanelParts.small(String.valueOf(posts.size()), PanelColors.TEXT)));
-		posts.forEach(post -> box.add(PanelParts.row(new PanelParts.Dot(dot), PanelParts.small(post, PanelColors.TEXT), PanelParts.waitPill(state))));
+		posts.forEach(post -> box.add(PanelParts.row(new PanelParts.Dot(dot), PanelParts.small(post, PanelColors.TEXT), new PanelParts.Pill(state, PillLook.WAIT))));
 		return box;
 	}
 }

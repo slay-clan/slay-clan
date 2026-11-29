@@ -104,8 +104,9 @@ public class SidePanelTest
 		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.member())));
 		doAnswer(call -> runNow(call.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
 		doAnswer(call -> runNow(call.getArgument(0))).when(executor).execute(any());
-		sidePanel = new SidePanel(client, clientThread, clientToolbar, eventBus, config, configManager, remoteConfigService,
-			panelClient, pendingPostStore, progressStore, executor, spriteManager, clock::get);
+		GameSide game = new GameSide(client, clientThread, spriteManager, configManager, progressStore);
+		BotSide bot = new BotSide(config, panelClient, remoteConfigService, pendingPostStore, executor);
+		sidePanel = new SidePanel(game, bot, clientToolbar, eventBus, clock::get);
 	}
 
 	@After

@@ -89,7 +89,7 @@ class RankIcons
 		{
 			return image;
 		}
-		int width = PanelParts.widthAtHeight(image, size);
+		int width = PanelIcons.widthAtHeight(image, size);
 		BufferedImage scaled = new BufferedImage(width, size, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D graphics = scaled.createGraphics();
 		graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);

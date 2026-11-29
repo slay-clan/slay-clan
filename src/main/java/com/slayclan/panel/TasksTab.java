@@ -59,11 +59,7 @@ class TasksTab extends JPanel
 
 	private JButton chip(String tier)
 	{
-		if (tier.equals(selectedTier))
-		{
-			return PanelParts.chip(tier, PanelColors.RANK_GOLD, PanelColors.ACCENT, PanelColors.ACCENT_SOFT, () -> select(tier));
-		}
-		return PanelParts.chip(tier, PanelColors.TEXT, PanelColors.LINE, PanelColors.BOX, () -> select(tier));
+		return PanelParts.chip(tier, tier.equals(selectedTier) ? ChipLook.SELECTED : ChipLook.PLAIN, () -> select(tier));
 	}
 
 	private void select(String tier)
@@ -103,14 +99,14 @@ class TasksTab extends JPanel
 		}
 		if (row.getBar() != null)
 		{
-			sub.add(PanelParts.goodBar(row.getBar().getFraction(), 6));
+			sub.add(new PanelParts.Bar(row.getBar().getFraction(), BarLook.GOOD_THIN));
 			sub.add(PanelParts.row(PanelParts.small(row.getBar().getHave(), PanelColors.MUTED), null,
 				PanelParts.small(row.getBar().getNeed(), PanelColors.MUTED)));
 		}
 		if (row.getBest() != null)
 		{
 			String best = row.getBest().getText();
-			sub.add(PanelParts.row(row.getBest().isWithinLimit() ? PanelParts.livePill(best) : PanelParts.quietPill(best), null, null));
+			sub.add(PanelParts.row(new PanelParts.Pill(best, row.getBest().isWithinLimit() ? PillLook.LIVE : PillLook.QUIET), null, null));
 		}
 		if (sub.getComponentCount() > 0)
 		{

@@ -8,6 +8,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Path2D;
+import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
 import javax.swing.Icon;
 
@@ -113,6 +114,11 @@ final class PanelIcons
 			head.lineTo(8, 4.5);
 			painter.draw(head);
 		});
+	}
+
+	static int widthAtHeight(BufferedImage image, int height)
+	{
+		return Math.max(1, image.getWidth() * height / image.getHeight());
 	}
 
 	private static void drawCheck(Graphics2D painter)
