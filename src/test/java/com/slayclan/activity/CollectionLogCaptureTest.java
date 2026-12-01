@@ -154,6 +154,21 @@ public class CollectionLogCaptureTest
 	}
 
 	@Test
+	public void aCacheTheLogCannotBeReadFromIsTriedOnceUntilTheNextLoginHoweverManyItemsArrive()
+	{
+		when(client.getEnum(CollectionLogSlots.COLLECTION_LOG_TABS)).thenThrow(new IllegalStateException("cache"));
+
+		capture.isLogItem(21992);
+		capture.isLogItem(21992);
+		capture.isLogItem(995);
+		verify(client, times(1)).getEnum(CollectionLogSlots.COLLECTION_LOG_TABS);
+
+		capture.onLogin();
+		capture.isLogItem(21992);
+		verify(client, times(2)).getEnum(CollectionLogSlots.COLLECTION_LOG_TABS);
+	}
+
+	@Test
 	public void sendsTheCaptureWithOneItemPerIdWhenTheLogCannotBeReadFromTheCache()
 	{
 		when(client.getEnum(CollectionLogSlots.COLLECTION_LOG_TABS)).thenThrow(new IllegalStateException("cache"));

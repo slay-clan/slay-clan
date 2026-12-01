@@ -82,6 +82,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -96,6 +97,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
@@ -552,6 +554,24 @@ public class SlayClanPluginFlowTest
 		Map<String, String> fields = postedClogUnlock();
 		assertEquals(String.valueOf(BRIMHAVEN_GRACEFUL_HOOD), fields.get("Item id"));
 		assertEquals("name", fields.get("Item id source"));
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingWhenThePluginIsSwitchedOffIsPostedBeforeTheRetriesStop()
+	{
+		tasks();
+		ItemPrice vorki = new ItemPrice();
+		vorki.setId(21992);
+		vorki.setName("Vorki");
+		when(itemManager.search("Vorki")).thenReturn(List.of(vorki));
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+
+		plugin.shutDown();
+
+		assertEquals("Vorki", postedClogUnlock().get("Item"));
+		InOrder order = inOrder(botClient);
+		order.verify(botClient).send(eq(TARGET), any(PostPayload.class), (byte[]) isNull());
+		order.verify(botClient).cancelRetries();
 	}
 
 	@Test

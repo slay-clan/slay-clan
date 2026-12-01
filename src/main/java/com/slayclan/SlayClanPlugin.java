@@ -342,6 +342,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh = null;
 		}
 		sidePanel.shutDown();
+		clogUnlockPairing.flush();
 		botClient.cancelRetries();
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);
