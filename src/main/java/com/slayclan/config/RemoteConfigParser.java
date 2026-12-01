@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
+import static com.slayclan.config.Text.isBlank;
 import com.slayclan.task.Names;
 import com.slayclan.trigger.Triggers;
 import java.util.ArrayList;
@@ -573,10 +574,5 @@ public class RemoteConfigParser
 	{
 		JsonElement value = root.get(key);
 		return value == null || !value.isJsonPrimitive() ? null : value.getAsString();
-	}
-
-	static boolean isBlank(String value)
-	{
-		return value == null || value.trim().isEmpty();
 	}
 }
