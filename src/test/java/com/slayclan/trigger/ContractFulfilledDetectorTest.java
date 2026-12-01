@@ -16,7 +16,7 @@ public class ContractFulfilledDetectorTest
 	}
 
 	@Test
-	public void ignoresColourTagsAroundTheLine()
+	public void colouredFulfilledLinePostsTheContract()
 	{
 		assertEquals(Optional.of("CONTRACT:Contract of Oathplate Acquisition"),
 			detector.detect("<col=ef1020>Contract of oathplate acquisition, fulfilled.</col>"));
@@ -30,7 +30,7 @@ public class ContractFulfilledDetectorTest
 	}
 
 	@Test
-	public void ignoresOtherGameMessages()
+	public void otherGameMessagesPostNoContract()
 	{
 		assertEquals(Optional.empty(), detector.detect("Your Yama success count is: 12."));
 		assertEquals(Optional.empty(), detector.detect(null));

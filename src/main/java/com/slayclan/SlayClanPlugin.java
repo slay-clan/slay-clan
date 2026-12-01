@@ -608,15 +608,17 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			contractTracker.onDeath();
 		}
-		contractFulfilledDetector.detect(message)
+		Optional<String> fulfilledContract = contractFulfilledDetector.detect(message);
+		fulfilledContract
 			.flatMap(contract -> contractTracker.onFulfilled(contract, tick))
+			.filter(this::notSwitchedOff)
 			.ifPresent(this::handlePersonalTrigger);
 		int killCount = killCountDetector.count(message).orElse(0);
 		Optional<String> killTrigger = killCountDetector.detect(message).filter(this::notSwitchedOff);
 		killTrigger.ifPresent(trigger ->
 		{
 			queueCompletion(trigger, killCount);
-			contractTracker.onKill(trigger, tick).ifPresent(this::handlePersonalTrigger);
+			contractTracker.onKill(trigger, tick).filter(this::notSwitchedOff).ifPresent(this::handlePersonalTrigger);
 		});
 		Optional<String> raidTrigger = raidCompletionDetector.detect(message).filter(this::notSwitchedOff);
 		raidTrigger.ifPresent(trigger -> queueCompletion(trigger, killCount));
@@ -635,7 +637,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		Optional<String> personalTrigger = achievement.isPresent() ? Optional.empty() : duplicatePetDetector.detect(message);
 		personalTrigger.ifPresent(this::handlePersonalTrigger);
 
-		recognized = recognized || killTrigger.isPresent() || raidTrigger.isPresent()
+		recognized = recognized || fulfilledContract.isPresent() || killTrigger.isPresent() || raidTrigger.isPresent()
 			|| clogItem.isPresent() || achievement.isPresent() || personalTrigger.isPresent();
 		if (!recognized && looksTaskRelated(message))
 		{

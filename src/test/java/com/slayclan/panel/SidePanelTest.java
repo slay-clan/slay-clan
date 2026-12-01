@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -114,6 +115,33 @@ public class SidePanelTest
 	{
 		sidePanel.shutDown();
 		settle();
+	}
+
+	@Test
+	public void theStoredPersonalBestsAreReadOffTheGameThreadWhenThePanelIsDrawn() throws Exception
+	{
+		AtomicBoolean onTheGameThread = new AtomicBoolean();
+		List<Boolean> readsOnTheGameThread = new ArrayList<>();
+		List<Runnable> backgroundWork = new ArrayList<>();
+		doAnswer(call ->
+		{
+			onTheGameThread.set(true);
+			((Runnable) call.getArgument(0)).run();
+			onTheGameThread.set(false);
+			return null;
+		}).when(clientThread).invoke(any(Runnable.class));
+		doAnswer(call -> backgroundWork.add(call.getArgument(0))).when(executor).execute(any());
+		when(configManager.getRSProfileKey()).thenAnswer(call ->
+		{
+			readsOnTheGameThread.add(onTheGameThread.get());
+			return "rsprofile";
+		});
+
+		open(started());
+		new ArrayList<>(backgroundWork).forEach(Runnable::run);
+		settle();
+
+		assertEquals(List.of(false), readsOnTheGameThread);
 	}
 
 	@Test

@@ -1134,6 +1134,56 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void postsAYamaContractWhenTheGameSaysItIsFulfilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		chat("Contract of divine severance, fulfilled.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsAYamaContractThatLeftTheInventoryWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventoryHolding("Contract of Divine Severance", "Shark");
+		inventoryHolding("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsNothingWhenYamaIsKilledAfterUsingAContractTheClanHasSwitchedOff()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
+
+		inventoryHolding("Contract of Divine Severance", "Shark");
+		inventoryHolding("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of(), postedTasks());
+	}
+
+	@Test
+	public void postsNothingForAYamaContractTheClanHasSwitchedOff()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
+
+		chat("Contract of divine severance, fulfilled.");
+		ticks(2);
+
+		assertEquals(List.of(), postedTasks());
+	}
+
+	@Test
 	public void keepsPostingOtherContentWhenOneRaidIsSwitchedOff()
 	{
 		tasks(task("any-raid", "RAID:*", null, 0, false));
@@ -1808,6 +1858,23 @@ public class SlayClanPluginFlowTest
 	private void inventory(Item... items)
 	{
 		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.getItems()).thenReturn(items);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
+
+	private void inventoryHolding(String... itemNames)
+	{
+		ItemContainer inventory = mock(ItemContainer.class);
+		Item[] items = new Item[itemNames.length];
+		for (int i = 0; i < itemNames.length; i++)
+		{
+			int id = 2000 + i;
+			items[i] = new Item(id, 1);
+			ItemComposition composition = mock(ItemComposition.class);
+			when(composition.getName()).thenReturn(itemNames[i]);
+			when(itemManager.getItemComposition(id)).thenReturn(composition);
+		}
 		when(inventory.getItems()).thenReturn(items);
 		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
 	}
