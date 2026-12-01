@@ -59,6 +59,7 @@ import com.slayclan.trigger.KillCountDetector;
 import com.slayclan.trigger.PersonalBest;
 import com.slayclan.trigger.PersonalBestDetector;
 import com.slayclan.trigger.TimeFormat;
+import com.slayclan.trigger.ContractFulfilledDetector;
 import com.slayclan.trigger.ContractTracker;
 import com.slayclan.trigger.DelveDetector;
 import com.slayclan.trigger.DurationDetector;
@@ -234,6 +235,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private int lastRaidTeamSizeTick = Integer.MIN_VALUE / 2;
 	private int coxTeamSizeUntilLeft;
 	private final KillCountDetector killCountDetector = new KillCountDetector();
+	private final ContractFulfilledDetector contractFulfilledDetector = new ContractFulfilledDetector();
 	private final TaskMatcher taskMatcher = new TaskMatcher();
 	private final GameDataTaskEvaluator gameDataTaskEvaluator = new GameDataTaskEvaluator(taskMatcher, timedTaskFilter);
 	private final ClanMembershipChecker membershipChecker = new ClanMembershipChecker();
@@ -478,7 +480,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		if (event.getContainerId() == InventoryID.INV)
 		{
 			thresholdCheckPending = true;
-			contractTracker.onInventory(itemNames(event.getItemContainer()), client.getTickCount());
+			contractTracker.onInventory(itemCounts(event.getItemContainer()), client.getTickCount());
 		}
 	}
 
@@ -579,6 +581,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			contractTracker.onDeath();
 		}
+		contractFulfilledDetector.detect(message)
+			.flatMap(contract -> contractTracker.onFulfilled(contract, tick))
+			.ifPresent(this::handlePersonalTrigger);
 		int killCount = killCountDetector.count(message).orElse(0);
 		Optional<String> killTrigger = killCountDetector.detect(message).filter(this::notSwitchedOff);
 		killTrigger.ifPresent(trigger ->
@@ -1333,14 +1338,21 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private Set<String> itemNames(ItemContainer container)
 	{
+		return itemCounts(container).keySet();
+	}
+
+	private Map<String, Integer> itemCounts(ItemContainer container)
+	{
 		if (container == null)
 		{
-			return Set.of();
+			return Map.of();
 		}
 		return Arrays.stream(container.getItems())
 			.filter(item -> item.getId() > 0)
-			.map(item -> itemManager.getItemComposition(item.getId()).getName())
-			.collect(Collectors.toSet());
+			.collect(Collectors.toMap(
+				item -> itemManager.getItemComposition(item.getId()).getName(),
+				item -> Math.max(1, item.getQuantity()),
+				Integer::sum));
 	}
 
 	private void handleDelve(int level)
