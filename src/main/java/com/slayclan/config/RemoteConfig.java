@@ -23,7 +23,6 @@ public class RemoteConfig
 	 * written, "tasks" before "botTasks".
 	 */
 	private List<TaskDefinition> allTasks = List.of();
-	/** Tier names in the order the clan wrote them. */
 	private List<String> tiers = List.of();
 	/** From the lowest rank to the highest, special ranks where the clan placed them. */
 	private List<ClanRankDefinition> ranks = List.of();

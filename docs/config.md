@@ -75,6 +75,8 @@ Keep these tasks out of `tasks`. Plugin versions from before `botTasks` existed 
 
 A task in `tasks` whose trigger this plugin version does not know, for example a trigger type added for a newer version, is kept for the list the same way and never detected or posted, and the other tasks keep working. The same goes for a task without a trigger.
 
+A `trigger` must always be text. Older plugin versions reject the whole config when any trigger is an object or a list.
+
 A task in `tasks` marked `"handledBy": "bot"` is treated like a bot task only by plugin versions that know the field. Every older version ignores the mark and still detects and posts the task when its trigger matches. So `botTasks` is the safe place for a bot task, and `handledBy` must not be relied on while older versions are in use.
 
 ## Ranks
