@@ -5,6 +5,7 @@ import com.slayclan.task.Names;
 import java.util.List;
 import java.util.Map;
 import lombok.Value;
+import lombok.With;
 
 /** What the game and the plugin's own memory say about the account, read once for a whole task list. */
 @Value
@@ -15,6 +16,7 @@ public class GameProgress
 	Map<String, Integer> experienceBySkill;
 	/** 0 until the game has reported the count. */
 	int collectionLogSlots;
+	@With
 	List<StoredPersonalBest> bests;
 	/** By task id, for tasks needing several collection log items. */
 	Map<String, Integer> loggedItemsByTask;

@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
+import static com.slayclan.config.Text.isBlank;
 import com.slayclan.task.Names;
 import com.slayclan.trigger.Triggers;
 import java.util.ArrayList;
@@ -195,11 +196,11 @@ public class RemoteConfigParser
 	}
 
 	/**
-	 * Gson throws on a field of the wrong shape, which would take every other task down with it. Plugin versions
-	 * from before these fields mattered skip them whatever they hold, so a mistake in one of them would silence
-	 * only the newer plugins. The field is dropped instead: a task whose trigger a newer version writes as an
-	 * object or a list is kept without a trigger and only listed, and a description or number that cannot be
-	 * read is left off the task.
+	 * Gson throws on a field of the wrong shape, which would take every other task down with it, so the field is
+	 * dropped instead: a task whose trigger is not text is kept without a trigger and only listed, and a
+	 * description or number that cannot be read is left off the task. Older plugin versions skip description and
+	 * order whatever they hold, but they read every trigger as text and reject the whole config when one is not,
+	 * so a trigger must stay text for as long as they are in use.
 	 */
 	private static JsonElement withoutFieldsThatCannotBeRead(JsonElement task)
 	{
@@ -573,10 +574,5 @@ public class RemoteConfigParser
 	{
 		JsonElement value = root.get(key);
 		return value == null || !value.isJsonPrimitive() ? null : value.getAsString();
-	}
-
-	static boolean isBlank(String value)
-	{
-		return value == null || value.trim().isEmpty();
 	}
 }

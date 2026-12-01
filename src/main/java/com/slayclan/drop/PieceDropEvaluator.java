@@ -22,7 +22,6 @@ public class PieceDropEvaluator
 			.collect(Collectors.toList());
 	}
 
-	/** Prices each piece at its share of the finished item's GE price and judges it like a DROP task would. */
 	public DropJudgement evaluate(List<PricedItem> pieces, TaskDefinition entry, ToLongFunction<String> gePriceOfItemNamed)
 	{
 		if (pieces.isEmpty())

@@ -44,7 +44,7 @@ public class TaskDefinition
 
 	public boolean isPricedAsPiece()
 	{
-		return !RemoteConfigParser.isBlank(valueOf) && pieces > 0;
+		return !Text.isBlank(valueOf) && pieces > 0;
 	}
 
 	/** Fixed points on a piece drop win over the piece's share: the piece is then posted as a task worth those points. */

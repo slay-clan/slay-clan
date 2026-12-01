@@ -32,7 +32,6 @@ public final class Triggers
 	{
 	}
 
-	/** A task's trigger may name several events, any of which completes it. */
 	public static List<String> alternatives(String taskTrigger)
 	{
 		return Arrays.stream(taskTrigger.split(ALTERNATIVE_SEPARATOR)).map(String::trim).collect(Collectors.toList());
