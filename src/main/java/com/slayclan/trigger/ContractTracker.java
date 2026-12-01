@@ -1,7 +1,6 @@
 package com.slayclan.trigger;
 
 import com.slayclan.task.Names;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -27,13 +26,6 @@ public class ContractTracker
 	private String consumedContract;
 	private int consumedTick;
 	private String reportedByFallback;
-
-	public void onInventory(Collection<String> itemNames, int tick)
-	{
-		Map<String, Integer> counts = new HashMap<>();
-		itemNames.forEach(name -> counts.merge(name, 1, Integer::sum));
-		onInventory(counts, tick);
-	}
 
 	public void onInventory(Map<String, Integer> itemCounts, int tick)
 	{
@@ -101,16 +93,26 @@ public class ContractTracker
 	 */
 	public Optional<String> onFulfilled(String contractTrigger, int tick)
 	{
-		if (reportedByFallback != null && Names.matches(reportedByFallback, contractTrigger))
+		if (alreadyReportedByTheKill(contractTrigger))
 		{
 			reportedByFallback = null;
 			return Optional.empty();
 		}
-		if (consumedContract != null && Names.matches(Triggers.contract(consumedContract), contractTrigger))
+		if (isTheConsumedContract(contractTrigger))
 		{
 			consumedContract = null;
 		}
 		return Optional.of(contractTrigger);
+	}
+
+	private boolean alreadyReportedByTheKill(String contractTrigger)
+	{
+		return Names.matches(reportedByFallback, contractTrigger);
+	}
+
+	private boolean isTheConsumedContract(String contractTrigger)
+	{
+		return consumedContract != null && Names.matches(Triggers.contract(consumedContract), contractTrigger);
 	}
 
 	private boolean noFreshYamaContractConsumed(String killTrigger, int tick)

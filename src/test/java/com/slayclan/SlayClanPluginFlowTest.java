@@ -51,6 +51,7 @@ import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.VarbitChanged;
@@ -975,6 +976,56 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void postsAYamaContractWhenTheGameSaysItIsFulfilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		chat("Contract of divine severance, fulfilled.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsAYamaContractThatLeftTheInventoryWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventory("Contract of Divine Severance", "Shark");
+		inventory("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsNothingWhenYamaIsKilledAfterUsingAContractTheClanHasSwitchedOff()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
+
+		inventory("Contract of Divine Severance", "Shark");
+		inventory("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of(), postedTasks());
+	}
+
+	@Test
+	public void postsNothingForAYamaContractTheClanHasSwitchedOff()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
+
+		chat("Contract of divine severance, fulfilled.");
+		ticks(2);
+
+		assertEquals(List.of(), postedTasks());
+	}
+
+	@Test
 	public void keepsPostingOtherContentWhenOneRaidIsSwitchedOff()
 	{
 		tasks(task("any-raid", "RAID:*", null, 0, false));
@@ -1630,6 +1681,22 @@ public class SlayClanPluginFlowTest
 			fired.setScriptEvent(event);
 			plugin.onScriptPreFired(fired);
 		}
+	}
+
+	private void inventory(String... itemNames)
+	{
+		ItemContainer inventory = mock(ItemContainer.class);
+		Item[] items = new Item[itemNames.length];
+		for (int i = 0; i < itemNames.length; i++)
+		{
+			int id = 2000 + i;
+			items[i] = new Item(id, 1);
+			ItemComposition composition = mock(ItemComposition.class);
+			when(composition.getName()).thenReturn(itemNames[i]);
+			when(itemManager.getItemComposition(id)).thenReturn(composition);
+		}
+		when(inventory.getItems()).thenReturn(items);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
 	}
 
 	private void wearing(String... itemNames)
