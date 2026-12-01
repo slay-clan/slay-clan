@@ -1865,17 +1865,7 @@ public class SlayClanPluginFlowTest
 
 	private void inventoryHolding(String... itemNames)
 	{
-		ItemContainer inventory = mock(ItemContainer.class);
-		Item[] items = new Item[itemNames.length];
-		for (int i = 0; i < itemNames.length; i++)
-		{
-			int id = 2000 + i;
-			items[i] = new Item(id, 1);
-			ItemComposition composition = mock(ItemComposition.class);
-			when(composition.getName()).thenReturn(itemNames[i]);
-			when(itemManager.getItemComposition(id)).thenReturn(composition);
-		}
-		when(inventory.getItems()).thenReturn(items);
+		ItemContainer inventory = containerHolding(2000, itemNames);
 		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
 	}
 
@@ -1896,19 +1886,26 @@ public class SlayClanPluginFlowTest
 
 	private void wearing(String... itemNames)
 	{
-		ItemContainer worn = mock(ItemContainer.class);
+		ItemContainer worn = containerHolding(1000, itemNames);
+		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(null);
+	}
+
+	// Each container gets its own id range, so items worn and carried at once keep their own names
+	private ItemContainer containerHolding(int firstItemId, String... itemNames)
+	{
+		ItemContainer container = mock(ItemContainer.class);
 		Item[] items = new Item[itemNames.length];
 		for (int i = 0; i < itemNames.length; i++)
 		{
-			int id = 1000 + i;
+			int id = firstItemId + i;
 			items[i] = new Item(id, 1);
 			ItemComposition composition = mock(ItemComposition.class);
 			when(composition.getName()).thenReturn(itemNames[i]);
 			when(itemManager.getItemComposition(id)).thenReturn(composition);
 		}
-		when(worn.getItems()).thenReturn(items);
-		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
-		when(client.getItemContainer(InventoryID.INV)).thenReturn(null);
+		when(container.getItems()).thenReturn(items);
+		return container;
 	}
 
 	private void tasks(TaskDefinition... tasks)

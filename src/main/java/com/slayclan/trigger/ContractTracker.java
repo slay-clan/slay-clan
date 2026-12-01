@@ -93,7 +93,7 @@ public class ContractTracker
 	 */
 	public Optional<String> onFulfilled(String contractTrigger, int tick)
 	{
-		if (alreadyReportedByTheKill(contractTrigger))
+		if (Names.matches(reportedByFallback, contractTrigger))
 		{
 			reportedByFallback = null;
 			return Optional.empty();
@@ -103,11 +103,6 @@ public class ContractTracker
 			consumedContract = null;
 		}
 		return Optional.of(contractTrigger);
-	}
-
-	private boolean alreadyReportedByTheKill(String contractTrigger)
-	{
-		return Names.matches(reportedByFallback, contractTrigger);
 	}
 
 	private boolean isTheConsumedContract(String contractTrigger)

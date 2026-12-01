@@ -604,15 +604,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			handleDelve(delveLevel.getAsInt());
 			recognized = true;
 		}
-		if (Text.removeTags(message).startsWith(DEATH_MESSAGE))
-		{
-			contractTracker.onDeath();
-		}
-		Optional<String> fulfilledContract = contractFulfilledDetector.detect(message);
-		fulfilledContract
-			.flatMap(contract -> contractTracker.onFulfilled(contract, tick))
-			.filter(this::notSwitchedOff)
-			.ifPresent(this::handlePersonalTrigger);
+		boolean contractFulfilled = handleContractLines(message, tick);
 		int killCount = killCountDetector.count(message).orElse(0);
 		Optional<String> killTrigger = killCountDetector.detect(message).filter(this::notSwitchedOff);
 		killTrigger.ifPresent(trigger ->
@@ -637,12 +629,26 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		Optional<String> personalTrigger = achievement.isPresent() ? Optional.empty() : duplicatePetDetector.detect(message);
 		personalTrigger.ifPresent(this::handlePersonalTrigger);
 
-		recognized = recognized || fulfilledContract.isPresent() || killTrigger.isPresent() || raidTrigger.isPresent()
+		recognized = recognized || contractFulfilled || killTrigger.isPresent() || raidTrigger.isPresent()
 			|| clogItem.isPresent() || achievement.isPresent() || personalTrigger.isPresent();
 		if (!recognized && looksTaskRelated(message))
 		{
 			log.debug("Unrecognized game message that may belong to a clan task: {}", Text.removeTags(message));
 		}
+	}
+
+	private boolean handleContractLines(String message, int tick)
+	{
+		if (Text.removeTags(message).startsWith(DEATH_MESSAGE))
+		{
+			contractTracker.onDeath();
+		}
+		Optional<String> fulfilledContract = contractFulfilledDetector.detect(message);
+		fulfilledContract
+			.flatMap(contract -> contractTracker.onFulfilled(contract, tick))
+			.filter(this::notSwitchedOff)
+			.ifPresent(this::handlePersonalTrigger);
+		return fulfilledContract.isPresent();
 	}
 
 	private boolean notSwitchedOff(String trigger)
