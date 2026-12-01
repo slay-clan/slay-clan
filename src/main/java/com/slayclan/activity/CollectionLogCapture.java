@@ -60,6 +60,16 @@ public class CollectionLogCapture
 	}
 
 	/**
+	 * Whether the id is an entry of the collection log, obtained or not, as the game cache lists every page with all
+	 * its items. False while the cache cannot be read, since then no id can be confirmed.
+	 */
+	public boolean isLogItem(int itemId)
+	{
+		CollectionLogSlots slots = slotTable();
+		return slots.isKnown() && slots.slotOf(itemId) != null;
+	}
+
+	/**
 	 * Lets the next opening of the log capture again, for when the captured list could not be used, within the
 	 * captures allowed per login.
 	 */

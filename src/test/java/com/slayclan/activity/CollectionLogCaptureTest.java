@@ -137,6 +137,23 @@ public class CollectionLogCaptureTest
 	}
 
 	@Test
+	public void itemOnALogPageCountsAsALogEntryBeforeThePlayerHasEverOpenedTheLog()
+	{
+		cache.logPages(new int[]{21992});
+
+		assertTrue(capture.isLogItem(21992));
+		assertFalse(capture.isLogItem(995));
+	}
+
+	@Test
+	public void noItemCountsAsALogEntryWhenTheLogCannotBeReadFromTheCache()
+	{
+		when(client.getEnum(CollectionLogSlots.COLLECTION_LOG_TABS)).thenThrow(new IllegalStateException("cache"));
+
+		assertFalse(capture.isLogItem(21992));
+	}
+
+	@Test
 	public void sendsTheCaptureWithOneItemPerIdWhenTheLogCannotBeReadFromTheCache()
 	{
 		when(client.getEnum(CollectionLogSlots.COLLECTION_LOG_TABS)).thenThrow(new IllegalStateException("cache"));

@@ -132,9 +132,10 @@ public class ActivityReporter
 		}
 	}
 
-	public void reportClog(BotTarget target, Account account, String item, int itemId, int quantity, int logSlots)
+	public void reportClog(BotTarget target, ClogUnlock unlock, ClogLineArrival arrival)
 	{
-		send(target, account.stamp(formatter.clogEvent(account.getName(), item, itemId, quantity, logSlots, Instant.now())), null);
+		Account account = arrival.getAccount();
+		send(target, account.stamp(formatter.clogEvent(account.getName(), unlock, arrival.getLogSlots(), arrival.getAt())), null);
 	}
 
 	public void reportCa(BotTarget target, Account account, String task, int taskId, String tier)

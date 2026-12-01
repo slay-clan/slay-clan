@@ -12,6 +12,7 @@ import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.PostKind;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.discord.PostProblems;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -167,14 +168,19 @@ public class ActivityReporterTest
 	}
 
 	@Test
-	public void sendsAClogEventWithoutScreenshot()
+	public void sendsANewCollectionLogItemWithoutScreenshotUnderTheAccountAndTimeOfTheChatLine()
 	{
-		reporter.reportClog(TARGET, new Account("Clanmate", 42L), "Vorki", 21992, 1, 141);
+		Instant lineArrived = Instant.parse("2026-10-10T18:00:00Z");
+		reporter.reportClog(TARGET, new ClogUnlock("Vorki", 21992, ClogUnlock.IdSource.RECEIVED),
+			new ClogLineArrival(new Account("Clanmate", 42L), lineArrived, 141));
 
 		ArgumentCaptor<PostPayload> payload = ArgumentCaptor.forClass(PostPayload.class);
 		verify(botClient).send(eq(TARGET), payload.capture(), isNull());
 		assertEquals("Vorki", payload.getValue().getFields().get("Item"));
+		assertEquals("Clanmate", payload.getValue().getAccount());
 		assertEquals("42", payload.getValue().getAccountHash());
+		assertEquals(lineArrived.toString(), payload.getValue().getAt());
+		assertEquals("141", payload.getValue().getFields().get("Log slots"));
 	}
 
 	@Test
