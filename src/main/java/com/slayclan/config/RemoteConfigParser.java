@@ -4,11 +4,13 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.slayclan.task.Names;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -21,7 +23,6 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class RemoteConfigParser
 {
-	private static final String WILDCARD = "*";
 	private static final int MIN_WILDCARD_PREFIX = 4;
 
 	private final Gson gson;
@@ -40,6 +41,11 @@ public class RemoteConfigParser
 		}
 		catch (JsonParseException | IllegalStateException | UnsupportedOperationException e)
 		{
+			return Optional.empty();
+		}
+		catch (RuntimeException e)
+		{
+			log.warn("Clan config could not be read", e);
 			return Optional.empty();
 		}
 
@@ -104,13 +110,17 @@ public class RemoteConfigParser
 	// A pattern like "*" or "Ch*" would turn stalls, crates and farming patches into drop posts
 	private static boolean namesFewEnoughObjects(String containerPattern)
 	{
-		String trimmed = containerPattern.trim();
-		boolean tooBroad = trimmed.endsWith(WILDCARD) && trimmed.length() - WILDCARD.length() < MIN_WILDCARD_PREFIX;
-		if (tooBroad)
+		if (isTooBroad(containerPattern))
 		{
-			log.debug("Reward container pattern '{}' ignored: a wildcard needs at least {} letters before it", trimmed, MIN_WILDCARD_PREFIX);
+			log.debug("Reward container pattern '{}' ignored: a wildcard needs at least {} letters before it", containerPattern.trim(), MIN_WILDCARD_PREFIX);
+			return false;
 		}
-		return !tooBroad;
+		return true;
+	}
+
+	private static boolean isTooBroad(String containerPattern)
+	{
+		return Names.wildcardPrefix(containerPattern).map(prefix -> prefix.length() < MIN_WILDCARD_PREFIX).orElse(false);
 	}
 
 	/**
@@ -127,7 +137,7 @@ public class RemoteConfigParser
 		{
 			return List.of(element.getAsString());
 		}
-		return Arrays.asList(gson.fromJson(element, String[].class));
+		return Arrays.stream(gson.fromJson(element, String[].class)).filter(Objects::nonNull).collect(Collectors.toList());
 	}
 
 	private List<TaskDefinition> tasks(JsonElement element)

@@ -1,5 +1,7 @@
 package com.slayclan.task;
 
+import java.util.Optional;
+
 /**
  * Compares task triggers and item names the way players type them: apostrophes cannot be typed in the
  * game chat, so they are ignored along with case.
@@ -26,12 +28,19 @@ public final class Names
 		{
 			return false;
 		}
+		return wildcardPrefix(pattern)
+			.map(prefix -> normalize(name).startsWith(normalize(prefix)))
+			.orElseGet(() -> same(pattern, name));
+	}
+
+	public static Optional<String> wildcardPrefix(String pattern)
+	{
 		String trimmed = pattern.trim();
 		if (!trimmed.endsWith(WILDCARD))
 		{
-			return same(trimmed, name);
+			return Optional.empty();
 		}
-		return normalize(name).startsWith(normalize(trimmed.substring(0, trimmed.length() - WILDCARD.length())));
+		return Optional.of(trimmed.substring(0, trimmed.length() - WILDCARD.length()));
 	}
 
 	public static String normalize(String name)

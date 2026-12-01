@@ -90,6 +90,37 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
+	public void rewardContainerListWithATrailingCommaStillLoadsTheClanConfig()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"rewardContainers\":[\"Grand Hallowed Coffin\",],\"tasks\"");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertTrue(config.isRewardContainer("Grand Hallowed Coffin"));
+		assertFalse(config.isRewardContainer("Bank chest"));
+	}
+
+	@Test
+	public void switchedOffContentWithATrailingCommaStillLoadsTheClanConfig()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"ignoredContent\":[\"Fractured Archive\",],\"tasks\"");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertTrue(config.ignores("Fractured Archive"));
+		assertFalse(config.ignores("Chambers of Xeric"));
+	}
+
+	@Test
+	public void taskListWithATrailingCommaIsReportedAsAnInvalidConfigInsteadOfBreakingTheRefresh()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":{\"Repeatable\":["
+			+ "{\"id\":\"cox\",\"name\":\"Clan Raid\",\"trigger\":\"RAID:Chambers of Xeric\",\"points\":10},]}}";
+
+		assertEquals(Optional.empty(), parser.parse(json));
+	}
+
+	@Test
 	public void clanConfigWithoutRewardContainersWatchesNoContainerAtAll()
 	{
 		RemoteConfig config = parser.parse(TestConfigs.VALID_JSON).orElseThrow();
