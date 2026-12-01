@@ -25,7 +25,6 @@ public class PanelReplyParser
 		this.gson = gson;
 	}
 
-	/** Reads the body of a 200 answer. */
 	public PanelFetch parse(String body)
 	{
 		Reply reply;

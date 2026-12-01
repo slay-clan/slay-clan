@@ -1,12 +1,14 @@
 package com.slayclan.panel;
 
 import com.slayclan.activity.PersonalBestReader;
+import com.slayclan.activity.StoredPersonalBest;
 import com.slayclan.clan.ClanTitleIcons;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.TaskDefinition;
 import com.slayclan.progress.TaskProgressStore;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.inject.Inject;
@@ -69,7 +71,8 @@ public class GameSide
 	}
 
 	/**
-	 * Reads game data, so it must be called on the client thread.
+	 * Reads game data, so it must be called on the client thread. The stored bests stay empty here, as they are
+	 * read from RuneLite's saved config by {@link #storedBests()} off that thread.
 	 *
 	 * @param clanConfig null while it has not loaded
 	 */
@@ -93,7 +96,12 @@ public class GameSide
 			}
 		}
 		GameProgress progress = new GameProgress(experience, client.getVarpValue(VarPlayerID.COLLECTION_COUNT),
-			new PersonalBestReader(configManager).read(), loggedItems);
+			List.of(), loggedItems);
 		return new GameRead(client.getLocalPlayer().getName(), client.getAccountHash(), progress);
+	}
+
+	List<StoredPersonalBest> storedBests()
+	{
+		return new PersonalBestReader(configManager).read();
 	}
 }
