@@ -402,8 +402,7 @@ public class SidePanel
 			PanelSources.PanelSourcesBuilder sources = PanelSources.builder()
 				.member(shown)
 				.clanConfig(clanConfig)
-				.loggedInName(read.getPlayerName())
-				.game(read.getProgress());
+				.loggedInName(read.getPlayerName());
 			bot.offTheGameAndSwingThreads(() -> buildTheView(sources, read, request));
 		}
 		catch (RuntimeException failure)
@@ -417,6 +416,7 @@ public class SidePanel
 		try
 		{
 			PanelView view = PanelView.of(sources
+				.game(progressWithStoredBests(read))
 				.keptPosts(bot.keptPosts(read))
 				.secondsUntilRetry(untilTheNextRetry())
 				.now(Instant.now())
@@ -427,6 +427,15 @@ public class SidePanel
 		{
 			giveUpDrawing(request, failure);
 		}
+	}
+
+	private GameProgress progressWithStoredBests(GameRead read)
+	{
+		if (!read.isOfANamedPlayer())
+		{
+			return read.getProgress();
+		}
+		return read.getProgress().withBests(game.storedBests());
 	}
 
 	private void giveUpDrawing(int request, RuntimeException failure)
