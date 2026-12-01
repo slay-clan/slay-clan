@@ -22,6 +22,8 @@ public class TaskDefinition
 	private long minValue;
 	private long valuePerPoint;
 	private boolean includeStackable;
+	private String valueOf;
+	private int pieces;
 	private boolean once;
 	/**
 	 * Whether the clan wrote "once" at all. A task the plugin only lists has no trigger to tell one-time from
@@ -39,6 +41,17 @@ public class TaskDefinition
 	private long minXp;
 	private int minCount;
 	private int minKillCount;
+
+	public boolean isPricedAsPiece()
+	{
+		return !RemoteConfigParser.isBlank(valueOf) && pieces > 0;
+	}
+
+	/** Fixed points on a piece drop win over the piece's share: the piece is then posted as a task worth those points. */
+	public boolean scoresPiecesByValue()
+	{
+		return isPricedAsPiece() && points <= 0;
+	}
 
 	/** The bot hands this task out from what it sees outside the game, so the plugin only lists it. */
 	public boolean isHandledByBot()

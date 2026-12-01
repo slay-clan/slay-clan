@@ -17,6 +17,7 @@ The plugin reads its tasks from a JSON file hosted by the clan, for example as a
 | `clanName` | The exact in-game clan name. Players logged into another clan never post |
 | `tasks` | Either a plain list of tasks, or an object grouping tasks by tier. In the grouped form a task without its own `tier` uses the group name |
 | `botTasks` | Optional. The tasks the bot hands out, in the same two forms as `tasks`, see [Tasks the plugin only lists](#tasks-the-plugin-only-lists) |
+| `pieceDrops` | Optional. Untradeable pieces priced as a share of the finished item, in the same two forms as `tasks`, see [Untradeable pieces](#untradeable-pieces) |
 | `ranks` | Optional. The clan ranks from the lowest to the highest, see [Ranks](#ranks) |
 | `panel` | Optional. The names the side panel has to recognise in what the bot sends, see [Panel names](#panel-names) |
 | `ignoredContent` | Optional. Boss and raid names the plugin must stay silent about, for example `["Fractured Archive"]`. The name is matched against the kill count or completion message, so it silences every `KILL:` and `RAID:` task, every `CONTRACT:` task and every personal best for that content; `CA:`, `CLOG` and `DELVE` tasks are not affected, since their messages do not name the boss. Names match like triggers, ignoring case and apostrophes, and a trailing `*` matches every name starting with the rest, so `Chambers of Xeric*` also covers Challenge Mode. A single name may be written without brackets. Use it to switch new content off within minutes when its game messages turn out to post things they should not, such as a practice mode, until a plugin release handles it |
@@ -181,6 +182,59 @@ Loot is judged by the team the same way personal bests are. At a raid's reward c
 Loot from other players (PvP) and from loot keys is never counted for `DROP` or `LOOT` tasks.
 
 An item worth at least `minValue` that is not posted, for example a stackable item while `includeStackable` is `false`, leaves a line with the item, its value and the reason in RuneLite's `client.log`.
+
+## Untradeable pieces
+
+Many valuable items drop as untradeable pieces without a Grand Exchange price, such as the Noxious halberd's point, blade and pommel or the Desert Treasure II vestiges, so a `DROP` task never posts them. Each entry in `pieceDrops` names such pieces and the finished item they become. A piece is priced at the moment of the drop as the Grand Exchange guide price of the finished item divided by `pieces`, then judged with the entry's `minValue` and `valuePerPoint` exactly like a tradeable drop and sent as a `drop` post with that value in `Value in M`, so the bot scores it like any other drop.
+
+`pieceDrops` is a list of its own, in the same two forms as `tasks`, because plugin versions from before it never read it: publishing it cannot make an older plugin post a drop twice or send a task post the bot refuses. Those versions simply do not post pieces.
+
+| Field | Meaning |
+|---|---|
+| `id` | Required, and not used by any task, bot task or other piece drop |
+| `items` | Required. The pieces, matched like a `LOOT` task's items |
+| `sources` | Optional. Loot sources that count, as for `LOOT` |
+| `valueOf` | Required without `points`. The tradeable item the pieces make, for example `"Noxious halberd"`. It must be the item's whole name as RuneLite knows it; only case and apostrophes may differ, so `"Ultor ring"` never matches `Ultor ring (i)`. When several items share the name, the one with the lowest id is used |
+| `pieces` | Required without `points`. How many pieces make that item, a whole number of 1 or more |
+| `valuePerPoint` | Required without `points`, above 0. As for `DROP`, applied to the piece's share |
+| `minValue`, `includeStackable` | Optional, as for `DROP`, applied to the piece's share |
+| `points` | Optional. Above 0 the piece is posted as a task worth these points, like a `LOOT` task, instead of as a drop, for pieces whose share would be uneven. `valueOf`, `pieces` and `valuePerPoint` are then not needed |
+| `name`, `tier` | Required with `points`, as for a task; the bot needs that name and tier in SC Clan Tasks. In the grouped form the group name is the tier |
+
+- A piece is an item without a Grand Exchange price, which is exactly what a `DROP` task can never post. An item in `items` that has a price is left to the `DROP` task, so the two never post the same item.
+- Each piece is claimed by the first entry that names it. A later entry naming the same item never sees it, whether it posts drops or a task, and RuneLite's debug log names such overlaps when the config is read.
+- A `LOOT` task and a piece drop naming the same piece both act on it: the member gets a task post from the `LOOT` task and a drop post from the piece drop.
+- `clanOnly` is ignored on a piece drop without `points`; the drop post names the team like any other drop.
+- Every piece needs a row in the bot's SC Items sheet, since the bot refuses a drop whose item is not listed there.
+- When the finished item has no Grand Exchange price, usually a misspelled `valueOf`, the piece is not posted and RuneLite's `client.log` names the `valueOf` to check.
+- An entry that cannot be read or lacks a required field is left out on its own; the rest of the config still loads. Piece drops are always repeatable, so `once` is ignored.
+- `valueOf` and `pieces` written on an entry of `tasks` or `botTasks` are ignored.
+- Piece drops are not clan tasks: the side panel does not list them and they are never judged from the game's records.
+
+```json
+"pieceDrops": [
+  {
+    "id": "noxious-halberd-piece",
+    "name": "Noxious halberd piece",
+    "items": ["Noxious point", "Noxious blade", "Noxious pommel"],
+    "valueOf": "Noxious halberd",
+    "pieces": 3,
+    "minValue": 1000000,
+    "valuePerPoint": 1000000
+  },
+  {
+    "id": "ultor-vestige",
+    "name": "Ultor vestige",
+    "items": ["Ultor vestige"],
+    "valueOf": "Ultor ring",
+    "pieces": 1,
+    "minValue": 1000000,
+    "valuePerPoint": 1000000
+  }
+]
+```
+
+A vestige is valued at the whole ring, although the ring also takes an icon and three Chromium ingots. The Bellator, Magus and Venator vestiges follow the same pattern with their own rings.
 
 ## Thresholds and equipment
 

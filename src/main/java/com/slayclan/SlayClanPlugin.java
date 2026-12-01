@@ -33,8 +33,11 @@ import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.PostProblems;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.discord.ScreenshotService;
-import com.slayclan.drop.DropEvaluator;
 import com.slayclan.drop.DropJudgement;
+import com.slayclan.drop.FinishedItemLookup;
+import com.slayclan.drop.LootMatch;
+import com.slayclan.drop.LootRouter;
+import com.slayclan.drop.LootRouting;
 import com.slayclan.drop.PricedItem;
 import com.slayclan.drop.SkippedDrop;
 import com.slayclan.drop.ValuableDrop;
@@ -43,7 +46,6 @@ import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
 import com.slayclan.task.ClogTaskEvaluator;
 import com.slayclan.task.GameDataTaskEvaluator;
-import com.slayclan.task.LootTaskEvaluator;
 import com.slayclan.task.Names;
 import com.slayclan.task.ThresholdTaskEvaluator;
 import com.slayclan.task.TimedTaskFilter;
@@ -236,11 +238,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final GameDataTaskEvaluator gameDataTaskEvaluator = new GameDataTaskEvaluator(taskMatcher, timedTaskFilter);
 	private final ClanMembershipChecker membershipChecker = new ClanMembershipChecker();
 	private final MessageFormatter messageFormatter = new MessageFormatter();
-	private final DropEvaluator dropEvaluator = new DropEvaluator();
+	private final LootRouter lootRouter = new LootRouter();
 	private final CollectionLogDetector collectionLogDetector = new CollectionLogDetector();
 	private final ClogTaskEvaluator clogTaskEvaluator = new ClogTaskEvaluator();
 	private final CombatAchievementDetector combatAchievementDetector = new CombatAchievementDetector();
-	private final LootTaskEvaluator lootTaskEvaluator = new LootTaskEvaluator();
 	private final DuplicatePetDetector duplicatePetDetector = new DuplicatePetDetector();
 
 	private volatile ScheduledFuture<?> refreshTask;
@@ -705,13 +706,6 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		String trigger;
 		int tick;
 		int killCount;
-	}
-
-	@Value
-	private static class LootMatch
-	{
-		TaskDefinition task;
-		String itemName;
 	}
 
 	@Value
@@ -1532,24 +1526,19 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			return;
 		}
 
-		List<TaskDefinition> dropTasks = taskMatcher.byTrigger(remoteConfig, Triggers.DROP);
-		List<TaskDefinition> lootTasks = taskMatcher.byTrigger(remoteConfig, Triggers.LOOT).stream()
-			.filter(this::notYetPosted)
-			.collect(Collectors.toList());
-		if (dropTasks.isEmpty())
+		if (!lootRouter.valuesDrops(remoteConfig))
 		{
 			logNoDropTaskOnce();
 		}
-		if (noTaskJudgesLoot(dropTasks, lootTasks))
+		if (!lootRouter.judgesLoot(remoteConfig))
 		{
 			log.debug("Ignoring loot from {}: no loot task", source);
 			return;
 		}
 
 		List<PricedItem> pricedItems = items.stream().map(this::price).collect(Collectors.toList());
-		List<DropJudgement> judgements = dropTasks.stream()
-			.map(task -> dropEvaluator.evaluate(pricedItems, task))
-			.collect(Collectors.toList());
+		LootRouting routing = lootRouter.route(remoteConfig, source, pricedItems, this::notYetPosted, this::gePriceOfItemNamed);
+		List<DropJudgement> judgements = routing.getJudgements();
 		List<ValuableDrop> drops = judgements.stream()
 			.flatMap(judgement -> judgement.getDrops().stream())
 			.collect(Collectors.toList());
@@ -1567,7 +1556,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			return;
 		}
 
-		List<LootMatch> lootMatches = lootMatches(lootTasks, source, pricedItems);
+		List<LootMatch> lootMatches = routing.getLootMatches();
 		Optional<ClanTeam> team = teamMatters(drops, lootMatches) ? clanTeamAt(source, remoteConfig) : Optional.empty();
 		Instant completedAt = Instant.now();
 		String account = account();
@@ -1598,11 +1587,6 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 	}
 
-	private static boolean noTaskJudgesLoot(List<TaskDefinition> dropTasks, List<TaskDefinition> lootTasks)
-	{
-		return dropTasks.isEmpty() && lootTasks.isEmpty();
-	}
-
 	// The blocker is the same for every drop until the settings change, so one example per login is enough
 	private void logBlockedDropOncePerLogin(List<ValuableDrop> drops, String blocker)
 	{
@@ -1627,28 +1611,6 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			noDropTaskLogged = true;
 			log.info("No DROP task in the clan config, so valuable drops are not posted");
 		}
-	}
-
-	// A one-time task is completed by its first matching item, a repeatable task by every one
-	private List<LootMatch> lootMatches(List<TaskDefinition> lootTasks, String source, List<PricedItem> pricedItems)
-	{
-		List<LootMatch> matches = new ArrayList<>();
-		for (TaskDefinition task : lootTasks)
-		{
-			for (PricedItem item : pricedItems)
-			{
-				if (!lootTaskEvaluator.matches(task, source, item.getName()))
-				{
-					continue;
-				}
-				matches.add(new LootMatch(task, item.getName()));
-				if (task.isOnce())
-				{
-					break;
-				}
-			}
-		}
-		return matches;
 	}
 
 	private static boolean teamMatters(List<ValuableDrop> drops, List<LootMatch> lootMatches)
@@ -1690,6 +1652,13 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			item.getQuantity(),
 			geGuidePrice(itemId),
 			dropped.isStackable());
+	}
+
+	// RuneLite's search only knows tradeable items, which a finished item made from pieces always is
+	private long gePriceOfItemNamed(String name)
+	{
+		OptionalInt id = FinishedItemLookup.idOf(name, itemManager.search(name));
+		return id.isPresent() ? geGuidePrice(id.getAsInt()) : 0;
 	}
 
 	// Matches the in-game drop broadcast, whatever price source the member set in RuneLite
@@ -1916,8 +1885,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			return;
 		}
-		boolean needsLootTracker = !taskMatcher.byTrigger(remoteConfig, Triggers.LOOT).isEmpty()
-			|| !taskMatcher.byTrigger(remoteConfig, Triggers.DROP).isEmpty();
+		boolean needsLootTracker = lootRouter.judgesLoot(remoteConfig);
 		boolean lootTrackerEnabled = pluginManager.getPlugins().stream()
 			.anyMatch(plugin -> plugin instanceof LootTrackerPlugin && pluginManager.isPluginEnabled(plugin));
 		if (needsLootTracker && !lootTrackerEnabled)

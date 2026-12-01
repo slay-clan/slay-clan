@@ -299,6 +299,149 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
+	public void pieceDropsAreReadFromTheirOwnListWithTheFinishedItemAndHowManyPiecesMakeIt()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":[{\"id\":\"halberd\",\"name\":\"Noxious halberd piece\","
+			+ "\"tier\":\"Repeatable\",\"items\":[\"Noxious point\",\"Noxious blade\",\"Noxious pommel\"],\"sources\":[\"Araxxor\"],"
+			+ "\"valueOf\":\"Noxious halberd\",\"pieces\":3,\"minValue\":1000000,\"valuePerPoint\":1000000}],\"tasks\"");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("halberd"), ids(config.getPieceDrops()));
+		TaskDefinition halberd = config.getPieceDrops().get(0);
+		assertEquals("Noxious halberd", halberd.getValueOf());
+		assertEquals(3, halberd.getPieces());
+		assertEquals(List.of("Noxious point", "Noxious blade", "Noxious pommel"), halberd.getItems());
+		assertEquals(List.of("Araxxor"), halberd.getSources());
+		assertEquals(1_000_000, halberd.getValuePerPoint());
+		assertTrue(halberd.scoresPiecesByValue());
+	}
+
+	@Test
+	public void pieceDropsAreNeitherDetectedNorListedAsClanTasks()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"",
+			"\"pieceDrops\":[{\"id\":\"vestige\",\"items\":[\"Ultor vestige\"],\"valueOf\":\"Ultor ring\",\"pieces\":1,\"valuePerPoint\":1000000}],\"tasks\"");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+		assertEquals(List.of("cox"), ids(config.getAllTasks()));
+		assertEquals(List.of("Repeatable"), config.getTiers());
+	}
+
+	@Test
+	public void pieceDropsGroupedByTierTakeTheGroupsTierUnlessTheyNameTheirOwn()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":{\"Drops\":["
+			+ "{\"id\":\"vestige\",\"items\":[\"Ultor vestige\"],\"valueOf\":\"Ultor ring\",\"pieces\":1,\"valuePerPoint\":1000000},"
+			+ "{\"id\":\"hydra\",\"tier\":\"Slayer\",\"items\":[\"Hydra's eye\"],\"valueOf\":\"Brimstone ring\",\"pieces\":3,\"valuePerPoint\":1000000}]},\"tasks\"");
+
+		List<TaskDefinition> pieceDrops = parser.parse(json).orElseThrow().getPieceDrops();
+
+		assertEquals(List.of("Drops", "Slayer"), pieceDrops.stream().map(TaskDefinition::getTier).collect(Collectors.toList()));
+	}
+
+	@Test
+	public void aBrokenPieceDropIsLeftOutWhileTheOtherPieceDropsAndTheConfigStillLoad()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":["
+			+ "\"Ultor vestige\","
+			+ "{\"id\":\"no-name-for-the-value\",\"items\":[\"Noxious point\"],\"valueOf\":{\"name\":\"Noxious halberd\"},\"pieces\":3,\"valuePerPoint\":1000000},"
+			+ "{\"id\":\"pieces-in-words\",\"items\":[\"Noxious blade\"],\"valueOf\":\"Noxious halberd\",\"pieces\":\"three\"},"
+			+ "{\"id\":\"no-pieces\",\"items\":[\"Noxious pommel\"],\"valueOf\":\"Noxious halberd\"},"
+			+ "{\"id\":\"value-in-words\",\"items\":[\"Hydra's fang\"],\"valueOf\":\"Brimstone ring\",\"pieces\":3,\"minValue\":\"lots\"},"
+			+ "{\"items\":[\"Hydra's heart\"],\"valueOf\":\"Brimstone ring\",\"pieces\":3,\"valuePerPoint\":1000000},"
+			+ "{\"id\":\"no-items\",\"valueOf\":\"Brimstone ring\",\"pieces\":3,\"valuePerPoint\":1000000},"
+			+ "{\"id\":\"whole\",\"items\":[\"Hydra's eye\"],\"valueOf\":\"Brimstone ring\",\"pieces\":3,\"valuePerPoint\":1000000}],\"tasks\"");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("whole"), ids(config.getPieceDrops()));
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+	}
+
+	@Test
+	public void pieceDropsThatAreNotAListLeaveNoPieceDropsAndTheConfigStillLoads()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":\"Ultor vestige\",\"tasks\"");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertTrue(config.getPieceDrops().isEmpty());
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+	}
+
+	@Test
+	public void aConfigWithoutPieceDropsHasNone()
+	{
+		assertTrue(parser.parse(TestConfigs.VALID_JSON).orElseThrow().getPieceDrops().isEmpty());
+	}
+
+	@Test
+	public void aPieceDropScoredByValueWithoutValuePerPointIsLeftOut()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":["
+			+ "{\"id\":\"no-scale\",\"items\":[\"Ultor vestige\"],\"valueOf\":\"Ultor ring\",\"pieces\":1},"
+			+ "{\"id\":\"scaled\",\"items\":[\"Magus vestige\"],\"valueOf\":\"Magus ring\",\"pieces\":1,\"valuePerPoint\":1000000}],\"tasks\"");
+
+		assertEquals(List.of("scaled"), ids(parser.parse(json).orElseThrow().getPieceDrops()));
+	}
+
+	@Test
+	public void aPieceDropWithFixedPointsNeedsANameAndTierButNoFinishedItem()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":["
+			+ "{\"id\":\"fixed\",\"name\":\"Ultor vestige\",\"tier\":\"Repeatable\",\"items\":[\"Ultor vestige\"],\"points\":40},"
+			+ "{\"id\":\"no-name\",\"tier\":\"Repeatable\",\"items\":[\"Magus vestige\"],\"points\":40},"
+			+ "{\"id\":\"no-tier\",\"name\":\"Venator vestige\",\"items\":[\"Venator vestige\"],\"points\":40}],\"tasks\"");
+
+		List<TaskDefinition> pieceDrops = parser.parse(json).orElseThrow().getPieceDrops();
+
+		assertEquals(List.of("fixed"), ids(pieceDrops));
+		assertFalse(pieceDrops.get(0).scoresPiecesByValue());
+	}
+
+	@Test
+	public void aPieceDropWhoseIdATaskOrAnEarlierPieceDropUsesIsLeftOut()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"botTasks\":[{\"id\":\"one-of-us\"}],\"pieceDrops\":["
+			+ "{\"id\":\"cox\",\"items\":[\"Ultor vestige\"],\"valueOf\":\"Ultor ring\",\"pieces\":1,\"valuePerPoint\":1000000},"
+			+ "{\"id\":\"one-of-us\",\"items\":[\"Magus vestige\"],\"valueOf\":\"Magus ring\",\"pieces\":1,\"valuePerPoint\":1000000},"
+			+ "{\"id\":\"vestige\",\"items\":[\"Bellator vestige\"],\"valueOf\":\"Bellator ring\",\"pieces\":1,\"valuePerPoint\":1000000},"
+			+ "{\"id\":\"vestige\",\"items\":[\"Venator vestige\"],\"valueOf\":\"Venator ring\",\"pieces\":1,\"valuePerPoint\":1000000}],\"tasks\"");
+
+		List<TaskDefinition> pieceDrops = parser.parse(json).orElseThrow().getPieceDrops();
+
+		assertEquals(List.of("vestige"), ids(pieceDrops));
+		assertEquals(List.of("Bellator vestige"), pieceDrops.get(0).getItems());
+	}
+
+	@Test
+	public void anEntryInATierGroupThatIsNotAPieceDropIsLeftOutWhileTheGroupStillLoads()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":{\"Drops\":["
+			+ "null,\"Ultor vestige\",[\"Magus vestige\"],"
+			+ "{\"id\":\"vestige\",\"items\":[\"Ultor vestige\"],\"valueOf\":\"Ultor ring\",\"pieces\":1,\"valuePerPoint\":1000000}],"
+			+ "\"Broken\":\"Venator vestige\"},\"tasks\"");
+
+		assertEquals(List.of("vestige"), ids(parser.parse(json).orElseThrow().getPieceDrops()));
+	}
+
+	@Test
+	public void aFinishedItemWrittenOnAClanTaskIsIgnoredWhateverItHolds()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":["
+			+ "{\"id\":\"text\",\"trigger\":\"LOOT\",\"items\":[\"Ultor vestige\"],\"valueOf\":\"Ultor ring\",\"pieces\":1},"
+			+ "{\"id\":\"object\",\"trigger\":\"DROP\",\"valueOf\":{\"name\":\"Ultor ring\"},\"pieces\":\"one\",\"valuePerPoint\":1000000}]}";
+
+		List<TaskDefinition> tasks = parser.parse(json).orElseThrow().getTasks();
+
+		assertEquals(List.of("text", "object"), ids(tasks));
+		assertEquals(List.of(false, false), tasks.stream().map(TaskDefinition::isPricedAsPiece).collect(Collectors.toList()));
+	}
+
+	@Test
 	public void aBotTaskWhoseIdContainsAColonIsLeftOutInsteadOfRejectingTheConfig()
 	{
 		String json = TestConfigs.VALID_JSON.replace("\"tasks\"",
