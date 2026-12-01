@@ -1300,10 +1300,10 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void aPbTheBotKeptOffTheBoardStaysOutOfTheChat()
+	public void aPbTooSlowForTheBoardStaysOutOfTheChat()
 	{
 		tasks();
-		botKeepsEveryPostOffTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+		botFindsEveryPostTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
 
 		login();
 		killWithNewPersonalBest();
@@ -1314,11 +1314,11 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void aPbTheBotKeptOffTheBoardShowsWhenTheSettingIsOn()
+	public void aPbTooSlowForTheBoardShowsWhenTheSettingIsOn()
 	{
 		tasks();
-		when(config.showPbNotSent()).thenReturn(true);
-		botKeepsEveryPostOffTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+		when(config.showPbTooSlowForTheBoard()).thenReturn(true);
+		botFindsEveryPostTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
 
 		login();
 		killWithNewPersonalBest();
@@ -1328,7 +1328,7 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void aPbRefusedForAMissingScreenshotShowsEvenWhenNotSentPbsAreHidden()
+	public void aPbRefusedForAMissingScreenshotShowsEvenWhenTooSlowPbsAreHidden()
 	{
 		tasks();
 		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(CompletableFuture.completedFuture(
@@ -1342,10 +1342,24 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void aPbAtABossWithoutABoardShowsWhyInTheChat()
+	{
+		tasks();
+		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(CompletableFuture.completedFuture(
+			BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board.")));
+
+		login();
+		killWithNewPersonalBest();
+
+		verify(client, atLeastOnce()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board."), isNull());
+	}
+
+	@Test
 	public void aClanTaskTheBotDidNotSendForReviewStillShowsInTheChat()
 	{
 		tasks(task("any-raid", "RAID:*", null, 0, false));
-		botKeepsEveryPostOffTheBoard("Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now.");
+		botFindsEveryPostTooSlowForTheBoard("Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now.");
 
 		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
 		ticks(3);
@@ -1354,12 +1368,12 @@ public class SlayClanPluginFlowTest
 			contains("Slay Clan: Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now."), isNull());
 	}
 
-	private void botKeepsEveryPostOffTheBoard(String message)
+	private void botFindsEveryPostTooSlowForTheBoard(String message)
 	{
 		when(botClient.send(any(), any(), (byte[]) any())).thenAnswer(invocation ->
 		{
 			PostPayload payload = invocation.getArgument(1);
-			BotReply reply = payload.postKind().isFeed() ? BotReply.recorded(null) : BotReply.notSent(message);
+			BotReply reply = payload.postKind().isFeed() ? BotReply.recorded(null) : BotReply.tooSlowForTheBoard(message);
 			return CompletableFuture.completedFuture(reply);
 		});
 	}

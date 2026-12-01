@@ -7,28 +7,28 @@ import org.junit.Test;
 public class BotReplyTest
 {
 	@Test
-	public void aPbTheBotRecordedButDidNotSendToTheBoardCountsAsNotPosted()
+	public void aPbUnderTheMinimumOrNotFasterIsHiddenFromTheMemberByDefault()
 	{
-		BotReply reply = BotReply.notSent("Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.");
+		BotReply reply = BotReply.tooSlowForTheBoard("Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.");
 
-		assertTrue(reply.isPbNotPosted(PostKind.PB));
+		assertTrue(reply.isPbTooSlowForTheBoard(PostKind.PB));
 	}
 
 	@Test
-	public void aNotSentAnswerStaysDeliveredAndRecorded()
+	public void aPbTooSlowForTheBoardIsNeverSentAgain()
 	{
-		BotReply reply = BotReply.notSent("Not sent to the board.");
+		BotReply reply = BotReply.tooSlowForTheBoard("Not sent to the board.");
 
 		assertTrue(reply.isDelivered());
 		assertTrue(reply.isRecorded());
 	}
 
 	@Test
-	public void aClanTaskNotSentForReviewIsNotAPbTheBotDidNotPost()
+	public void aClanTaskNotSentForReviewIsNeverHiddenFromTheMember()
 	{
-		BotReply reply = BotReply.notSent("Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now.");
+		BotReply reply = BotReply.tooSlowForTheBoard("Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now.");
 
-		assertFalse(reply.isPbNotPosted(PostKind.TASK));
+		assertFalse(reply.isPbTooSlowForTheBoard(PostKind.TASK));
 	}
 
 	@Test
@@ -36,12 +36,12 @@ public class BotReplyTest
 	{
 		BotReply reply = BotReply.refused("Not sent: the screenshot is missing.", "the screenshot is missing.");
 
-		assertFalse(reply.isPbNotPosted(PostKind.PB));
+		assertFalse(reply.isPbTooSlowForTheBoard(PostKind.PB));
 	}
 
 	@Test
-	public void aRecordedPbWithoutANoteIsNotHidden()
+	public void aPbTheBotRecordedIsNeverHiddenFromTheMember()
 	{
-		assertFalse(BotReply.recorded("Recorded.").isPbNotPosted(PostKind.PB));
+		assertFalse(BotReply.recorded("Recorded.").isPbTooSlowForTheBoard(PostKind.PB));
 	}
 }

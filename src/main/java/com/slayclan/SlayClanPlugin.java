@@ -1933,12 +1933,12 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private boolean staysOutOfTheChat(BotReply reply, PostKind kind)
 	{
-		return reply.getMessage() == null || blockerAlreadySaid(reply) || pbNotPostedAndHidden(reply, kind);
+		return reply.getMessage() == null || blockerAlreadySaid(reply) || pbTooSlowAndHidden(reply, kind);
 	}
 
-	private boolean pbNotPostedAndHidden(BotReply reply, PostKind kind)
+	private boolean pbTooSlowAndHidden(BotReply reply, PostKind kind)
 	{
-		return reply.isPbNotPosted(kind) && !config.showPbNotSent();
+		return reply.isPbTooSlowForTheBoard(kind) && !config.showPbTooSlowForTheBoard();
 	}
 
 	private boolean blockerAlreadySaid(BotReply reply)

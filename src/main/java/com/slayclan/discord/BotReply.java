@@ -34,15 +34,15 @@ public class BotReply
 	Blocker blocker;
 	Verdict verdict;
 	String reason;
-	boolean notSent;
+	boolean tooSlowForTheBoard;
 
 	public static BotReply recorded(String message)
 	{
 		return new BotReply(true, message, null, Verdict.RECORDED, null, false);
 	}
 
-	/** Recorded like any other answer, but the bot took it no further and said why. */
-	public static BotReply notSent(String message)
+	/** A personal best the bot recorded but kept off the board, because it is under the minimum or not faster. */
+	public static BotReply tooSlowForTheBoard(String message)
 	{
 		return new BotReply(true, message, null, Verdict.RECORDED, null, true);
 	}
@@ -77,8 +77,8 @@ public class BotReply
 		return verdict == Verdict.REFUSED;
 	}
 
-	public boolean isPbNotPosted(PostKind kind)
+	public boolean isPbTooSlowForTheBoard(PostKind kind)
 	{
-		return kind == PostKind.PB && notSent;
+		return kind == PostKind.PB && tooSlowForTheBoard;
 	}
 }
