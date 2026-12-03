@@ -13,30 +13,31 @@ public class RefreshGate
 
 	private final LongSupplier clockMillis;
 	private Long askedAt;
+	private Long answeredAt;
 
 	public RefreshGate(LongSupplier clockMillis)
 	{
 		this.clockMillis = clockMillis;
 	}
 
-	/** Also the rule for the refresh button. */
-	public boolean dueOnOpen()
-	{
-		return secondsUntilRefresh() == 0;
-	}
-
-	public boolean dueWhileOpen()
+	/** Whether opening the panel, or keeping it open, should ask the bot. */
+	public boolean due()
 	{
 		return askedAt == null || clockMillis.getAsLong() - askedAt >= OPEN_PANEL_INTERVAL_MILLIS;
 	}
 
+	public boolean refreshAllowed()
+	{
+		return secondsUntilRefresh() == 0;
+	}
+
 	public int secondsUntilRefresh()
 	{
-		if (askedAt == null)
+		if (answeredAt == null)
 		{
 			return 0;
 		}
-		long left = REFRESH_WAIT_MILLIS - (clockMillis.getAsLong() - askedAt);
+		long left = REFRESH_WAIT_MILLIS - (clockMillis.getAsLong() - answeredAt);
 		return (int) Math.max(0, (left + 999) / 1000);
 	}
 
@@ -45,8 +46,14 @@ public class RefreshGate
 		askedAt = clockMillis.getAsLong();
 	}
 
+	public void answered()
+	{
+		answeredAt = clockMillis.getAsLong();
+	}
+
 	public void reset()
 	{
 		askedAt = null;
+		answeredAt = null;
 	}
 }

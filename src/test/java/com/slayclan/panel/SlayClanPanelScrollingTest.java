@@ -5,6 +5,7 @@ import com.slayclan.config.RemoteConfigParser;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.Point;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ public class SlayClanPanelScrollingTest
 {
 	private static final int SIDEBAR_HEIGHT = 400;
 
-	private final SlayClanPanel panel = new SlayClanPanel(null, () -> { }, () -> { }, () -> { }, url -> { }, () -> false, hides -> { });
+	private final SlayClanPanel panel = new SlayClanPanel(null, NoPanelActions.none());
 
 	@Before
 	public void openThePanelWithLongTabs()
@@ -82,7 +83,24 @@ public class SlayClanPanelScrollingTest
 		layOut();
 
 		assertEquals(scroll().getViewport().getWidth(), scroll().getViewport().getView().getWidth());
-		assertTrue(scroll().getHorizontalScrollBar().getParent() == null || !scroll().getHorizontalScrollBar().isVisible());
+		assertTrue(noSidewaysScrollbarShows());
+	}
+
+	@Test
+	public void aTabShortEnoughToNeedNoScrollbarIsDrawnAtTheWidthItsTextWasWrappedFor()
+	{
+		button("Me").doClick();
+		layOut(10_000);
+
+		Container content = (Container) scroll().getViewport().getView();
+		Insets insets = content.getInsets();
+
+		assertEquals(PanelParts.CONTENT_WIDTH, content.getWidth() - insets.left - insets.right);
+	}
+
+	private boolean noSidewaysScrollbarShows()
+	{
+		return scroll().getHorizontalScrollBar().getParent() == null || !scroll().getHorizontalScrollBar().isVisible();
 	}
 
 	@Test
@@ -131,7 +149,12 @@ public class SlayClanPanelScrollingTest
 
 	private void layOut()
 	{
-		panel.setSize(new Dimension(PluginPanel.PANEL_WIDTH + PluginPanel.SCROLLBAR_WIDTH, SIDEBAR_HEIGHT));
+		layOut(SIDEBAR_HEIGHT);
+	}
+
+	private void layOut(int sidebarHeight)
+	{
+		panel.setSize(new Dimension(PluginPanel.PANEL_WIDTH + PluginPanel.SCROLLBAR_WIDTH, sidebarHeight));
 		layOutTree(panel);
 	}
 

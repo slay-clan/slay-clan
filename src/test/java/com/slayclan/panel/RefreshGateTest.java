@@ -14,31 +14,19 @@ public class RefreshGateTest
 	@Test
 	public void thePanelAsksTheBotTheFirstTimeItIsOpened()
 	{
-		assertTrue(gate.dueOnOpen());
-		assertTrue(gate.dueWhileOpen());
+		assertTrue(gate.due());
+		assertTrue(gate.refreshAllowed());
 		assertEquals(0, gate.secondsUntilRefresh());
 	}
 
 	@Test
-	public void reopeningThePanelWithinFifteenSecondsDoesNotAskTheBotAgain()
+	public void reopeningThePanelWithinAMinuteDoesNotAskTheBotAgain()
 	{
 		gate.asked();
-		clock.addAndGet(14_000);
+		gate.answered();
+		clock.addAndGet(59_000);
 
-		assertFalse(gate.dueOnOpen());
-		assertEquals(1, gate.secondsUntilRefresh());
-	}
-
-	@Test
-	public void theRefreshButtonWorksAgainFifteenSecondsAfterTheLastAnswerLongBeforeThePanelAsksByItself()
-	{
-		gate.asked();
-		clock.addAndGet(15_000);
-
-		assertFalse(gate.dueWhileOpen());
-
-		assertTrue(gate.dueOnOpen());
-		assertEquals(0, gate.secondsUntilRefresh());
+		assertFalse(gate.due());
 	}
 
 	@Test
@@ -46,27 +34,44 @@ public class RefreshGateTest
 	{
 		gate.asked();
 		clock.addAndGet(59_000);
-		assertFalse(gate.dueWhileOpen());
+		assertFalse(gate.due());
 
 		clock.addAndGet(1_000);
-		assertTrue(gate.dueWhileOpen());
+		assertTrue(gate.due());
+	}
+
+	@Test
+	public void theRefreshButtonWorksAgainFifteenSecondsAfterTheLastAnswerLongBeforeThePanelAsksByItself()
+	{
+		gate.asked();
+		clock.addAndGet(15_000);
+		assertTrue(gate.refreshAllowed());
+
+		gate.answered();
+		assertFalse(gate.refreshAllowed());
+		assertEquals(15, gate.secondsUntilRefresh());
+
+		clock.addAndGet(15_000);
+		assertTrue(gate.refreshAllowed());
+		assertFalse(gate.due());
 	}
 
 	@Test
 	public void aChangedTokenOrLoginLetsThePanelAskAtOnce()
 	{
 		gate.asked();
+		gate.answered();
 
 		gate.reset();
 
-		assertTrue(gate.dueWhileOpen());
-		assertTrue(gate.dueOnOpen());
+		assertTrue(gate.due());
+		assertTrue(gate.refreshAllowed());
 	}
 
 	@Test
 	public void theCountdownRoundsUpSoTheButtonNeverShowsZeroWhileItIsStillLocked()
 	{
-		gate.asked();
+		gate.answered();
 		clock.addAndGet(14_900);
 
 		assertEquals(1, gate.secondsUntilRefresh());

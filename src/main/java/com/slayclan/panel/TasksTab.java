@@ -88,7 +88,6 @@ class TasksTab extends JPanel
 			: PanelParts.iconButton(PanelIcons.eye(PanelColors.MUTED), HIDE_DONE, this::flipHideDone);
 	}
 
-
 	private void flipHideDone()
 	{
 		rememberHidesDone.accept(!hidesDone.getAsBoolean());

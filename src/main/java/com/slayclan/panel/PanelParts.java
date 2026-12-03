@@ -18,8 +18,8 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
-import javax.swing.SwingConstants;
 import javax.swing.JToolTip;
+import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.text.DefaultCaret;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +28,9 @@ import net.runelite.client.ui.PluginPanel;
 
 final class PanelParts
 {
-	static final int CONTENT_WIDTH = PluginPanel.PANEL_WIDTH - 2 * PluginPanel.BORDER_OFFSET;
+	// RuneLite draws its scrollbar 7 px wide, not SCROLLBAR_WIDTH, so this is the room left beside one
+	private static final int RUNELITE_SCROLLBAR_WIDTH = 7;
+	static final int CONTENT_WIDTH = PluginPanel.PANEL_WIDTH + PluginPanel.SCROLLBAR_WIDTH - 2 * PluginPanel.BORDER_OFFSET - RUNELITE_SCROLLBAR_WIDTH;
 	private static final int BOX_PADDING = 10;
 	static final int BOX_TEXT_WIDTH = CONTENT_WIDTH - 2 * BOX_PADDING;
 	private static final int BOX_CORNER = 3;
@@ -178,6 +180,8 @@ final class PanelParts
 		Filled filled = new Filled(new Rounding(look.getFill(), look.getOutline(), CHIP_CORNER));
 		filled.setText(text);
 		JButton chip = plain(filled, look.getText(), onClick);
+		// Chips are rebuilt with every answer, and a focused one that disappears made the list jump
+		chip.setFocusable(false);
 		chip.setHorizontalAlignment(SwingConstants.CENTER);
 		chip.setBorder(new EmptyBorder(3, 7, 3, 7));
 		return chip;
@@ -207,7 +211,6 @@ final class PanelParts
 		button.setMargin(new Insets(0, 0, 0, 0));
 		button.setBorder(new EmptyBorder(2, 0, 2, 0));
 		button.setHorizontalAlignment(SwingConstants.LEFT);
-		button.setFocusable(false);
 		button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		button.addActionListener(event -> onClick.run());
 		return button;

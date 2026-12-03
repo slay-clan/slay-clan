@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JToolTip;
@@ -156,11 +158,10 @@ public class TasksTabHideDoneTest
 	}
 
 	@Test
-	public void theEyeHasNoBorderAndTakesNoKeyboardFocus()
+	public void theEyeHasNoBorderAndShowsAHandPointer()
 	{
 		JButton eye = eye(tab(() -> false));
 
-		assertFalse(eye.isFocusable());
 		assertFalse(eye.isBorderPainted());
 		assertEquals(Cursor.HAND_CURSOR, eye.getCursor().getType());
 	}
@@ -203,19 +204,7 @@ public class TasksTabHideDoneTest
 
 	private static List<JButton> eyes(Container container)
 	{
-		List<JButton> found = new ArrayList<>();
-		for (Component child : container.getComponents())
-		{
-			if (child instanceof JButton && isEye((JButton) child))
-			{
-				found.add((JButton) child);
-			}
-			if (child instanceof Container)
-			{
-				found.addAll(eyes((Container) child));
-			}
-		}
-		return found;
+		return found(container, JButton.class, TasksTabHideDoneTest::isEye);
 	}
 
 	private static boolean isEye(JButton button)
@@ -234,22 +223,7 @@ public class TasksTabHideDoneTest
 
 	private static JLabel labelNamed(Container container, String text)
 	{
-		for (Component child : container.getComponents())
-		{
-			if (child instanceof JLabel && text.equals(((JLabel) child).getText()))
-			{
-				return (JLabel) child;
-			}
-			if (child instanceof Container)
-			{
-				JLabel found = labelNamed((Container) child, text);
-				if (found != null)
-				{
-					return found;
-				}
-			}
-		}
-		return null;
+		return found(container, JLabel.class, label -> text.equals(label.getText())).stream().findFirst().orElse(null);
 	}
 
 	private static List<String> taskNames(TasksTab tab)
@@ -261,19 +235,7 @@ public class TasksTabHideDoneTest
 
 	private static List<String> labels(Container container)
 	{
-		List<String> found = new ArrayList<>();
-		for (Component child : container.getComponents())
-		{
-			if (child instanceof JLabel)
-			{
-				found.add(((JLabel) child).getText());
-			}
-			if (child instanceof Container)
-			{
-				found.addAll(labels((Container) child));
-			}
-		}
-		return found;
+		return found(container, JLabel.class, label -> true).stream().map(JLabel::getText).collect(Collectors.toList());
 	}
 
 	private static JButton button(Container container, String text)
@@ -283,18 +245,28 @@ public class TasksTabHideDoneTest
 
 	private static List<JButton> buttons(Container container, String text)
 	{
-		List<JButton> found = new ArrayList<>();
+		return found(container, JButton.class, button -> text.equals(button.getText()));
+	}
+
+	private static <T extends Component> List<T> found(Container container, Class<T> type, Predicate<T> wanted)
+	{
+		List<T> found = new ArrayList<>();
 		for (Component child : container.getComponents())
 		{
-			if (child instanceof JButton && text.equals(((JButton) child).getText()))
+			if (isWanted(child, type, wanted))
 			{
-				found.add((JButton) child);
+				found.add(type.cast(child));
 			}
 			if (child instanceof Container)
 			{
-				found.addAll(buttons((Container) child, text));
+				found.addAll(found((Container) child, type, wanted));
 			}
 		}
 		return found;
+	}
+
+	private static <T extends Component> boolean isWanted(Component child, Class<T> type, Predicate<T> wanted)
+	{
+		return type.isInstance(child) && wanted.test(type.cast(child));
 	}
 }

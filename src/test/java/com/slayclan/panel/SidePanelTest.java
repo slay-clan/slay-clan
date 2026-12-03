@@ -342,6 +342,19 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void reopeningThePanelWithinAMinuteShowsTheLastAnswerWithoutAskingTheBot() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		clock.addAndGet(20_000);
+
+		open(button);
+
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
 	public void aClosedPanelDoesNotAskTheBotHoweverLongItStaysClosed() throws Exception
 	{
 		NavigationButton button = started();

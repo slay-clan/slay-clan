@@ -203,7 +203,7 @@ public class TasksTabScrollTest
 	{
 		OpenPanel()
 		{
-			super(null, () -> { }, () -> { }, () -> { }, url -> { }, () -> false, hides -> { });
+			super(null, NoPanelActions.none());
 		}
 
 		JScrollPane scrollPane()

@@ -196,8 +196,14 @@ public class SidePanel
 			return;
 		}
 		BufferedImage icon = ImageUtil.loadImageResource(SidePanel.class, HEADER_ICON);
-		panel = new SlayClanPanel(icon, this::refreshPressed, this::opened, this::closed, LinkBrowser::browse,
-			bot::hidesDoneTasks, game::rememberHidesDoneTasks);
+		panel = new SlayClanPanel(icon, PanelActions.builder()
+			.refresh(this::refreshPressed)
+			.opened(this::opened)
+			.closed(this::closed)
+			.openLink(LinkBrowser::browse)
+			.hidesDoneTasks(bot::hidesDoneTasks)
+			.rememberHidesDoneTasks(game::rememberHidesDoneTasks)
+			.build());
 		navigationButton = NavigationButton.builder()
 			.tooltip("Slay Clan")
 			.icon(sidebarIcon(icon))
@@ -243,7 +249,7 @@ public class SidePanel
 
 	private void refreshPressed()
 	{
-		if (gate.dueOnOpen())
+		if (gate.refreshAllowed())
 		{
 			ask(bot::askFresh);
 		}
@@ -286,7 +292,7 @@ public class SidePanel
 
 	private boolean dueWhileOpen()
 	{
-		return open && !asking && gate.dueWhileOpen() && setup().mayAskTheBot();
+		return open && !asking && gate.due() && setup().mayAskTheBot();
 	}
 
 	private void askIfDueOrDraw()
@@ -303,7 +309,7 @@ public class SidePanel
 
 	private boolean shouldAskOnShow()
 	{
-		return open && gate.dueOnOpen();
+		return open && gate.due();
 	}
 
 	private void startOverWithTheNewSettings()
@@ -359,6 +365,7 @@ public class SidePanel
 		}
 		asking = false;
 		onItsWay = null;
+		gate.answered();
 		latest = fetch;
 		if (fetch.getOutcome() == PanelFetch.Outcome.LOADED)
 		{
