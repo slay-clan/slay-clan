@@ -116,6 +116,7 @@ public class MemberPanel
 		private double value;
 		private double share;
 		private String date;
+		private String source;
 	}
 
 	boolean sends(String key)

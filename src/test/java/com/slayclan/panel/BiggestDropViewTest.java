@@ -10,6 +10,7 @@ public class BiggestDropViewTest
 {
 	private static final String WHOLE_DROP = "{\"item\":\"Dragon warhammer\",\"value\":45000000,\"share\":45000000,\"date\":\"2026-11-28\"}";
 	private static final String SPLIT_DROP = "{\"item\":\"Twisted bow\",\"value\":1100000000,\"share\":275000000,\"date\":\"2026-11-28\"}";
+	private static final String RAID_DROP = "{\"item\":\"Tumeken's shadow\",\"value\":1500000000,\"share\":500000000,\"date\":\"2026-11-18\",\"source\":\"Tombs of Amascut\"}";
 
 	@Test
 	public void aDropTheMemberKeptWholeShowsItsItemItsValueAndItsDate()
@@ -18,7 +19,7 @@ public class BiggestDropViewTest
 
 		assertEquals("Dragon warhammer", view.getItem());
 		assertEquals("45m", view.getValue());
-		assertEquals("28 Nov", view.getDate());
+		assertEquals("28 Nov", view.getSourceAndDate());
 	}
 
 	@Test
@@ -31,6 +32,26 @@ public class BiggestDropViewTest
 	public void theShareIsLeftOutWhenItEqualsTheWholeValue()
 	{
 		assertFalse(BiggestDropView.of(PanelJson.withBiggestDrop(WHOLE_DROP)).getValue().contains("share"));
+	}
+
+	@Test
+	public void aDropFromABossOrActivityNamesItBeforeTheDate()
+	{
+		assertEquals("Tombs of Amascut · 18 Nov", BiggestDropView.of(PanelJson.withBiggestDrop(RAID_DROP)).getSourceAndDate());
+	}
+
+	@Test
+	public void aDropSavedWithoutItsBossShowsOnlyTheDate()
+	{
+		String unknownSource = RAID_DROP.replace("Tombs of Amascut", "  ");
+
+		assertEquals("18 Nov", BiggestDropView.of(PanelJson.withBiggestDrop(unknownSource)).getSourceAndDate());
+	}
+
+	@Test
+	public void aBotTooOldToSendTheBossShowsOnlyTheDate()
+	{
+		assertEquals("28 Nov", BiggestDropView.of(PanelJson.withBiggestDrop(SPLIT_DROP)).getSourceAndDate());
 	}
 
 	@Test
@@ -52,7 +73,7 @@ public class BiggestDropViewTest
 	{
 		String odd = SPLIT_DROP.replace("2026-11-28", "last week");
 
-		assertEquals("last week", BiggestDropView.of(PanelJson.withBiggestDrop(odd)).getDate());
+		assertEquals("last week", BiggestDropView.of(PanelJson.withBiggestDrop(odd)).getSourceAndDate());
 	}
 
 	@Test
