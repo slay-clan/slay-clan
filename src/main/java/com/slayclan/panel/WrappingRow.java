@@ -13,11 +13,13 @@ class WrappingRow implements LayoutManager
 {
 	private final int width;
 	private final int gap;
+	private final int lineGap;
 
-	WrappingRow(int width, int gap)
+	WrappingRow(int width, int gap, int lineGap)
 	{
 		this.width = width;
 		this.gap = gap;
+		this.lineGap = lineGap;
 	}
 
 	@Override
@@ -54,7 +56,7 @@ class WrappingRow implements LayoutManager
 			if (startsANewLine(x, size.width))
 			{
 				x = 0;
-				y += lineHeight + gap;
+				y += lineHeight + lineGap;
 				lineHeight = 0;
 			}
 			if (move)

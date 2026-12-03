@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import java.awt.Color;
 import java.util.List;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import net.runelite.client.ui.DynamicGridLayout;
 
@@ -39,7 +40,14 @@ class PostsTab extends JPanel
 	{
 		JPanel box = PanelParts.box();
 		box.add(PanelParts.row(null, PanelParts.small(title, PanelColors.MUTED), PanelParts.small(String.valueOf(posts.size()), PanelColors.TEXT)));
-		posts.forEach(post -> box.add(PanelParts.row(new PanelParts.Dot(dot), PanelParts.small(post, PanelColors.TEXT), new PanelParts.Pill(state, PillLook.WAIT))));
+		posts.forEach(post -> box.add(PanelParts.row(new PanelParts.Dot(dot), withFullTitle(post), new PanelParts.Pill(state, PillLook.WAIT))));
 		return box;
+	}
+
+	private static JLabel withFullTitle(String post)
+	{
+		JLabel title = PanelParts.small(post, PanelColors.TEXT);
+		title.setToolTipText(post);
+		return title;
 	}
 }

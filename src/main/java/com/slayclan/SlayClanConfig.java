@@ -18,6 +18,7 @@ public interface SlayClanConfig extends Config
 	String SHOW_GAME_CHAT_KEY = "showGameChat";
 	String HIDE_PLAYER_CHAT_KEY = "hidePlayerChat";
 	String SHOW_SIDE_PANEL_KEY = "showSidePanel";
+	String HIDE_DONE_TASKS_KEY = "hideDoneTasks";
 
 	@ConfigItem(
 		keyName = ENABLED_KEY,
@@ -107,5 +108,16 @@ public interface SlayClanConfig extends Config
 	default boolean showSidePanel()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = HIDE_DONE_TASKS_KEY,
+		name = "Hide done tasks",
+		description = "Remembers the hide completed tasks choice on the side panel's Tasks tab",
+		hidden = true
+	)
+	default boolean hideDoneTasks()
+	{
+		return false;
 	}
 }

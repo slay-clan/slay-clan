@@ -57,7 +57,7 @@ public class SidePanelTest
 {
 	private static final String BOT = "https://bot.example/api/v1/posts";
 	private static final String POINTS = "9,807";
-	private static final String ON_AN_ALT = "· alt of Amu2e";
+	private static final String ON_AN_ALT = "Amu Alt";
 	private static final String LOADING = "Loading your clan numbers...";
 
 	@Mock
@@ -103,6 +103,7 @@ public class SidePanelTest
 		when(player.getName()).thenReturn("Amu2e");
 		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of());
 		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.member())));
+		when(panelClient.fetchFresh(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.member())));
 		doAnswer(call -> runNow(call.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
 		doAnswer(call -> runNow(call.getArgument(0))).when(executor).execute(any());
 		GameSide game = new GameSide(client, clientThread, spriteManager, configManager, progressStore);
@@ -301,7 +302,7 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void refreshWithinAMinuteRedrawsFromTheLastAnswerWithoutAskingTheBot() throws Exception
+	public void refreshRightAfterTheLastAnswerRedrawsFromItWithoutAskingTheBot() throws Exception
 	{
 		NavigationButton button = started();
 		open(button);
@@ -314,7 +315,7 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void refreshAfterAMinuteAsksTheBotAgain() throws Exception
+	public void refreshAfterAMinuteAsksTheBotForNumbersReadFromTheSheetJustNow() throws Exception
 	{
 		NavigationButton button = started();
 		open(button);
@@ -322,14 +323,15 @@ public class SidePanelTest
 
 		pressRefresh(button);
 
-		verify(panelClient, times(2)).fetch(any());
+		verify(panelClient, times(1)).fetch(any());
+		verify(panelClient, times(1)).fetchFresh(any());
 	}
 
 	@Test
-	public void anOpenPanelAsksTheBotAgainAfterFiveMinutes() throws Exception
+	public void anOpenPanelAsksTheBotAgainAfterAMinute() throws Exception
 	{
 		open(started());
-		clock.addAndGet(299_000);
+		clock.addAndGet(59_000);
 		tick();
 		verify(panelClient, times(1)).fetch(any());
 
@@ -337,6 +339,19 @@ public class SidePanelTest
 		tick();
 
 		verify(panelClient, times(2)).fetch(any());
+	}
+
+	@Test
+	public void reopeningThePanelWithinAMinuteShowsTheLastAnswerWithoutAskingTheBot() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		clock.addAndGet(20_000);
+
+		open(button);
+
+		verify(panelClient, times(1)).fetch(any());
 	}
 
 	@Test
@@ -439,7 +454,6 @@ public class SidePanelTest
 		tick();
 
 		assertTrue(texts(button).contains("retry 1 min"));
-		verify(panelClient, times(1)).fetch(any());
 	}
 
 	@Test

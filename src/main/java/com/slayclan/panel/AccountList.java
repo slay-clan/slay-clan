@@ -8,15 +8,14 @@ import lombok.Value;
 
 /**
  * The member's main and alts, and which of them is logged in. Points and rank belong to the member, so an alt
- * shows the clan's alt rank with the main's rank beside it.
+ * shows the clan's alt rank while the rank bar and the rank-up heading speak for the main.
  */
 @Value
 public class AccountList
 {
 	String who;
-	String whoNote;
+	String mainName;
 	String rankName;
-	String rankNote;
 	/** The clan rank whose picture stands beside the name. */
 	String iconRank;
 	boolean onAlt;
@@ -42,13 +41,18 @@ public class AccountList
 		Optional<Entry> currentAlt = entries.stream().filter(AccountList::isTheAltLoggedInOn).findFirst();
 		if (currentAlt.isEmpty())
 		{
-			return new AccountList(main, "", panel.getRank(), "", panel.getRank(), false, entries);
+			return new AccountList(main, main, panel.getRank(), panel.getRank(), false, entries);
 		}
 		if (altRankName == null)
 		{
-			return new AccountList(currentAlt.get().getName(), "alt of " + main, panel.getRank(), "on main", panel.getRank(), true, entries);
+			return new AccountList(currentAlt.get().getName(), main, panel.getRank(), panel.getRank(), true, entries);
 		}
-		return new AccountList(currentAlt.get().getName(), "alt of " + main, altRankName, panel.getRank() + " on main", altRankName, true, entries);
+		return new AccountList(currentAlt.get().getName(), main, altRankName, altRankName, true, entries);
+	}
+
+	public String rankUpHeading()
+	{
+		return onAlt ? mainName + " is ready to rank up" : "Ready to rank up";
 	}
 
 	public String heading()

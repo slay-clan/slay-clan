@@ -43,6 +43,7 @@ public class PanelViewTest
 
 		assertEquals("Alt Account", view.getAccounts().getRankName());
 		assertEquals("Serenist", view.getRankIconTitle());
+		assertEquals("Colonel", view.getMainRankIconTitle());
 	}
 
 	@Test
@@ -70,7 +71,7 @@ public class PanelViewTest
 	{
 		PanelView view = PanelView.of(sources(PanelJson.withEvents("[{\"kind\":\"aa\",\"running\":false}]"), config, "Amu Alt").build());
 
-		assertEquals(List.of("Serenist", "Brigadier"), new ArrayList<>(view.iconTitles()));
+		assertEquals(List.of("Serenist", "Colonel", "Brigadier"), new ArrayList<>(view.iconTitles()));
 	}
 
 	@Test
@@ -107,7 +108,6 @@ public class PanelViewTest
 		PanelView view = view(unmarked, "Amu Alt");
 
 		assertEquals("Hero", view.getAccounts().getRankName());
-		assertEquals("on main", view.getAccounts().getRankNote());
 		assertEquals("Colonel", view.getRankIconTitle());
 	}
 

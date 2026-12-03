@@ -45,6 +45,7 @@ public final class TaskList
 		/** The points, or how many times a repeatable task was done. */
 		String trailing;
 		boolean done;
+		boolean repeatable;
 		/** Null when there is nothing to measure or the task is done. */
 		Bar bar;
 		/** Null for a task without a time limit. */
@@ -171,9 +172,9 @@ public final class TaskList
 		if (counted.isRepeatable())
 		{
 			return new Row(PanelText.trimmed(task.getName()), joined(description, points + " each"),
-				counted.isDone() ? "×" + counted.getTimesDone() : points, counted.isDone(), null, best(task, game).orElse(null));
+				counted.isDone() ? "×" + counted.getTimesDone() : points, counted.isDone(), true, null, best(task, game).orElse(null));
 		}
-		return new Row(PanelText.trimmed(task.getName()), description, points, counted.isDone(),
+		return new Row(PanelText.trimmed(task.getName()), description, points, counted.isDone(), false,
 			counted.isDone() ? null : bar(task, game).orElse(null), best(task, game).orElse(null));
 	}
 
