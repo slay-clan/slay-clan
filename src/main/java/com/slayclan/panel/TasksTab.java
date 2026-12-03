@@ -8,7 +8,9 @@ import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.DynamicGridLayout;
 
@@ -98,7 +100,7 @@ class TasksTab extends JPanel
 	{
 		JPanel box = PanelParts.box();
 		JComponent left = hasOneTimeTasks(tier) ? hideDoneEye() : PanelParts.small(tier.getKind(), PanelColors.MUTED);
-		box.add(PanelParts.row(left, null, PanelParts.small(tier.getSummary(), PanelColors.MUTED)));
+		box.add(PanelParts.row(left, summaryLabel(tier), null));
 		List<TaskList.Row> rows = visibleRows(tier);
 		if (rows.isEmpty())
 		{
@@ -112,6 +114,14 @@ class TasksTab extends JPanel
 		}
 		box.add(tasks);
 		return box;
+	}
+
+	private static JLabel summaryLabel(TaskList.Tier tier)
+	{
+		JLabel summary = PanelParts.small(tier.getSummary(), PanelColors.MUTED);
+		summary.setHorizontalAlignment(SwingConstants.RIGHT);
+		summary.setToolTipText(tier.getSummary());
+		return summary;
 	}
 
 	private List<TaskList.Row> visibleRows(TaskList.Tier tier)
