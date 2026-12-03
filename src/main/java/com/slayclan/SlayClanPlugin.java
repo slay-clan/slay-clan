@@ -1556,6 +1556,12 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		progressStore.clearCompleted(taskId);
 	}
 
+	@Override
+	public void postRecorded()
+	{
+		sidePanel.postRecorded();
+	}
+
 	private void warnIfCollectionLogChatDisabled()
 	{
 		RemoteConfig remoteConfig = remoteConfigService.current();

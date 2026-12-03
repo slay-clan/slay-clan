@@ -78,7 +78,7 @@ public class ActivityReporter
 			.thenCompose(png -> botClient.send(target.get(), resent(first, png), png))
 			.thenCompose(reply ->
 			{
-				answers.tell(reply);
+				postAnswered(reply);
 				if (reply.isDelivered())
 				{
 					pendingPostStore.remove(first);
@@ -203,7 +203,7 @@ public class ActivityReporter
 
 	private void settle(BotReply reply, PostPayload payload, byte[] png)
 	{
-		answers.tell(reply);
+		postAnswered(reply);
 		if (!reply.isDelivered())
 		{
 			log.info("Keeping an undelivered {} post for retry", payload.getKind());
@@ -216,6 +216,16 @@ public class ActivityReporter
 			return;
 		}
 		settleTask(payload.getTaskId(), reply);
+	}
+
+	// Recorded snapshots and progress updates never wait for staff, so they skip this
+	private void postAnswered(BotReply reply)
+	{
+		answers.tell(reply);
+		if (reply.isRecorded())
+		{
+			answers.postRecorded();
+		}
 	}
 
 	private void settleTask(String taskId, BotReply reply)

@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.Value;
 
-/** Everything the four tabs draw, worked out from the bot's answer, the clan config and the game. */
+/** Everything the three tabs draw, worked out from the bot's answer, the clan config and the game. */
 @Value
 public class PanelView
 {
@@ -32,10 +32,7 @@ public class PanelView
 	/** By tier name, in the clan's order. Empty while the clan config has not loaded. */
 	Map<String, TaskList.Tier> tiers;
 	List<EventCard> events;
-	List<String> postsInPlugin;
-	String retryText;
-	List<String> postsForStaff;
-	List<WaitingPosts.AnswerInDiscord> answersInDiscord;
+	List<WaitingPosts.YourPost> yourPosts;
 
 	public static PanelView of(PanelSources sources)
 	{
@@ -56,10 +53,7 @@ public class PanelView
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
 			tiers(sources),
 			EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow()),
-			WaitingPosts.inPlugin(sources.getKeptPosts()),
-			WaitingPosts.retryText(sources.getSecondsUntilRetry()),
-			WaitingPosts.forStaff(panel.getWaitingForStaff()),
-			WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
+			WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry()));
 	}
 
 	public Set<String> iconTitles()

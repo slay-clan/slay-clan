@@ -82,9 +82,9 @@ public class PanelViewTest
 
 		PanelView view = PanelView.of(sources(PanelJson.member(), config, "Amu2e").keptPosts(List.of(kept)).secondsUntilRetry(OptionalLong.of(120)).build());
 
-		assertEquals(List.of("Drop · Dragon warhammer"), view.getPostsInPlugin());
-		assertEquals("retry 2 min", view.getRetryText());
-		assertEquals(3, view.getPostsForStaff().size());
+		assertEquals(4, view.getYourPosts().size());
+		assertEquals(new WaitingPosts.YourPost("Drop · Dragon warhammer", null, WaitingPosts.Stage.IN_PLUGIN, "retry 2 min"),
+			view.getYourPosts().get(3));
 	}
 
 	@Test

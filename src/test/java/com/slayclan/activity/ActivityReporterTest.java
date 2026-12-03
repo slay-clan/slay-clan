@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.runelite.client.util.Filepath;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -52,6 +53,7 @@ public class ActivityReporterTest
 	private DeliveredSnapshots deliveredSnapshots;
 	private final List<BotReply> told = new ArrayList<>();
 	private final Map<String, BotReply> answered = new java.util.HashMap<>();
+	private final AtomicInteger postsRecorded = new AtomicInteger();
 	private ActivityReporter reporter;
 
 	@Before
@@ -75,7 +77,51 @@ public class ActivityReporterTest
 			{
 				answered.put(taskId, reply);
 			}
+
+			@Override
+			public void postRecorded()
+			{
+				postsRecorded.incrementAndGet();
+			}
 		}, Runnable::run);
+	}
+
+	@Test
+	public void aPostTheBotRecordedLetsTheSidePanelFetchTheMembersPostsAgain()
+	{
+		reporter.send(TARGET, fastestYamaKill(), null);
+
+		assertEquals(1, postsRecorded.get());
+	}
+
+	@Test
+	public void aPostTheBotRefusedOrCouldNotTakeLeavesTheSidePanelAlone()
+	{
+		when(botClient.send(any(), any(), any())).thenReturn(
+			CompletableFuture.completedFuture(BotReply.refused("Not recorded: slower than your time on the board.", "slower than your time on the board.")),
+			CompletableFuture.completedFuture(BotReply.undelivered(null)));
+
+		reporter.send(TARGET, fastestYamaKill(), null);
+		reporter.send(TARGET, fastestYamaKill(), null);
+
+		assertEquals(0, postsRecorded.get());
+	}
+
+	@Test
+	public void aKeptPostTheBotRecordedOnRetryLetsTheSidePanelFetchTheMembersPostsAgain()
+	{
+		reporter.retry(() -> TARGET, List.of(new PendingPost("2026-10-10T18:00:00Z", payload("Old post"))));
+
+		assertEquals(1, postsRecorded.get());
+	}
+
+	@Test
+	public void aProgressUpdateTheBotRecordedLeavesTheSidePanelAlone()
+	{
+		reporter.reportStatusIfChanged(TARGET, "Clanmate", ACCOUNT, new CombatAchievementStatus(new int[6], new int[6]),
+			new CollectionLogStatus(10, 100, new int[5], new int[5]));
+
+		assertEquals(0, postsRecorded.get());
 	}
 
 	@Test

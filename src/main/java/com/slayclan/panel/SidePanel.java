@@ -62,6 +62,7 @@ public class SidePanel
 	private NavigationButton navigationButton;
 	private boolean open;
 	private boolean asking;
+	private boolean freshAnswerWanted;
 	private CompletableFuture<PanelFetch> onItsWay;
 	private boolean numbersDrawn;
 	private long drawnAtMillis;
@@ -251,12 +252,18 @@ public class SidePanel
 	{
 		if (gate.refreshAllowed())
 		{
-			ask(bot::askFresh);
+			askFresh();
 		}
 		else
 		{
 			draw();
 		}
+	}
+
+	/** Called on an HTTP thread when the bot recorded one of the member's posts, which then waits in the sheet. */
+	public void postRecorded()
+	{
+		SwingUtilities.invokeLater(() -> freshAnswerWanted = true);
 	}
 
 	void tick()
@@ -266,7 +273,11 @@ public class SidePanel
 			return;
 		}
 		showRefreshCountdown();
-		if (dueWhileOpen())
+		if (freshAnswerDue())
+		{
+			askFresh();
+		}
+		else if (dueWhileOpen())
 		{
 			ask();
 		}
@@ -295,9 +306,19 @@ public class SidePanel
 		return open && !asking && gate.due() && setup().mayAskTheBot();
 	}
 
+	// Waits out the refresh pause, so a post recorded right after an answer is still fetched, just a few seconds later
+	private boolean freshAnswerDue()
+	{
+		return open && freshAnswerWanted && canAskNow() && gate.refreshAllowed();
+	}
+
 	private void askIfDueOrDraw()
 	{
-		if (shouldAskOnShow())
+		if (freshAnswerDue())
+		{
+			askFresh();
+		}
+		else if (shouldAskOnShow())
 		{
 			ask();
 		}
@@ -336,6 +357,16 @@ public class SidePanel
 	private void ask()
 	{
 		ask(bot::ask);
+	}
+
+	private void askFresh()
+	{
+		// Kept while a request is on its way, since that answer may have been read before the post was recorded
+		if (canAskNow())
+		{
+			freshAnswerWanted = false;
+		}
+		ask(bot::askFresh);
 	}
 
 	private void ask(Supplier<CompletableFuture<PanelFetch>> question)
