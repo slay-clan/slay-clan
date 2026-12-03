@@ -173,14 +173,17 @@ public class TasksTabHideDoneTest
 	}
 
 	@Test
-	public void aLongSummaryAndTheEyeFitTheBoxWidthOnOneLine()
+	public void aSummaryTooLongForTheBoxIsShortenedInsteadOfCoveringTheEye()
 	{
 		TasksTab tab = tab(() -> false);
 		JLabel summary = labelNamed(tab, "1 of 2 done · 50 points");
-		summary.setText("12 of 14 done · 1,250 points");
+		summary.setText("123 of 456 done · 1,234,567 points");
 		Container row = summary.getParent();
+		row.setSize(PanelParts.BOX_TEXT_WIDTH, row.getPreferredSize().height);
+		row.doLayout();
 
-		assertTrue(row.getPreferredSize().width <= PanelParts.BOX_TEXT_WIDTH);
+		assertTrue(eye(tab).getX() + eye(tab).getWidth() <= summary.getX());
+		assertTrue(summary.getX() + summary.getWidth() <= PanelParts.BOX_TEXT_WIDTH);
 	}
 
 	private TasksTab tab(BooleanSupplier hideDone)
