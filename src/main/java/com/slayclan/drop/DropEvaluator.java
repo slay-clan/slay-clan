@@ -35,7 +35,7 @@ public class DropEvaluator
 	{
 		if (excludedAsStackable(item, dropTask))
 		{
-			return Optional.of(NotSentReason.STACKABLE);
+			return Optional.of(dropTask.isSingleStackableCounts() ? NotSentReason.STACKABLE_PILE : NotSentReason.STACKABLE);
 		}
 		if (dropTask.getValuePerPoint() <= 0)
 		{
@@ -53,7 +53,12 @@ public class DropEvaluator
 
 	private static boolean excludedAsStackable(PricedItem item, TaskDefinition dropTask)
 	{
-		return item.isStackable() && !dropTask.isIncludeStackable();
+		return item.isStackable() && !dropTask.isIncludeStackable() && !countsAsSingleStackable(item, dropTask);
+	}
+
+	private static boolean countsAsSingleStackable(PricedItem item, TaskDefinition dropTask)
+	{
+		return dropTask.isSingleStackableCounts() && item.getQuantity() == 1;
 	}
 
 	private static ValuableDrop withPoints(ValuableDrop drop, long valuePerPoint)

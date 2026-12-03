@@ -2,6 +2,7 @@ package com.slayclan.drop;
 
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.TaskDefinition;
+import com.slayclan.notsent.NotSentReason;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +79,19 @@ public class LootRouterTest
 		LootRouting routing = route(config, List.of(priced("Noxious point", 0), priced("Noxious point", 0)));
 
 		assertEquals(List.of(10_000_000L, 10_000_000L), drops(routing).stream().map(ValuableDrop::getValue).collect(Collectors.toList()));
+	}
+
+	@Test
+	public void twoSingleStacksOfTheSameStackableInOneLootAreJudgedAsOnePile()
+	{
+		TaskDefinition singleStackablesCount = dropTask();
+		singleStackablesCount.setSingleStackableCounts(true);
+		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
+
+		LootRouting routing = route(config(List.of(singleStackablesCount), List.of()), List.of(oneShard, oneShard));
+
+		assertEquals(List.of(new DropJudgement(List.of(), List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE)))),
+			routing.getJudgements());
 	}
 
 	@Test

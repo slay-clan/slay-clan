@@ -1738,7 +1738,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		int itemId = itemManager.canonicalize(item.getId());
 		return new PricedItem(
 			itemManager.getItemComposition(itemId).getName(),
-			item.getQuantity(),
+			Math.max(1, item.getQuantity()),
 			geGuidePrice(itemId),
 			dropped.isStackable());
 	}

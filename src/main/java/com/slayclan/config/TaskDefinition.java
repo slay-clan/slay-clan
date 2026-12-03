@@ -22,6 +22,7 @@ public class TaskDefinition
 	private long minValue;
 	private long valuePerPoint;
 	private boolean includeStackable;
+	private boolean singleStackableCounts;
 	private String valueOf;
 	private int pieces;
 	private boolean once;
