@@ -9,8 +9,9 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # The Plugin Hub and the RuneLite example plugin build with Gradle 8.10
+      # The build fails on Gradle 9 and the Plugin Hub builds with Gradle 8, so only major bumps are ignored
       - dependency-name: gradle-wrapper
+        update-types: ["version-update:semver-major"]
       # OkHttp 5 next to the OkHttp 3.14 RuneLite ships is not worth it for a test server
       - dependency-name: com.squareup.okhttp3:mockwebserver
         update-types: ["version-update:semver-major"]
