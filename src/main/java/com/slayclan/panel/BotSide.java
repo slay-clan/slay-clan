@@ -37,6 +37,11 @@ public class BotSide
 		this.executor = executor;
 	}
 
+	boolean hidesDoneTasks()
+	{
+		return config.hideDoneTasks();
+	}
+
 	boolean wantsThePanelShown()
 	{
 		return config.showSidePanel();
@@ -49,7 +54,17 @@ public class BotSide
 
 	CompletableFuture<PanelFetch> ask()
 	{
-		return panelClient.fetch(new BotTarget(PanelText.trimmed(config.botUrl()), PanelText.trimmed(config.clanToken())));
+		return panelClient.fetch(target());
+	}
+
+	CompletableFuture<PanelFetch> askFresh()
+	{
+		return panelClient.fetchFresh(target());
+	}
+
+	private BotTarget target()
+	{
+		return new BotTarget(PanelText.trimmed(config.botUrl()), PanelText.trimmed(config.clanToken()));
 	}
 
 	/** Null while it has not loaded. */

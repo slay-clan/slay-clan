@@ -126,7 +126,7 @@ class EventsTab extends JPanel
 
 	private JPanel links(List<EventCard.Link> links)
 	{
-		JPanel row = new JPanel(new WrappingRow(PanelParts.BOX_TEXT_WIDTH, 6));
+		JPanel row = new JPanel(new WrappingRow(PanelParts.BOX_TEXT_WIDTH, 6, 6));
 		row.setOpaque(false);
 		links.forEach(link -> row.add(PanelParts.linkChip(link.getLabel(), ChipLook.LINK, () -> openLink.accept(link.getUrl()))));
 		return row;

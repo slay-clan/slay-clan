@@ -22,6 +22,8 @@ public class PanelView
 	String points;
 	/** In-game clan title names; null when the clan config gives the rank no picture. */
 	String rankIconTitle;
+	/** The main account's rank picture, which the rank bar starts from even when an alt is logged in. */
+	String mainRankIconTitle;
 	RankBar rankBar;
 	/** Null when the rank has no next rank reached by points. */
 	RankUp rankUp;
@@ -46,6 +48,7 @@ public class PanelView
 			accounts,
 			Numbers.whole(panel.getPoints().getTotal()),
 			iconTitle(ranks, accounts.getIconRank()),
+			iconTitle(ranks, panel.getRank()),
 			rankBar,
 			RankUp.of(panel, names).orElse(null),
 			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
@@ -59,7 +62,7 @@ public class PanelView
 
 	public Set<String> iconTitles()
 	{
-		return Stream.concat(Stream.of(rankIconTitle, nextRankIconTitle), events.stream().map(EventCard::getIconTitle))
+		return Stream.concat(Stream.of(rankIconTitle, mainRankIconTitle, nextRankIconTitle), events.stream().map(EventCard::getIconTitle))
 			.filter(Objects::nonNull)
 			.collect(Collectors.toCollection(LinkedHashSet::new));
 	}

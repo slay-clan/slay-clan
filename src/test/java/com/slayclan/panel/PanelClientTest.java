@@ -156,9 +156,40 @@ public class PanelClientTest
 		assertEquals(PanelFetch.Outcome.UNAVAILABLE, fetch().getOutcome());
 	}
 
+	@Test
+	public void aRefreshAsksTheBotForNumbersReadFromTheSheetJustNow() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody(PanelJson.MEMBER));
+
+		client.fetchFresh(new BotTarget(botUrl(), TOKEN)).get(5, TimeUnit.SECONDS);
+
+		assertEquals("1", server.takeRequest().getRequestUrl().queryParameter("fresh"));
+	}
+
+	@Test
+	public void thePanelAskingByItselfLetsTheBotAnswerFromItsLastRead() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody(PanelJson.MEMBER));
+
+		fetch();
+
+		assertNull(server.takeRequest().getRequestUrl().queryParameter("fresh"));
+	}
+
 	private PanelFetch fetch() throws Exception
 	{
 		return client.fetch(new BotTarget(botUrl(), TOKEN)).get(5, TimeUnit.SECONDS);
+	}
+
+	@Test
+	public void numbersTheBotSendsSlowlyStillShowInsteadOfAnUnreachableMessage() throws Exception
+	{
+		OkHttpClient impatient = new OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build();
+		server.enqueue(new MockResponse().setBody(PanelJson.MEMBER).setHeadersDelay(2, TimeUnit.SECONDS));
+
+		PanelFetch fetch = new PanelClient(impatient, new Gson()).fetch(new BotTarget(botUrl(), TOKEN)).get(10, TimeUnit.SECONDS);
+
+		assertEquals(PanelFetch.Outcome.LOADED, fetch.getOutcome());
 	}
 
 	private String botUrl()
