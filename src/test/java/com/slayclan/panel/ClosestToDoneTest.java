@@ -14,7 +14,7 @@ public class ClosestToDoneTest
 	public void theThreeTasksFurthestAlongShowWithTheFurthestFirst()
 	{
 		ClosestToDone closest = ClosestToDone.of(tiers(tier(
-			goal("Slayer 99", 0.2), goal("Combat 99", 0.9), goal("Log 500", 0.5), goal("Mining 99", 0.7))));
+			task("Slayer 99").goal(0.2), task("Combat 99").goal(0.9), task("Log 500").goal(0.5), task("Mining 99").goal(0.7))));
 
 		assertEquals(List.of("Combat 99", "Mining 99", "Log 500"), names(closest));
 		assertEquals(ClosestToDone.Empty.NONE, closest.getEmpty());
@@ -23,15 +23,15 @@ public class ClosestToDoneTest
 	@Test
 	public void lowProgressStillShowsWhenFewTasksHaveAnyProgress()
 	{
-		assertEquals(List.of("Slayer 99"), names(ClosestToDone.of(tiers(tier(goal("Slayer 99", 0.01))))));
+		assertEquals(List.of("Slayer 99"), names(ClosestToDone.of(tiers(tier(task("Slayer 99").goal(0.01))))));
 	}
 
 	@Test
 	public void tasksWithTheSameProgressKeepTheClansOrderAcrossTiers()
 	{
 		Map<String, TaskList.Tier> tiers = new LinkedHashMap<>();
-		tiers.put("Easy", tier(goal("First", 0.5), goal("Second", 0.5)));
-		tiers.put("Hard", tier(goal("Third", 0.5), goal("Fourth", 0.5)));
+		tiers.put("Easy", tier(task("First").goal(0.5), task("Second").goal(0.5)));
+		tiers.put("Hard", tier(task("Third").goal(0.5), task("Fourth").goal(0.5)));
 
 		assertEquals(List.of("First", "Second", "Third"), names(ClosestToDone.of(tiers)));
 	}
@@ -39,13 +39,13 @@ public class ClosestToDoneTest
 	@Test
 	public void aFinishedTaskNeverShows()
 	{
-		assertEquals(List.of("Mining 99"), names(ClosestToDone.of(tiers(tier(finished("Combat 99"), goal("Mining 99", 0.1))))));
+		assertEquals(List.of("Mining 99"), names(ClosestToDone.of(tiers(tier(task("Combat 99").finished(), task("Mining 99").goal(0.1))))));
 	}
 
 	@Test
 	public void aSpeedTaskCountsByTheTimeLimitOverTheBestTimeAndShowsTheTimes()
 	{
-		ClosestToDone closest = ClosestToDone.of(tiers(tier(goal("Mining 99", 0.5), timed("Serpent Sprint", 0.83, false), timed("No time", 0.0, false))));
+		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Mining 99").goal(0.5), task("Serpent Sprint").timed(0.83, false), task("No time").timed(0.0, false))));
 
 		assertEquals(List.of("Serpent Sprint", "Mining 99"), names(closest));
 		assertEquals("best 6:00", closest.getLines().get(0).getHave());
@@ -55,7 +55,7 @@ public class ClosestToDoneTest
 	@Test
 	public void aSpeedTaskWithinTheLimitButNotYetApprovedShowsAtFullBar()
 	{
-		ClosestToDone closest = ClosestToDone.of(tiers(tier(timed("Serpent Sprint", 1.0, true))));
+		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Serpent Sprint").timed(1.0, true))));
 
 		assertEquals(List.of("Serpent Sprint"), names(closest));
 		assertEquals(1.0, closest.getLines().get(0).getFraction(), 0.001);
@@ -64,19 +64,19 @@ public class ClosestToDoneTest
 	@Test
 	public void whenOnlyTimedTasksLackAStoredTimeTheMemberIsToldToFinishOne()
 	{
-		assertEquals(ClosestToDone.Empty.NO_STORED_TIME, ClosestToDone.of(tiers(tier(timed("No time", 0.0, false)))).getEmpty());
+		assertEquals(ClosestToDone.Empty.NO_STORED_TIME, ClosestToDone.of(tiers(tier(task("No time").timed(0.0, false)))).getEmpty());
 	}
 
 	@Test
 	public void aRepeatableTaskNeverShows()
 	{
-		assertTrue(names(ClosestToDone.of(tiers(tier(repeatable("Clan Raid", 0.9))))).isEmpty());
+		assertTrue(names(ClosestToDone.of(tiers(tier(task("Clan Raid").repeatable(0.9))))).isEmpty());
 	}
 
 	@Test
 	public void aTaskWithoutAGoalNeverShows()
 	{
-		ClosestToDone closest = ClosestToDone.of(tiers(tier(noGoal("Get a pet"))));
+		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Get a pet").noGoal())));
 
 		assertTrue(names(closest).isEmpty());
 		assertEquals(ClosestToDone.Empty.NO_GOALS, closest.getEmpty());
@@ -85,7 +85,7 @@ public class ClosestToDoneTest
 	@Test
 	public void whileTheGameHasNotReportedProgressTheMemberIsToldToLogInAndOpenTheLog()
 	{
-		ClosestToDone closest = ClosestToDone.of(tiers(tier(unknown("Combat 99"), unknown("Log 500"))));
+		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Combat 99").unknown(), task("Log 500").unknown())));
 
 		assertTrue(closest.getLines().isEmpty());
 		assertEquals(ClosestToDone.Empty.NO_PROGRESS_KNOWN, closest.getEmpty());
@@ -94,7 +94,7 @@ public class ClosestToDoneTest
 	@Test
 	public void aSpeedTaskWithinTheLimitButNotYetApprovedDoesNotCountAsDone()
 	{
-		ClosestToDone closest = ClosestToDone.of(tiers(tier(finished("Combat 99"), timed("Serpent Sprint", 1.0, true))));
+		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Combat 99").finished(), task("Serpent Sprint").timed(1.0, true))));
 
 		assertEquals(List.of("Serpent Sprint"), names(closest));
 		assertEquals(ClosestToDone.Empty.NONE, closest.getEmpty());
@@ -104,13 +104,13 @@ public class ClosestToDoneTest
 	public void aTimedTaskWithoutAStoredTimeAlongsideATaskWaitingForTheGameStillAsksToLogIn()
 	{
 		assertEquals(ClosestToDone.Empty.NO_PROGRESS_KNOWN,
-			ClosestToDone.of(tiers(tier(timed("No time", 0.0, false), unknown("Combat 99")))).getEmpty());
+			ClosestToDone.of(tiers(tier(task("No time").timed(0.0, false), task("Combat 99").unknown()))).getEmpty());
 	}
 
 	@Test
 	public void whenEveryTaskWithAGoalIsDoneTheMemberIsToldTheRestAreOnTheTasksTab()
 	{
-		ClosestToDone closest = ClosestToDone.of(tiers(tier(finished("Combat 99"), finished("Log 500"), noGoal("Get a pet"))));
+		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Combat 99").finished(), task("Log 500").finished(), task("Get a pet").noGoal())));
 
 		assertTrue(closest.getLines().isEmpty());
 		assertEquals(ClosestToDone.Empty.ALL_DONE, closest.getEmpty());
@@ -139,34 +139,49 @@ public class ClosestToDoneTest
 		return new TaskList.Tier("", "", List.of(rows));
 	}
 
-	private static TaskList.Row goal(String name, double fraction)
+	private static Task task(String name)
 	{
-		return new TaskList.Row(name, "", "10", false, false, true, new TaskList.Bar(fraction, "1", "2"), null);
+		return new Task(name);
 	}
 
-	private static TaskList.Row timed(String name, double fraction, boolean withinLimit)
+	private static final class Task
 	{
-		String text = fraction == 0 ? "no time yet" : "best 6:00";
-		return new TaskList.Row(name, "", "10", false, false, true, null, new TaskList.Best(text, withinLimit, fraction, "limit 5:00"));
-	}
+		private final String name;
 
-	private static TaskList.Row unknown(String name)
-	{
-		return new TaskList.Row(name, "", "10", false, false, true, null, null);
-	}
+		private Task(String name)
+		{
+			this.name = name;
+		}
 
-	private static TaskList.Row finished(String name)
-	{
-		return new TaskList.Row(name, "", "10", true, false, true, null, null);
-	}
+		TaskList.Row goal(double fraction)
+		{
+			return new TaskList.Row(name, "", "10", false, false, true, new TaskList.Bar(fraction, "1", "2"), null);
+		}
 
-	private static TaskList.Row repeatable(String name, double fraction)
-	{
-		return new TaskList.Row(name, "", "x1", false, true, false, new TaskList.Bar(fraction, "1", "2"), null);
-	}
+		TaskList.Row timed(double fraction, boolean withinLimit)
+		{
+			String text = fraction == 0 ? "no time yet" : "best 6:00";
+			return new TaskList.Row(name, "", "10", false, false, true, null, new TaskList.Best(text, withinLimit, fraction, "limit 5:00"));
+		}
 
-	private static TaskList.Row noGoal(String name)
-	{
-		return new TaskList.Row(name, "", "10", false, false, false, null, null);
+		TaskList.Row unknown()
+		{
+			return new TaskList.Row(name, "", "10", false, false, true, null, null);
+		}
+
+		TaskList.Row finished()
+		{
+			return new TaskList.Row(name, "", "10", true, false, true, null, null);
+		}
+
+		TaskList.Row repeatable(double fraction)
+		{
+			return new TaskList.Row(name, "", "x1", false, true, false, new TaskList.Bar(fraction, "1", "2"), null);
+		}
+
+		TaskList.Row noGoal()
+		{
+			return new TaskList.Row(name, "", "10", false, false, false, null, null);
+		}
 	}
 }
