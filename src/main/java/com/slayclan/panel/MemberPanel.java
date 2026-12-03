@@ -20,6 +20,7 @@ public class MemberPanel
 	private NextRank nextRank;
 	private List<DoneTask> doneTasks;
 	private List<WaitingPost> waitingForStaff;
+	private List<AwaitedAnswer> answerInDiscord;
 	private List<PanelEvent> events;
 
 	@Data
@@ -63,6 +64,16 @@ public class MemberPanel
 		private String title;
 	}
 
+	/** A post that waits for the member's own answer in Discord, such as a drop form asking for the splitters. */
+	@Data
+	public static class AwaitedAnswer
+	{
+		private String kind;
+		private String title;
+		/** The post in Discord; only discord.com links are ever opened. */
+		private String url;
+	}
+
 	MemberPanel withoutGaps()
 	{
 		rsn = PanelText.trimmed(rsn);
@@ -70,6 +81,7 @@ public class MemberPanel
 		alts = present(alts);
 		doneTasks = present(doneTasks);
 		waitingForStaff = present(waitingForStaff);
+		answerInDiscord = present(answerInDiscord);
 		events = present(events);
 		if (points == null)
 		{

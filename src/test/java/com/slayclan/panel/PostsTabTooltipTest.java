@@ -45,7 +45,7 @@ public class PostsTabTooltipTest
 		PanelView view = PanelView.of(PanelSources.builder().member(PanelJson.panel(reply))
 			.clanConfig(new RemoteConfigParser(new Gson()).parse("{\"clanName\":\"SlayClan\",\"tasks\":{}}").orElseThrow())
 			.loggedInName("Amu2e").now(Instant.parse("2026-11-28T10:00:00Z")).build());
-		PostsTab tab = new PostsTab();
+		PostsTab tab = new PostsTab(link -> { });
 		tab.show(view);
 		List<JLabel> labels = new ArrayList<>();
 		collect(tab, labels);

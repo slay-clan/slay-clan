@@ -30,6 +30,11 @@ final class PanelJson
 		return new PanelReplyParser(new Gson()).parse(replyJson).getPanel();
 	}
 
+	static MemberPanel withAnswersInDiscord(String answersJson)
+	{
+		return panel(MEMBER.replace("\"events\":[]", "\"events\":[],\"answerInDiscord\":" + answersJson));
+	}
+
 	static MemberPanel withEvents(String eventsJson)
 	{
 		return panel(MEMBER.replace("\"events\":[]", "\"events\":" + eventsJson));

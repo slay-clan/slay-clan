@@ -35,6 +35,7 @@ public class PanelView
 	List<String> postsInPlugin;
 	String retryText;
 	List<String> postsForStaff;
+	List<WaitingPosts.AnswerInDiscord> answersInDiscord;
 
 	public static PanelView of(PanelSources sources)
 	{
@@ -57,7 +58,8 @@ public class PanelView
 			EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow()),
 			WaitingPosts.inPlugin(sources.getKeptPosts()),
 			WaitingPosts.retryText(sources.getSecondsUntilRetry()),
-			WaitingPosts.forStaff(panel.getWaitingForStaff()));
+			WaitingPosts.forStaff(panel.getWaitingForStaff()),
+			WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
 	}
 
 	public Set<String> iconTitles()
