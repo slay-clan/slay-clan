@@ -23,6 +23,9 @@ public class MemberPanel
 	private List<AwaitedAnswer> answerInDiscord;
 	/** Newest first; null from a bot too old to send them, so the panel does not claim there are none. */
 	private List<RecentDecision> recentDecisions;
+	private BiggestDrop biggestDrop;
+	/** Whether the answer carried the biggestDrop key at all; Gson cannot tell a null value from a missing key. */
+	private transient boolean biggestDropSent;
 	private List<PanelEvent> events;
 
 	@Data
@@ -84,6 +87,16 @@ public class MemberPanel
 		private String title;
 		private boolean approved;
 		private double points;
+	}
+
+	/** The member's biggest approved drop of the last 30 days; value is the whole drop, share the member's own part. */
+	@Data
+	public static class BiggestDrop
+	{
+		private String item;
+		private double value;
+		private double share;
+		private String date;
 	}
 
 	MemberPanel withoutGaps()

@@ -39,6 +39,8 @@ public class PanelView
 	/** Newest first. */
 	List<NotSentPost> notSent;
 	ClosestToDone closestToDone;
+	/** Null when the bot is too old to send the drop. */
+	BiggestDropView biggestDrop;
 
 	public static PanelView of(PanelSources sources)
 	{
@@ -63,7 +65,8 @@ public class PanelView
 			WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry()),
 			StaffDecisions.of(panel.getRecentDecisions()),
 			sources.getNotSent(),
-			ClosestToDone.of(tiers));
+			ClosestToDone.of(tiers),
+			BiggestDropView.of(panel));
 	}
 
 	public Set<String> iconTitles()

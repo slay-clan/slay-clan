@@ -7,6 +7,7 @@ public final class Numbers
 {
 	private static final double COMPACT_FROM = 100_000;
 	private static final double MILLION = 1_000_000;
+	private static final double BILLION = 1_000_000_000;
 
 	private Numbers()
 	{
@@ -37,7 +38,16 @@ public final class Numbers
 		{
 			return (long) (value / 1_000) + "k";
 		}
-		long hundredthsOfAMillion = (long) (value / 10_000);
-		return BigDecimal.valueOf(hundredthsOfAMillion, 2).stripTrailingZeros().toPlainString() + "m";
+		if (value >= BILLION)
+		{
+			return shortened(value, BILLION, "b");
+		}
+		return shortened(value, MILLION, "m");
+	}
+
+	private static String shortened(double value, double unitSize, String unit)
+	{
+		long hundredths = (long) (value / (unitSize / 100));
+		return BigDecimal.valueOf(hundredths, 2).stripTrailingZeros().toPlainString() + unit;
 	}
 }

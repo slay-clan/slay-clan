@@ -30,6 +30,7 @@ class MeTab extends JPanel
 	private static final String NO_GOALS = "No tasks with a goal yet.";
 	private static final String NO_STORED_TIME = "Finish a timed task to see it here.";
 	private static final String ALL_GOALS_DONE = "Every task with a goal is done. The rest are on the Tasks tab.";
+	private static final String NO_BIGGEST_DROP = "No drop worth points in the last 30 days.";
 
 	private final Consumer<String> openLink;
 	private PanelView view;
@@ -71,6 +72,10 @@ class MeTab extends JPanel
 		}
 		add(notSentBox(view.getNotSent()));
 		add(closestToDoneBox(view.getClosestToDone()));
+		if (view.getBiggestDrop() != null)
+		{
+			add(biggestDropBox(view.getBiggestDrop()));
+		}
 		add(categoriesBox(view.getCategories()));
 		revalidate();
 		repaint();
@@ -246,6 +251,24 @@ class MeTab extends JPanel
 		}
 		JPanel lines = PanelParts.stack(8);
 		closest.getLines().forEach(line -> lines.add(closestToDoneRow(line)));
+		box.add(lines);
+		return box;
+	}
+
+	private static JPanel biggestDropBox(BiggestDropView drop)
+	{
+		JPanel box = PanelParts.box();
+		box.add(PanelParts.small("Biggest drop", PanelColors.MUTED));
+		if (drop.isEmpty())
+		{
+			box.add(PanelParts.wrapped(NO_BIGGEST_DROP, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+			return box;
+		}
+		JLabel item = PanelParts.small(drop.getItem(), PanelColors.TEXT);
+		item.setToolTipText(drop.getItem());
+		JPanel lines = PanelParts.stack(2);
+		lines.add(PanelParts.row(null, item, PanelParts.small(drop.getDate(), PanelColors.MUTED)));
+		lines.add(PanelParts.small(drop.getValue(), PanelColors.MUTED));
 		box.add(lines);
 		return box;
 	}
