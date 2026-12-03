@@ -1,6 +1,7 @@
 package com.slayclan.panel;
 
 import com.slayclan.SlayClanConfig;
+import com.slayclan.buyin.UnansweredTrade;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.notsent.NotSentPost;
 import java.awt.image.BufferedImage;
@@ -10,6 +11,7 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javax.inject.Inject;
@@ -77,6 +79,10 @@ public class SidePanel
 	private int drawing;
 	private PanelFetch latest;
 	private MemberPanel numbers;
+	private List<UnansweredTrade> unansweredTrades = List.of();
+	private Consumer<UnansweredTrade> answerTrade = trade ->
+	{
+	};
 
 	@Inject
 	public SidePanel(GameSide game, BotSide bot, ClientToolbar clientToolbar, EventBus eventBus)
@@ -222,6 +228,7 @@ public class SidePanel
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navigationButton);
+		panel.showUnansweredTrades(unansweredTrades, answerTrade);
 		draw();
 	}
 
@@ -267,6 +274,17 @@ public class SidePanel
 		else
 		{
 			draw();
+		}
+	}
+
+	/** Called on the Swing thread whenever a trade starts or stops waiting for a buy-in answer. */
+	public void unansweredTradesChanged(List<UnansweredTrade> trades, Consumer<UnansweredTrade> answer)
+	{
+		unansweredTrades = trades;
+		answerTrade = answer;
+		if (panel != null)
+		{
+			panel.showUnansweredTrades(trades, answer);
 		}
 	}
 

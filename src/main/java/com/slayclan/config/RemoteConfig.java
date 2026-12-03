@@ -1,5 +1,6 @@
 package com.slayclan.config;
 
+import com.slayclan.buyin.BuyInSettings;
 import com.slayclan.task.Names;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +31,7 @@ public class RemoteConfig
 	private List<TaskDefinition> pieceDrops = List.of();
 	private List<String> ignoredContent;
 	private String pbSeasonStart;
+	private BuyInSettings buyIns = BuyInSettings.OFF;
 
 	/**
 	 * True when the clan has switched this boss or raid off: no task and no personal best is posted for it.

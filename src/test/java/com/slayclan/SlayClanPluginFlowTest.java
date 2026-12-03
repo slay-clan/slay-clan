@@ -9,6 +9,10 @@ import com.slayclan.activity.ClogUnlockPairing;
 import com.slayclan.activity.CollectionLogCacheMock;
 import com.slayclan.activity.CollectionLogCapture;
 import com.slayclan.activity.CombatAchievementReader;
+import com.slayclan.buyin.BuyInSettings;
+import com.slayclan.buyin.BuyInTrade;
+import com.slayclan.buyin.BuyIns;
+import com.slayclan.buyin.CompletedTrade;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.RemoteConfigService;
 import com.slayclan.config.TaskDefinition;
@@ -16,8 +20,10 @@ import com.slayclan.discord.BotClient;
 import com.slayclan.discord.BotReply;
 import com.slayclan.discord.BotTarget;
 import com.slayclan.discord.KeptScreenshots;
+import com.slayclan.discord.MessageFormatter;
 import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PendingPostStore;
+import com.slayclan.discord.PostKind;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.drop.PricedItem;
@@ -40,6 +46,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.runelite.api.ChatMessageType;
@@ -56,7 +63,9 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
 import net.runelite.api.clan.ClanMember;
+import net.runelite.api.clan.ClanRank;
 import net.runelite.api.clan.ClanSettings;
+import net.runelite.api.clan.ClanTitle;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
@@ -173,6 +182,8 @@ public class SlayClanPluginFlowTest
 	private Player localPlayer;
 	@Mock
 	private WorldView worldView;
+	@Mock
+	private BuyIns buyIns;
 
 	@Spy
 	private Gson gson = new Gson();
@@ -3000,4 +3011,66 @@ public class SlayClanPluginFlowTest
 		return argThat(sent -> sent != null && payload.getNonce().equals(sent.getNonce()));
 	}
 
+	@Test
+	public void aCaptainAcceptingEnoughGpFromAClanMemberIsAskedWhetherItWasABuyIn()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeFrom("Muse", 100_000_000);
+
+		ArgumentCaptor<BuyInTrade> asked = ArgumentCaptor.forClass(BuyInTrade.class);
+		verify(buyIns).tradeCompleted(asked.capture());
+		assertEquals(new CompletedTrade("Muse", 100_000_000), asked.getValue().getTrade());
+	}
+
+	@Test
+	public void aTradeBelowTheBuyInMinimumAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeFrom("Muse", 999_999);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	private void captainsLogBuyInsFrom(long minimum)
+	{
+		remoteConfig.setBuyIns(new BuyInSettings(List.of("Captain"), minimum));
+		titled(ME, 100, "Captain");
+		titled("Muse", 10, "Recruit");
+	}
+
+	private void titled(String name, int rankNumber, String title)
+	{
+		ClanRank rank = new ClanRank(rankNumber);
+		ClanMember member = mock(ClanMember.class);
+		when(member.getRank()).thenReturn(rank);
+		when(clan.findMember(name)).thenReturn(member);
+		when(clan.titleForRank(rank)).thenReturn(new ClanTitle(rankNumber, title));
+	}
+
+	private void acceptTradeFrom(String partner, int coins)
+	{
+		Widget opponent = mock(Widget.class);
+		when(opponent.getText()).thenReturn("Trading with:<br>" + partner);
+		when(client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT)).thenReturn(opponent);
+		ItemContainer offer = mock(ItemContainer.class);
+		when(offer.getItems()).thenReturn(new Item[]{new Item(COINS, coins)});
+		when(client.getItemContainer(InventoryID.TRADEOFFER | 0x8000)).thenReturn(offer);
+		ticks(1);
+		when(client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT)).thenReturn(null);
+		plugin.onChatMessage(new ChatMessage(null, ChatMessageType.TRADE, "", "Accepted trade.", null, 0));
+	}
+
+	@Test
+	public void aBuyInKeptFromAnEarlierSessionGoesToTheBotTheMemberHasSetNow()
+	{
+		ArgumentCaptor<BiConsumer<BotTarget, PostPayload>> send = ArgumentCaptor.forClass(BiConsumer.class);
+		verify(buyIns).start(send.capture(), any());
+		PostPayload buyIn = MessageFormatter.payload(PostKind.BUY_IN, ME, Map.of(), Instant.EPOCH);
+
+		send.getValue().accept(null, buyIn);
+
+		verify(botClient).send(eq(TARGET), eq(buyIn), isNull());
+	}
 }

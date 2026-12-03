@@ -20,6 +20,14 @@ import com.slayclan.activity.PersonalBestReader;
 import com.slayclan.activity.ScaleBestStore;
 import com.slayclan.activity.StoredPersonalBest;
 import com.slayclan.activity.ToaTotalBestStore;
+import com.slayclan.buyin.BuyInCheck;
+import com.slayclan.buyin.BuyInSettings;
+import com.slayclan.buyin.BuyInTrade;
+import com.slayclan.buyin.BuyIns;
+import com.slayclan.buyin.ClanTitles;
+import com.slayclan.buyin.CompletedTrade;
+import com.slayclan.buyin.TradeRanks;
+import com.slayclan.buyin.TradeWatcher;
 import com.slayclan.clan.ClanInInstance;
 import com.slayclan.clan.ClanMembershipChecker;
 import com.slayclan.clan.ClanTeam;
@@ -157,6 +165,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private static final long CONFIG_CHANGE_DELAY_SECONDS = 2;
 	// Gives the config fetch time to finish before judging whether it failed
 	private static final int SETUP_WARNING_DELAY_TICKS = 15;
+	// The game keeps the trade partner's offer in the trade inventory id with this bit set, like RuneLite's TRADEOTHER
+	private static final int OTHER_PLAYERS_SIDE = 0x8000;
 	// Loot Tracker reports opened PvP loot keys under this name
 	private static final String PVP_LOOT_CHEST = "Loot Chest";
 	// Loot Tracker names a raid's reward chest after the raid, the same in every mode
@@ -233,11 +243,15 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Inject
 	private NotSentRecorder notSent;
 
+	@Inject
+	private BuyIns buyIns;
+
 	private final RaidCompletionDetector raidCompletionDetector = new RaidCompletionDetector();
 	private final RaidTeamSizeDetector raidTeamSizeDetector = new RaidTeamSizeDetector();
 	private final DurationDetector durationDetector = new DurationDetector();
 	private final DelveDetector delveDetector = new DelveDetector();
 	private final TimedTaskFilter timedTaskFilter = new TimedTaskFilter();
+	private final TradeWatcher tradeWatcher = new TradeWatcher();
 	private final ThresholdTaskEvaluator thresholdTaskEvaluator = new ThresholdTaskEvaluator();
 	private static final String GAME_DATA_COMBAT_ACHIEVEMENTS = "ca";
 	private static final String GAME_DATA_PERSONAL_BESTS = "pb";
@@ -322,6 +336,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		forgetTheRetiredDiscordNameSetting();
 		notSent.whenChanged(sidePanel::notSentChanged);
 		sidePanel.startUp(this::secondsUntilPendingPostsAreRetried, notSent::newestFirst);
+		buyIns.start(this::sendBuyIn, trades -> sidePanel.unansweredTradesChanged(trades, buyIns::ask));
 		refreshTask = executor.scheduleAtFixedRate(
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
@@ -354,6 +369,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh = null;
 		}
 		sidePanel.shutDown();
+		buyIns.stop();
 		notSent.forget();
 		clogUnlockPairing.flush();
 		botClient.cancelRetries();
@@ -641,11 +657,67 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onChatMessage(ChatMessage event)
 	{
+		if (isTradeAcceptedLine(event))
+		{
+			tradeWatcher.tradeAccepted(client.getTickCount()).ifPresent(this::askAboutBuyIn);
+			return;
+		}
 		if (event.getType() != ChatMessageType.GAMEMESSAGE && event.getType() != ChatMessageType.SPAM)
 		{
 			return;
 		}
 		processMessage(event.getMessage());
+	}
+
+	// A trade kept from an earlier session has no target, and goes to the bot the member has set now
+	private void sendBuyIn(BotTarget target, PostPayload payload)
+	{
+		activityReporter.send(target == null ? botTarget() : target, payload, null);
+	}
+
+	private void readTradeConfirmScreen()
+	{
+		Widget opponent = client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT);
+		if (!isConfirmScreenShown(opponent))
+		{
+			return;
+		}
+		ItemContainer offer = client.getItemContainer(InventoryID.TRADEOFFER | OTHER_PLAYERS_SIDE);
+		long gp = offer == null ? 0 : TradeWatcher.gpIn(Arrays.asList(offer.getItems()));
+		tradeWatcher.confirmScreenShown(opponent.getText(), gp, client.getTickCount());
+	}
+
+	private void askAboutBuyIn(CompletedTrade trade)
+	{
+		RemoteConfig remoteConfig = remoteConfigService.current();
+		BotTarget target = target();
+		if (!canAskAboutBuyIns(target, remoteConfig))
+		{
+			return;
+		}
+		BuyInSettings settings = remoteConfig.getBuyIns();
+		TradeRanks ranks = ClanTitles.of(client.getClanSettings(), account(), trade.getPartner());
+		if (BuyInCheck.asks(settings, ranks, trade.getGp()))
+		{
+			buyIns.tradeCompleted(new BuyInTrade(trade, BuyInCheck.partnerHoldsBuyIns(settings, ranks), playingAccount(), target));
+		}
+	}
+
+	// A player can type the same words in chat, so only the game's own trade and game lines count
+	private static boolean isTradeAcceptedLine(ChatMessage event)
+	{
+		boolean fromTheGame = event.getType() == ChatMessageType.TRADE || event.getType() == ChatMessageType.GAMEMESSAGE;
+		return fromTheGame && TradeWatcher.isAcceptedLine(event.getMessage());
+	}
+
+	private static boolean isConfirmScreenShown(Widget opponent)
+	{
+		return opponent != null && !opponent.isHidden();
+	}
+
+	private boolean canAskAboutBuyIns(BotTarget target, RemoteConfig remoteConfig)
+	{
+		return target != null && membershipChecker.isClan(client.getClanSettings(), remoteConfig.getClanName());
 	}
 
 	private void processMessage(String message)
@@ -749,6 +821,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		readTradeConfirmScreen();
 		if (clogSettingCheckPending)
 		{
 			warnIfCollectionLogChatDisabled();
