@@ -8,6 +8,7 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
@@ -195,7 +196,14 @@ public class SidePanel
 			return;
 		}
 		BufferedImage icon = ImageUtil.loadImageResource(SidePanel.class, HEADER_ICON);
-		panel = new SlayClanPanel(icon, this::refreshPressed, this::opened, this::closed, LinkBrowser::browse);
+		panel = new SlayClanPanel(icon, PanelActions.builder()
+			.refresh(this::refreshPressed)
+			.opened(this::opened)
+			.closed(this::closed)
+			.openLink(LinkBrowser::browse)
+			.hidesDoneTasks(bot::hidesDoneTasks)
+			.rememberHidesDoneTasks(game::rememberHidesDoneTasks)
+			.build());
 		navigationButton = NavigationButton.builder()
 			.tooltip("Slay Clan")
 			.icon(sidebarIcon(icon))
@@ -241,9 +249,9 @@ public class SidePanel
 
 	private void refreshPressed()
 	{
-		if (gate.dueOnOpen())
+		if (gate.refreshAllowed())
 		{
-			ask();
+			ask(bot::askFresh);
 		}
 		else
 		{
@@ -284,7 +292,7 @@ public class SidePanel
 
 	private boolean dueWhileOpen()
 	{
-		return open && !asking && gate.dueWhileOpen() && setup().mayAskTheBot();
+		return open && !asking && gate.due() && setup().mayAskTheBot();
 	}
 
 	private void askIfDueOrDraw()
@@ -301,7 +309,7 @@ public class SidePanel
 
 	private boolean shouldAskOnShow()
 	{
-		return open && gate.dueOnOpen();
+		return open && gate.due();
 	}
 
 	private void startOverWithTheNewSettings()
@@ -327,10 +335,15 @@ public class SidePanel
 
 	private void ask()
 	{
+		ask(bot::ask);
+	}
+
+	private void ask(Supplier<CompletableFuture<PanelFetch>> question)
+	{
 		if (canAskNow())
 		{
 			int asked = generation;
-			CompletableFuture<PanelFetch> answer = bot.ask();
+			CompletableFuture<PanelFetch> answer = question.get();
 			asking = true;
 			onItsWay = answer;
 			gate.asked();
@@ -352,6 +365,7 @@ public class SidePanel
 		}
 		asking = false;
 		onItsWay = null;
+		gate.answered();
 		latest = fetch;
 		if (fetch.getOutcome() == PanelFetch.Outcome.LOADED)
 		{
