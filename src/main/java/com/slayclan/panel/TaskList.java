@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.DoubleFunction;
 import java.util.stream.Collectors;
 import lombok.Value;
 
@@ -46,6 +47,8 @@ public final class TaskList
 		String trailing;
 		boolean done;
 		boolean repeatable;
+		/** A one-time task whose goal is a number the plugin can measure, done or not. */
+		boolean measurable;
 		/** Null when there is nothing to measure or the task is done. */
 		Bar bar;
 		/** Null for a task without a time limit. */
@@ -65,6 +68,9 @@ public final class TaskList
 	{
 		String text;
 		boolean withinLimit;
+		/** The time limit over the best time, at most 1; 0 while there is no stored time. */
+		double fraction;
+		String limitText;
 	}
 
 	public static List<String> tiers(RemoteConfig config)
@@ -172,10 +178,10 @@ public final class TaskList
 		if (counted.isRepeatable())
 		{
 			return new Row(PanelText.trimmed(task.getName()), joined(description, points + " each"),
-				counted.isDone() ? "×" + counted.getTimesDone() : points, counted.isDone(), true, null, best(task, game).orElse(null));
+				counted.isDone() ? "×" + counted.getTimesDone() : points, counted.isDone(), true, false, null, best(task, game).orElse(null));
 		}
 		return new Row(PanelText.trimmed(task.getName()), description, points, counted.isDone(), false,
-			counted.isDone() ? null : bar(task, game).orElse(null), best(task, game).orElse(null));
+			hasAGoalToMeasure(task), counted.isDone() ? null : bar(task, game).orElse(null), best(task, game).orElse(null));
 	}
 
 	private static String joined(String description, String each)
@@ -183,30 +189,66 @@ public final class TaskList
 		return description.isEmpty() ? each : description + PanelText.SEPARATOR + each;
 	}
 
-	private static Optional<Bar> bar(TaskDefinition task, GameProgress game)
+	private static boolean hasTimeLimit(TaskDefinition task)
+	{
+		return TimeParser.parseSeconds(task.getMaxTime()).isPresent();
+	}
+
+	private static boolean hasAGoalToMeasure(TaskDefinition task)
+	{
+		return goalOf(task).isPresent() || hasTimeLimit(task);
+	}
+
+	private enum GoalKind
+	{
+		EXPERIENCE,
+		LOG_SLOTS,
+		LOG_ITEMS
+	}
+
+	@Value
+	private static class Goal
+	{
+		GoalKind kind;
+		String skill;
+		long need;
+	}
+
+	private static Optional<Goal> goalOf(TaskDefinition task)
 	{
 		Optional<String> skill = experienceSkill(task.getTrigger());
 		if (skill.isPresent())
 		{
-			int experience = game.experienceIn(skill.get());
-			return measured(experience, task.getMinXp())
-				? Optional.of(new Bar(Numbers.fraction(experience, task.getMinXp()), Numbers.compact(experience),
-					Numbers.compact(task.getMinXp()) + " " + skill.get() + " xp"))
-				: Optional.empty();
+			return task.getMinXp() > 0 ? Optional.of(new Goal(GoalKind.EXPERIENCE, skill.get(), task.getMinXp())) : Optional.empty();
 		}
 		if (Names.same(task.getTrigger(), Triggers.CLOG_COUNT))
 		{
-			int slots = game.getCollectionLogSlots();
-			return measured(slots, task.getMinCount())
-				? Optional.of(new Bar(Numbers.fraction(slots, task.getMinCount()), Numbers.whole(slots), Numbers.whole(task.getMinCount()) + " slots"))
-				: Optional.empty();
+			return task.getMinCount() > 0 ? Optional.of(new Goal(GoalKind.LOG_SLOTS, null, task.getMinCount())) : Optional.empty();
 		}
-		if (needsSeveralLogItems(task))
+		return needsSeveralLogItems(task) ? Optional.of(new Goal(GoalKind.LOG_ITEMS, null, task.getRequired())) : Optional.empty();
+	}
+
+	private static Optional<Bar> bar(TaskDefinition task, GameProgress game)
+	{
+		return goalOf(task).flatMap(goal -> bar(goal, task, game));
+	}
+
+	private static Optional<Bar> bar(Goal goal, TaskDefinition task, GameProgress game)
+	{
+		switch (goal.getKind())
 		{
-			int logged = Math.min(task.getRequired(), game.loggedItems(task.getId()));
-			return Optional.of(new Bar(Numbers.fraction(logged, task.getRequired()), Numbers.whole(logged), Numbers.whole(task.getRequired()) + " items"));
+			case EXPERIENCE:
+				return progress(game.experienceIn(goal.getSkill()), goal.getNeed(), Numbers::compact, Numbers.compact(goal.getNeed()) + " " + goal.getSkill() + " xp");
+			case LOG_SLOTS:
+				return progress(game.getCollectionLogSlots(), goal.getNeed(), Numbers::whole, Numbers.whole(goal.getNeed()) + " slots");
+			default:
+				return progress(Math.min(goal.getNeed(), game.loggedItems(task.getId())), goal.getNeed(), Numbers::whole, Numbers.whole(goal.getNeed()) + " items");
 		}
-		return Optional.empty();
+	}
+
+	private static Optional<Bar> progress(long have, long need, DoubleFunction<String> format, String needText)
+	{
+		return measured(have, need) ? Optional.of(new Bar(Numbers.fraction(have, need), format.apply(have), needText)) : Optional.empty();
 	}
 
 	// The game reports 0 for a number it has not sent yet, which is not a member at 0
@@ -246,9 +288,10 @@ public final class TaskList
 			.min();
 		if (fastest.isEmpty())
 		{
-			return Optional.of(new Best("no time yet", false));
+			return Optional.of(new Best("no time yet", false, 0, "limit " + TimeFormat.of(limit.getAsDouble())));
 		}
-		return Optional.of(new Best("best " + TimeFormat.of(fastest.getAsDouble()), fastest.getAsDouble() <= limit.getAsDouble()));
+		return Optional.of(new Best("best " + TimeFormat.of(fastest.getAsDouble()), fastest.getAsDouble() <= limit.getAsDouble(),
+			Numbers.fraction(limit.getAsDouble(), fastest.getAsDouble()), "limit " + TimeFormat.of(limit.getAsDouble())));
 	}
 
 	private static boolean isARunOfTheTask(StoredBestRun run, TaskDefinition task)

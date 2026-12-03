@@ -35,6 +35,7 @@ public class PanelView
 	List<WaitingPosts.YourPost> yourPosts;
 	/** Null when the bot sends no decisions. */
 	List<StaffDecisions.Line> recentDecisions;
+	ClosestToDone closestToDone;
 
 	public static PanelView of(PanelSources sources)
 	{
@@ -44,6 +45,7 @@ public class PanelView
 		PanelSettings names = clanConfig == null ? PanelSettings.DEFAULTS : clanConfig.getPanel();
 		AccountList accounts = AccountList.of(panel, sources.getLoggedInName(), altRankName(ranks));
 		RankBar rankBar = RankBar.of(panel).orElse(null);
+		Map<String, TaskList.Tier> tiers = tiers(sources);
 		return new PanelView(
 			accounts,
 			Numbers.whole(panel.getPoints().getTotal()),
@@ -53,10 +55,11 @@ public class PanelView
 			RankUp.of(panel, names).orElse(null),
 			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
-			tiers(sources),
+			tiers,
 			EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow()),
 			WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry()),
-			StaffDecisions.of(panel.getRecentDecisions()));
+			StaffDecisions.of(panel.getRecentDecisions()),
+			ClosestToDone.of(tiers));
 	}
 
 	public Set<String> iconTitles()
