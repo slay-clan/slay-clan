@@ -2,8 +2,12 @@ package com.slayclan.panel;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.DynamicGridLayout;
@@ -14,11 +18,19 @@ class TasksTab extends JPanel
 	private static final int TASK_SIDE_PADDING = 4;
 	private static final String NOT_LOADED = "The clan's task list has not loaded yet. It loads at login when Enable posting is on and the Clan config URL is set.";
 
+	private static final String ALL_DONE = "All done in this tier";
+	private static final String HIDE_DONE = "Hide completed tasks";
+	private static final String SHOW_DONE = "Show completed tasks";
+
+	private final BooleanSupplier hidesDone;
+	private final Consumer<Boolean> rememberHidesDone;
 	private Map<String, TaskList.Tier> tiers = Map.of();
 	private String selectedTier;
 
-	TasksTab()
+	TasksTab(BooleanSupplier hidesDone, Consumer<Boolean> rememberHidesDone)
 	{
+		this.hidesDone = hidesDone;
+		this.rememberHidesDone = rememberHidesDone;
 		setLayout(new DynamicGridLayout(0, 1, 0, 10));
 		setOpaque(false);
 	}
@@ -51,7 +63,7 @@ class TasksTab extends JPanel
 
 	private JPanel tierChips()
 	{
-		JPanel chips = new JPanel(new WrappingRow(PanelParts.CONTENT_WIDTH, 4));
+		JPanel chips = new JPanel(new WrappingRow(PanelParts.CONTENT_WIDTH, 4, 6));
 		chips.setOpaque(false);
 		tiers.keySet().forEach(tier -> chips.add(chip(tier)));
 		return chips;
@@ -68,12 +80,33 @@ class TasksTab extends JPanel
 		rebuild();
 	}
 
-	private static JPanel tierBox(TaskList.Tier tier)
+	private JButton hideDoneEye()
+	{
+		boolean hidden = hidesDone.getAsBoolean();
+		return hidden
+			? PanelParts.iconButton(PanelIcons.eyeSlashed(ChipLook.SELECTED.getOutline()), SHOW_DONE, this::flipHideDone)
+			: PanelParts.iconButton(PanelIcons.eye(PanelColors.MUTED), HIDE_DONE, this::flipHideDone);
+	}
+
+
+	private void flipHideDone()
+	{
+		rememberHidesDone.accept(!hidesDone.getAsBoolean());
+		rebuild();
+	}
+
+	private JPanel tierBox(TaskList.Tier tier)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.row(PanelParts.small(tier.getKind(), PanelColors.MUTED), null, PanelParts.small(tier.getSummary(), PanelColors.MUTED)));
+		JComponent left = hasOneTimeTasks(tier) ? hideDoneEye() : PanelParts.small(tier.getKind(), PanelColors.MUTED);
+		box.add(PanelParts.row(left, null, PanelParts.small(tier.getSummary(), PanelColors.MUTED)));
+		List<TaskList.Row> rows = visibleRows(tier);
+		if (rows.isEmpty())
+		{
+			box.add(PanelParts.small(ALL_DONE, PanelColors.MUTED));
+			return box;
+		}
 		JPanel tasks = PanelParts.stack(0);
-		List<TaskList.Row> rows = tier.getRows();
 		for (int index = 0; index < rows.size(); index++)
 		{
 			tasks.add(taskPanel(rows.get(index), index == rows.size() - 1));
@@ -82,12 +115,31 @@ class TasksTab extends JPanel
 		return box;
 	}
 
+	private List<TaskList.Row> visibleRows(TaskList.Tier tier)
+	{
+		if (!hidesDone.getAsBoolean())
+		{
+			return tier.getRows();
+		}
+		return tier.getRows().stream().filter(row -> !isDoneOneTimeTask(row)).collect(Collectors.toList());
+	}
+
+	private static boolean isDoneOneTimeTask(TaskList.Row row)
+	{
+		return row.isDone() && !row.isRepeatable();
+	}
+
+	private static boolean hasOneTimeTasks(TaskList.Tier tier)
+	{
+		return tier.getRows().stream().anyMatch(row -> !row.isRepeatable());
+	}
+
 	private static JPanel taskPanel(TaskList.Row row, boolean last)
 	{
 		JPanel task = PanelParts.stack(4);
 		task.setBorder(BorderFactory.createCompoundBorder(
-			BorderFactory.createMatteBorder(0, 0, last ? 0 : 1, 0, PanelColors.DIVIDER),
-			new EmptyBorder(6, TASK_SIDE_PADDING, 6, TASK_SIDE_PADDING)));
+			last ? BorderFactory.createEmptyBorder() : new DividerLine(PanelColors.DIVIDER),
+			new EmptyBorder(10, TASK_SIDE_PADDING, 10, TASK_SIDE_PADDING)));
 		task.add(PanelParts.row(new PanelParts.Tick(row.isDone()), PanelParts.small(row.getName(), PanelColors.TEXT),
 			PanelParts.small(row.getTrailing(), PanelColors.MUTED)));
 

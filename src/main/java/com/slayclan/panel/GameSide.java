@@ -1,5 +1,6 @@
 package com.slayclan.panel;
 
+import com.slayclan.SlayClanConfig;
 import com.slayclan.activity.PersonalBestReader;
 import com.slayclan.activity.StoredPersonalBest;
 import com.slayclan.clan.ClanTitleIcons;
@@ -98,6 +99,11 @@ public class GameSide
 		GameProgress progress = new GameProgress(experience, client.getVarpValue(VarPlayerID.COLLECTION_COUNT),
 			List.of(), loggedItems);
 		return new GameRead(client.getLocalPlayer().getName(), client.getAccountHash(), progress);
+	}
+
+	void rememberHidesDoneTasks(boolean hides)
+	{
+		configManager.setConfiguration(SlayClanConfig.GROUP, SlayClanConfig.HIDE_DONE_TASKS_KEY, hides);
 	}
 
 	List<StoredPersonalBest> storedBests()

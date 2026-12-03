@@ -9,7 +9,9 @@ import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -17,10 +19,11 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
+import javax.swing.JToolTip;
 import javax.swing.border.EmptyBorder;
+import javax.swing.text.DefaultCaret;
 import lombok.RequiredArgsConstructor;
 import net.runelite.client.ui.DynamicGridLayout;
-import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 
 final class PanelParts
@@ -31,9 +34,25 @@ final class PanelParts
 	private static final int BOX_CORNER = 3;
 	private static final int CHIP_CORNER = 4;
 	private static final int ROW_CORNER = 2;
+	private static final float LINK_FONT_SIZE = 11f;
+	private static final int LINK_SIDE_PADDING = 5;
+
+	private static final Font BODY_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
+	private static final Font HEADING_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 13);
 
 	private PanelParts()
 	{
+	}
+
+	// The RuneLite pixel fonts turn grainy under Windows display scaling of 125 % and more
+	static Font bodyFont()
+	{
+		return BODY_FONT;
+	}
+
+	static Font headingFont()
+	{
+		return HEADING_FONT;
 	}
 
 	/**
@@ -42,7 +61,7 @@ final class PanelParts
 	 */
 	static JLabel label(String text, Color color, Font font)
 	{
-		JLabel label = new JLabel(text);
+		JLabel label = new PlainTipLabel(text);
 		label.putClientProperty("html.disable", Boolean.TRUE);
 		label.setForeground(color);
 		label.setFont(font);
@@ -51,12 +70,12 @@ final class PanelParts
 
 	static JLabel small(String text, Color color)
 	{
-		return label(text, color, FontManager.getRunescapeSmallFont());
+		return label(text, color, bodyFont());
 	}
 
 	static JLabel bold(String text)
 	{
-		return label(text, PanelColors.TEXT, FontManager.getRunescapeBoldFont());
+		return label(text, PanelColors.TEXT, headingFont());
 	}
 
 	/** A label with its sign after the text, as in "Wise Old Man" followed by the link arrow. */
@@ -81,9 +100,10 @@ final class PanelParts
 		area.setWrapStyleWord(true);
 		area.setEditable(false);
 		area.setFocusable(false);
+		area.setCaret(new StillCaret());
 		area.setOpaque(false);
 		area.setBorder(null);
-		area.setFont(FontManager.getRunescapeSmallFont());
+		area.setFont(bodyFont());
 		area.setForeground(color);
 		// The preferred height only counts the wrapped lines once the width is known
 		area.setSize(width, Short.MAX_VALUE);
@@ -144,6 +164,15 @@ final class PanelParts
 		return button;
 	}
 
+	/** A borderless button showing only a sign. The text is its tooltip and its accessible name. */
+	static JButton iconButton(Icon sign, String text, Runnable onClick)
+	{
+		JButton button = plain(new PlainTipButton(sign), PanelColors.MUTED, onClick);
+		button.setToolTipText(text);
+		button.getAccessibleContext().setAccessibleName(text);
+		return button;
+	}
+
 	static JButton chip(String text, ChipLook look, Runnable onClick)
 	{
 		Filled filled = new Filled(new Rounding(look.getFill(), look.getOutline(), CHIP_CORNER));
@@ -158,9 +187,11 @@ final class PanelParts
 	static JButton linkChip(String text, ChipLook look, Runnable onClick)
 	{
 		JButton link = chip(text, look, onClick);
+		link.setFont(bodyFont().deriveFont(LINK_FONT_SIZE));
+		link.setBorder(new EmptyBorder(3, LINK_SIDE_PADDING, 3, LINK_SIDE_PADDING));
 		link.setIcon(PanelIcons.opensInBrowser(look.getText()));
 		link.setHorizontalTextPosition(SwingConstants.LEFT);
-		link.setIconTextGap(4);
+		link.setIconTextGap(3);
 		link.setToolTipText("Opens in your browser");
 		return link;
 	}
@@ -168,7 +199,7 @@ final class PanelParts
 	private static JButton plain(JButton button, Color color, Runnable onClick)
 	{
 		button.putClientProperty("html.disable", Boolean.TRUE);
-		button.setFont(FontManager.getRunescapeSmallFont());
+		button.setFont(bodyFont());
 		button.setForeground(color);
 		button.setOpaque(false);
 		button.setContentAreaFilled(false);
@@ -176,9 +207,19 @@ final class PanelParts
 		button.setMargin(new Insets(0, 0, 0, 0));
 		button.setBorder(new EmptyBorder(2, 0, 2, 0));
 		button.setHorizontalAlignment(SwingConstants.LEFT);
+		button.setFocusable(false);
 		button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		button.addActionListener(event -> onClick.run());
 		return button;
+	}
+
+	/** The default caret scrolls the sidebar to the end of a text area each time one is added, so every rebuild moved the scroll. */
+	private static class StillCaret extends DefaultCaret
+	{
+		@Override
+		protected void adjustVisibility(Rectangle nloc)
+		{
+		}
 	}
 
 	private static Graphics2D smooth(Graphics graphics)
@@ -204,7 +245,7 @@ final class PanelParts
 			if (outline != null)
 			{
 				painter.setColor(outline);
-				painter.drawRoundRect(0, 0, on.getWidth() - 1, on.getHeight() - 1, 2 * corner, 2 * corner);
+				painter.draw(new RoundRectangle2D.Float(0.5f, 0.5f, on.getWidth() - 1, on.getHeight() - 1, 2 * corner, 2 * corner));
 			}
 			painter.dispose();
 		}
@@ -312,7 +353,7 @@ final class PanelParts
 			super(text);
 			this.look = look;
 			putClientProperty("html.disable", Boolean.TRUE);
-			setFont(FontManager.getRunescapeSmallFont());
+			setFont(bodyFont());
 			setForeground(look.getText());
 			setBorder(new EmptyBorder(1, 6, 1, 6));
 		}
@@ -377,6 +418,39 @@ final class PanelParts
 			painter.setColor(color);
 			painter.fillOval(0, (getHeight() - SIZE) / 2, SIZE, SIZE);
 			painter.dispose();
+		}
+	}
+
+	private static class PlainTipButton extends JButton
+	{
+		PlainTipButton(Icon sign)
+		{
+			super(sign);
+		}
+
+		@Override
+		public JToolTip createToolTip()
+		{
+			JToolTip tip = super.createToolTip();
+			tip.putClientProperty("html.disable", Boolean.TRUE);
+			return tip;
+		}
+	}
+
+	/** Its tooltip shows the text as typed, so a text from the bot that starts with an html tag cannot be drawn as a page. */
+	private static class PlainTipLabel extends JLabel
+	{
+		PlainTipLabel(String text)
+		{
+			super(text);
+		}
+
+		@Override
+		public JToolTip createToolTip()
+		{
+			JToolTip tip = super.createToolTip();
+			tip.putClientProperty("html.disable", Boolean.TRUE);
+			return tip;
 		}
 	}
 }

@@ -10,7 +10,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.DynamicGridLayout;
-import net.runelite.client.ui.FontManager;
 
 class MeTab extends JPanel
 {
@@ -18,8 +17,7 @@ class MeTab extends JPanel
 	private static final int NEXT_RANK_ICON_SIZE = 18;
 	private static final int TICK_ICON_SIZE = 13;
 	private static final int STAR_COLUMN = 10;
-	private static final float POINTS_FONT_SIZE = 32f;
-	private static final String READY_HEADING = "Ready to rank up";
+	private static final float POINTS_FONT_SIZE = 26f;
 	private static final String READY_LINE = "Your rank changes when staff approve your request.";
 
 	private final Consumer<String> openLink;
@@ -70,11 +68,11 @@ class MeTab extends JPanel
 		JPanel box = PanelParts.box();
 		JLabel rankIcon = new JLabel(icons.icon(view.getRankIconTitle(), RANK_ICON_SIZE));
 		JPanel names = PanelParts.stack(2);
-		names.add(withNote(PanelParts.bold(accounts.getRankName()), accounts.getRankNote()));
-		names.add(withNote(PanelParts.small(accounts.getWho(), PanelColors.TEXT), accounts.getWhoNote()));
+		names.add(PanelParts.bold(accounts.getRankName()));
+		names.add(PanelParts.small(accounts.getWho(), PanelColors.TEXT));
 		box.add(PanelParts.row(rankIcon, names, null));
 
-		JLabel points = PanelParts.label(view.getPoints(), PanelColors.TEXT, FontManager.getRunescapeBoldFont().deriveFont(POINTS_FONT_SIZE));
+		JLabel points = PanelParts.label(view.getPoints(), PanelColors.TEXT, PanelParts.headingFont().deriveFont(POINTS_FONT_SIZE));
 		JLabel unit = PanelParts.small("clan points", PanelColors.MUTED);
 		unit.setVerticalAlignment(SwingConstants.BOTTOM);
 		unit.setBorder(new EmptyBorder(0, 0, 4, 0));
@@ -90,11 +88,6 @@ class MeTab extends JPanel
 			box.add(list);
 		}
 		return box;
-	}
-
-	private static JPanel withNote(JLabel main, String note)
-	{
-		return PanelParts.row(main, note.isEmpty() ? null : PanelParts.small((PanelText.SEPARATOR + note).trim(), PanelColors.MUTED), null);
 	}
 
 	private static JPanel accountRow(AccountList.Entry entry)
@@ -126,7 +119,7 @@ class MeTab extends JPanel
 		box.add(new PanelParts.Bar(bar.getFraction(), bar.isReady() ? BarLook.GOOD : BarLook.ACCENT));
 
 		JLabel from = PanelParts.small(bar.getFrom(), PanelColors.MUTED);
-		from.setIcon(icons.icon(view.getRankIconTitle(), TICK_ICON_SIZE));
+		from.setIcon(icons.icon(view.getMainRankIconTitle(), TICK_ICON_SIZE));
 		JLabel need = PanelParts.withSignAfter(PanelParts.small(bar.getNeed(), PanelColors.MUTED), icons.icon(view.getNextRankIconTitle(), TICK_ICON_SIZE));
 		box.add(PanelParts.row(from, null, need));
 
@@ -144,7 +137,7 @@ class MeTab extends JPanel
 	private JPanel readyBox(RankUp rankUp)
 	{
 		JPanel box = PanelParts.readyBox();
-		JLabel heading = PanelParts.label(READY_HEADING, PanelColors.GOOD_GREEN, FontManager.getRunescapeBoldFont());
+		JLabel heading = PanelParts.label(view.getAccounts().rankUpHeading(), PanelColors.GOOD_GREEN, PanelParts.headingFont());
 		heading.setIcon(PanelIcons.readyTick(PanelColors.GOOD_GREEN, PanelColors.TICK_MARK));
 		heading.setIconTextGap(7);
 		box.add(heading);
@@ -164,7 +157,7 @@ class MeTab extends JPanel
 	private JPanel categoriesBox(PointCategories categories)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.small("Where your points come from", PanelColors.MUTED));
+		box.add(PanelParts.small("Points by category", PanelColors.MUTED));
 		JPanel lines = PanelParts.stack(3);
 		categories.getEarning().forEach(line -> lines.add(categoryRow(line, line.isManual() ? PanelColors.MUTED : PanelColors.TEXT)));
 		if (allCategoriesShown)
@@ -174,7 +167,7 @@ class MeTab extends JPanel
 		box.add(lines);
 		if (!categories.getEmpty().isEmpty())
 		{
-			box.add(PanelParts.textButton(allCategoriesShown ? "Show only what gave points" : categories.showAllText(),
+			box.add(PanelParts.textButton(allCategoriesShown ? "Hide empty categories" : categories.showAllText(),
 				PanelColors.ACCENT, this::toggleCategories));
 		}
 		return box;

@@ -5,6 +5,7 @@ import com.slayclan.discord.BotTarget;
 import java.io.IOException;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -31,6 +32,8 @@ public class PanelClient
 	static final long MAX_BODY_BYTES = 1_000_000;
 	private static final int UNAUTHORIZED = 401;
 	private static final int NOT_FOUND = 404;
+	// The bot bounds its first read of the clan sheet after a start at 25 seconds, so its answer comes before this
+	private static final int ANSWER_TIMEOUT_SECONDS = 30;
 
 	private final OkHttpClient httpClient;
 	private final Function<String, PanelFetch> parser;
@@ -47,14 +50,27 @@ public class PanelClient
 		this.httpClient = httpClient.newBuilder()
 			.followRedirects(false)
 			.followSslRedirects(false)
+			.readTimeout(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 			.build();
 		this.parser = parser;
 	}
 
+	/** Lets the bot answer from its last read of the clan sheet, which is at most a minute old. */
 	public CompletableFuture<PanelFetch> fetch(BotTarget target)
 	{
+		return fetch(target, false);
+	}
+
+	/** For a Refresh the member pressed: the bot reads the clan sheet anew before it answers. */
+	public CompletableFuture<PanelFetch> fetchFresh(BotTarget target)
+	{
+		return fetch(target, true);
+	}
+
+	private CompletableFuture<PanelFetch> fetch(BotTarget target, boolean fresh)
+	{
 		CompletableFuture<PanelFetch> result = new CompletableFuture<>();
-		Optional<HttpUrl> url = PanelUrl.of(target.getBotUrl());
+		Optional<HttpUrl> url = PanelUrl.of(target.getBotUrl()).map(panel -> fresh ? panel.newBuilder().addQueryParameter("fresh", "1").build() : panel);
 		if (url.isEmpty())
 		{
 			result.complete(PanelFetch.failed(PanelFetch.Outcome.UNAVAILABLE));

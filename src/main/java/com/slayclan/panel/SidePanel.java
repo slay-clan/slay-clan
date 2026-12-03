@@ -8,6 +8,7 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
@@ -195,7 +196,8 @@ public class SidePanel
 			return;
 		}
 		BufferedImage icon = ImageUtil.loadImageResource(SidePanel.class, HEADER_ICON);
-		panel = new SlayClanPanel(icon, this::refreshPressed, this::opened, this::closed, LinkBrowser::browse);
+		panel = new SlayClanPanel(icon, this::refreshPressed, this::opened, this::closed, LinkBrowser::browse,
+			bot::hidesDoneTasks, game::rememberHidesDoneTasks);
 		navigationButton = NavigationButton.builder()
 			.tooltip("Slay Clan")
 			.icon(sidebarIcon(icon))
@@ -243,7 +245,7 @@ public class SidePanel
 	{
 		if (gate.dueOnOpen())
 		{
-			ask();
+			ask(bot::askFresh);
 		}
 		else
 		{
@@ -327,10 +329,15 @@ public class SidePanel
 
 	private void ask()
 	{
+		ask(bot::ask);
+	}
+
+	private void ask(Supplier<CompletableFuture<PanelFetch>> question)
+	{
 		if (canAskNow())
 		{
 			int asked = generation;
-			CompletableFuture<PanelFetch> answer = bot.ask();
+			CompletableFuture<PanelFetch> answer = question.get();
 			asking = true;
 			onItsWay = answer;
 			gate.asked();

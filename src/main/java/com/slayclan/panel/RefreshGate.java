@@ -3,13 +3,13 @@ package com.slayclan.panel;
 import java.util.function.LongSupplier;
 
 /**
- * When the panel may ask the bot. The bot allows a member ten reads a minute and reads the clan sheet at most
- * once a minute, so asking more often than that only returns the same numbers.
+ * When the panel may ask the bot. The bot allows a member ten reads a minute and reads the clan sheet anew for a
+ * Refresh at most every 15 seconds, so pressing it more often than that only returns the same numbers.
  */
 public class RefreshGate
 {
-	static final long REFRESH_WAIT_MILLIS = 60_000;
-	static final long OPEN_PANEL_INTERVAL_MILLIS = 5 * 60_000;
+	static final long REFRESH_WAIT_MILLIS = 15_000;
+	static final long OPEN_PANEL_INTERVAL_MILLIS = 60_000;
 
 	private final LongSupplier clockMillis;
 	private Long askedAt;

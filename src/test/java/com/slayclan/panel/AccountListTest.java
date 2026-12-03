@@ -18,22 +18,20 @@ public class AccountListTest
 
 		assertFalse(accounts.isOnAlt());
 		assertEquals("Amu2e", accounts.getWho());
-		assertEquals("", accounts.getWhoNote());
+		assertEquals("Ready to rank up", accounts.rankUpHeading());
 		assertEquals("Hero", accounts.getRankName());
-		assertEquals("", accounts.getRankNote());
 		assertEquals("Hero", accounts.getIconRank());
 	}
 
 	@Test
-	public void loggedInOnAnAltShowsTheAltRankAndWhoseAltItIs()
+	public void loggedInOnAnAltShowsTheAltRankAndNamesTheMainInTheRankUpHeading()
 	{
 		AccountList accounts = AccountList.of(PanelJson.member(), "Amu_Alt", ALT_RANK);
 
 		assertTrue(accounts.isOnAlt());
 		assertEquals("Amu Alt", accounts.getWho());
-		assertEquals("alt of Amu2e", accounts.getWhoNote());
+		assertEquals("Amu2e is ready to rank up", accounts.rankUpHeading());
 		assertEquals("Alt Account", accounts.getRankName());
-		assertEquals("Hero on main", accounts.getRankNote());
 		assertEquals("Alt Account", accounts.getIconRank());
 	}
 
@@ -43,7 +41,7 @@ public class AccountListTest
 		AccountList accounts = AccountList.of(PanelJson.member(), "amuz3", null);
 
 		assertEquals("Hero", accounts.getRankName());
-		assertEquals("on main", accounts.getRankNote());
+		assertEquals("Amu2e is ready to rank up", accounts.rankUpHeading());
 		assertEquals("Hero", accounts.getIconRank());
 	}
 

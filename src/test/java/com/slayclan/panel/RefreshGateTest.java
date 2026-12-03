@@ -20,30 +20,32 @@ public class RefreshGateTest
 	}
 
 	@Test
-	public void reopeningThePanelWithinAMinuteDoesNotAskTheBotAgain()
+	public void reopeningThePanelWithinFifteenSecondsDoesNotAskTheBotAgain()
 	{
 		gate.asked();
-		clock.addAndGet(59_000);
+		clock.addAndGet(14_000);
 
 		assertFalse(gate.dueOnOpen());
 		assertEquals(1, gate.secondsUntilRefresh());
 	}
 
 	@Test
-	public void theRefreshButtonWorksAgainAfterAMinute()
+	public void theRefreshButtonWorksAgainFifteenSecondsAfterTheLastAnswerLongBeforeThePanelAsksByItself()
 	{
 		gate.asked();
-		clock.addAndGet(60_000);
+		clock.addAndGet(15_000);
+
+		assertFalse(gate.dueWhileOpen());
 
 		assertTrue(gate.dueOnOpen());
 		assertEquals(0, gate.secondsUntilRefresh());
 	}
 
 	@Test
-	public void anOpenPanelAsksTheBotByItselfEveryFiveMinutes()
+	public void anOpenPanelAsksTheBotByItselfEveryMinute()
 	{
 		gate.asked();
-		clock.addAndGet(299_000);
+		clock.addAndGet(59_000);
 		assertFalse(gate.dueWhileOpen());
 
 		clock.addAndGet(1_000);
@@ -65,7 +67,7 @@ public class RefreshGateTest
 	public void theCountdownRoundsUpSoTheButtonNeverShowsZeroWhileItIsStillLocked()
 	{
 		gate.asked();
-		clock.addAndGet(59_900);
+		clock.addAndGet(14_900);
 
 		assertEquals(1, gate.secondsUntilRefresh());
 	}

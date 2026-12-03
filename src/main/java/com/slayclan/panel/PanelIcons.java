@@ -7,6 +7,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
@@ -116,9 +118,36 @@ final class PanelIcons
 		});
 	}
 
+	private static final int EYE_SIZE = 16;
+
+	static Icon eye(Color color)
+	{
+		return new Drawn(EYE_SIZE, color, PanelIcons::drawEye);
+	}
+
+	static Icon eyeSlashed(Color color)
+	{
+		return new Drawn(EYE_SIZE, color, painter ->
+		{
+			drawEye(painter);
+			painter.draw(new Line2D.Double(3, 14, 13, 2));
+		});
+	}
+
 	static int widthAtHeight(BufferedImage image, int height)
 	{
 		return Math.max(1, image.getWidth() * height / image.getHeight());
+	}
+
+	private static void drawEye(Graphics2D painter)
+	{
+		painter.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		Path2D outline = new Path2D.Double();
+		outline.moveTo(1, 8);
+		outline.curveTo(3.5, 2, 12.5, 2, 15, 8);
+		outline.curveTo(12.5, 14, 3.5, 14, 1, 8);
+		painter.draw(outline);
+		painter.fill(new Ellipse2D.Double(5.6, 5.6, 4.8, 4.8));
 	}
 
 	private static void drawCheck(Graphics2D painter)

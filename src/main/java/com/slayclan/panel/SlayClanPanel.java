@@ -2,10 +2,14 @@ package com.slayclan.panel;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.awt.Dimension;
 import java.awt.Image;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
@@ -13,9 +17,12 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
+import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.PluginPanel;
 
 /** It only draws; what to show and when to ask the bot is decided by {@link SidePanel}. */
@@ -24,28 +31,42 @@ class SlayClanPanel extends PluginPanel
 	static final String REFRESH_TOOLTIP = "Get the latest numbers from the bot. At most once a minute.";
 	private static final int HEADER_ICON_HEIGHT = 24;
 	private static final int NOTICE_POSITION = 1;
+	private static final int SCROLL_UNIT = 16;
 	private static final int NOTICE_WIDTH = PanelParts.CONTENT_WIDTH - 4;
 
 	private final Runnable onOpened;
 	private final Runnable onClosed;
 	private final JButton refresh;
 	private final JTextArea notice;
-	private final JPanel tabs = new JPanel(new BorderLayout(0, 10));
+	private final JPanel fixedTop = new JPanel(new DynamicGridLayout(0, 1, 0, 3));
+	private final JPanel tabBar = new JPanel(new GridLayout(1, 0, 0, 0));
 	private final JPanel shownTab = new JPanel(new BorderLayout());
+	private final ScrollContent scrollContent = new ScrollContent();
+	private final JScrollPane contentScroll = new JScrollPane(scrollContent, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
 	private final Map<JButton, JComponent> tabButtons = new LinkedHashMap<>();
 	private final MeTab meTab;
-	private final TasksTab tasksTab = new TasksTab();
+	private final TasksTab tasksTab;
 	private final EventsTab eventsTab;
 	private final PostsTab postsTab = new PostsTab();
 
-	SlayClanPanel(BufferedImage headerIcon, Runnable onRefresh, Runnable onOpened, Runnable onClosed, Consumer<String> openLink)
+	SlayClanPanel(BufferedImage headerIcon, Runnable onRefresh, Runnable onOpened, Runnable onClosed, Consumer<String> openLink,
+		BooleanSupplier hidesDoneTasks, Consumer<Boolean> rememberHidesDoneTasks)
 	{
+		super(false);
 		this.onOpened = onOpened;
 		this.onClosed = onClosed;
+		tasksTab = new TasksTab(hidesDoneTasks, rememberHidesDoneTasks);
 		meTab = new MeTab(openLink);
 		eventsTab = new EventsTab(openLink);
 		setBackground(PanelColors.PANEL);
-		getWrappedPanel().setBackground(PanelColors.PANEL);
+		setLayout(new BorderLayout());
+		fixedTop.setBackground(PanelColors.PANEL);
+		fixedTop.setBorder(new EmptyBorder(PluginPanel.BORDER_OFFSET, PluginPanel.BORDER_OFFSET, 0, PluginPanel.BORDER_OFFSET));
+		add(fixedTop, BorderLayout.NORTH);
+		contentScroll.setBorder(null);
+		contentScroll.setBackground(PanelColors.PANEL);
+		contentScroll.getViewport().setBackground(PanelColors.PANEL);
+		scrollContent.add(shownTab, BorderLayout.NORTH);
 
 		refresh = PanelParts.textButton("Refresh", PanelColors.MUTED, onRefresh);
 		refresh.setIcon(PanelIcons.refresh(PanelColors.MUTED));
@@ -61,12 +82,11 @@ class SlayClanPanel extends PluginPanel
 		JPanel header = PanelParts.row(null, title, refresh);
 		header.setBorder(BorderFactory.createCompoundBorder(
 			BorderFactory.createMatteBorder(0, 0, 1, 0, PanelColors.LINE), new EmptyBorder(3, 4, 9, 4)));
-		add(header);
+		fixedTop.add(header);
 
 		notice = PanelParts.wrapped("", PanelColors.MUTED, NOTICE_WIDTH);
 		notice.setBorder(new EmptyBorder(4, 2, 4, 2));
 
-		JPanel tabBar = new JPanel(new GridLayout(1, 0, 0, 0));
 		tabBar.setOpaque(false);
 		tabBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, PanelColors.LINE));
 		tabBar.add(tabButton("Me", meTab));
@@ -74,9 +94,6 @@ class SlayClanPanel extends PluginPanel
 		tabBar.add(tabButton("Events", eventsTab));
 		tabBar.add(tabButton("Posts", postsTab));
 		shownTab.setOpaque(false);
-		tabs.setOpaque(false);
-		tabs.add(tabBar, BorderLayout.NORTH);
-		tabs.add(shownTab, BorderLayout.CENTER);
 		select(meTab);
 	}
 
@@ -103,6 +120,12 @@ class SlayClanPanel extends PluginPanel
 		shownTab.add(tab, BorderLayout.CENTER);
 		shownTab.revalidate();
 		shownTab.repaint();
+		contentScroll.getViewport().setViewPosition(new Point(0, 0));
+	}
+
+	JScrollPane contentScroll()
+	{
+		return contentScroll;
 	}
 
 	void showNotice(String text)
@@ -110,10 +133,10 @@ class SlayClanPanel extends PluginPanel
 		notice.setText(text);
 		notice.setSize(NOTICE_WIDTH, Short.MAX_VALUE);
 		// Taken out instead of hidden: the sidebar's layout keeps a line free for a hidden component
-		remove(notice);
+		fixedTop.remove(notice);
 		if (!text.isEmpty())
 		{
-			add(notice, NOTICE_POSITION);
+			fixedTop.add(notice, NOTICE_POSITION);
 		}
 		revalidate();
 	}
@@ -124,9 +147,10 @@ class SlayClanPanel extends PluginPanel
 		tasksTab.show(view);
 		eventsTab.show(view, icons);
 		postsTab.show(view);
-		if (tabs.getParent() == null)
+		if (tabBar.getParent() == null)
 		{
-			add(tabs);
+			fixedTop.add(tabBar);
+			add(contentScroll, BorderLayout.CENTER);
 		}
 		revalidate();
 		repaint();
@@ -134,14 +158,28 @@ class SlayClanPanel extends PluginPanel
 
 	void hideNumbers()
 	{
-		remove(tabs);
+		fixedTop.remove(tabBar);
+		remove(contentScroll);
 		revalidate();
+		repaint();
 	}
 
 	/** The button stays usable while it counts down: pressing it then redraws from the last answer. */
 	void showRefresh(String text)
 	{
 		refresh.setText(text);
+	}
+
+	@Override
+	public Dimension getPreferredSize()
+	{
+		return new Dimension(PluginPanel.PANEL_WIDTH + PluginPanel.SCROLLBAR_WIDTH, super.getPreferredSize().height);
+	}
+
+	@Override
+	public Dimension getMinimumSize()
+	{
+		return new Dimension(PluginPanel.PANEL_WIDTH + PluginPanel.SCROLLBAR_WIDTH, super.getMinimumSize().height);
 	}
 
 	@Override
@@ -154,5 +192,46 @@ class SlayClanPanel extends PluginPanel
 	public void onDeactivate()
 	{
 		onClosed.run();
+	}
+
+	/** Follows the viewport's width, so the wrapped texts below it are laid out at the width they are drawn at. */
+	private static class ScrollContent extends JPanel implements Scrollable
+	{
+		ScrollContent()
+		{
+			super(new BorderLayout());
+			setBackground(PanelColors.PANEL);
+			setBorder(new EmptyBorder(10, PluginPanel.BORDER_OFFSET, PluginPanel.BORDER_OFFSET, PluginPanel.BORDER_OFFSET));
+		}
+
+		@Override
+		public Dimension getPreferredScrollableViewportSize()
+		{
+			return getPreferredSize();
+		}
+
+		@Override
+		public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction)
+		{
+			return SCROLL_UNIT;
+		}
+
+		@Override
+		public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction)
+		{
+			return Math.max(SCROLL_UNIT, visible.height - SCROLL_UNIT);
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportWidth()
+		{
+			return true;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportHeight()
+		{
+			return false;
+		}
 	}
 }

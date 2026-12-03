@@ -7,7 +7,7 @@ import org.junit.Test;
 
 public class WrappingRowTest
 {
-	private final JPanel row = new JPanel(new WrappingRow(200, 4));
+	private final JPanel row = new JPanel(new WrappingRow(200, 4, 6));
 
 	@Test
 	public void buttonsThatDoNotFitOnTheLineContinueOnTheNext()
@@ -17,12 +17,12 @@ public class WrappingRowTest
 		row.setSize(row.getPreferredSize());
 		row.doLayout();
 
-		assertEquals(new Dimension(200, 44), row.getPreferredSize());
+		assertEquals(new Dimension(200, 46), row.getPreferredSize());
 		assertEquals("0,0", place(0));
 		assertEquals("64,0", place(1));
 		assertEquals("128,0", place(2));
-		assertEquals("0,24", place(3));
-		assertEquals("64,24", place(4));
+		assertEquals("0,26", place(3));
+		assertEquals("64,26", place(4));
 	}
 
 	@Test
