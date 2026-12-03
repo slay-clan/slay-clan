@@ -6,6 +6,8 @@ import com.slayclan.discord.BotTarget;
 import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.PostPayload;
+import com.slayclan.notsent.NotSentPosts;
+import com.slayclan.notsent.NotSentReason;
 import com.slayclan.progress.TaskProgressStore;
 import java.awt.Component;
 import java.awt.Container;
@@ -15,11 +17,10 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.JButton;
-import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
-import javax.swing.text.JTextComponent;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Player;
@@ -89,6 +90,7 @@ public class SidePanelTest
 
 	private final AtomicLong clock = new AtomicLong(1_000_000);
 	private final AtomicLong untilRetry = new AtomicLong(120);
+	private final NotSentPosts notSent = new NotSentPosts();
 	private SidePanel sidePanel;
 
 	@Before
@@ -430,6 +432,50 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void aDropThePluginDidNotSendShowsAtOnceInTheOpenPanelWithoutAskingTheBot() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+
+		notSent.add("Venator shard", NotSentReason.STACKABLE);
+		notSentChanged();
+
+		assertTrue(texts(button).contains("Venator shard"));
+		assertTrue(texts(button).contains("stackable, never counts"));
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void severalDropsNotSentInARowRedrawTheOpenPanelOnce() throws Exception
+	{
+		open(started());
+		AtomicInteger gameReads = countGameReads();
+
+		SwingUtilities.invokeAndWait(() ->
+		{
+			sidePanel.notSentChanged();
+			sidePanel.notSentChanged();
+			sidePanel.notSentChanged();
+		});
+		settle();
+
+		assertEquals(1, gameReads.get());
+	}
+
+	@Test
+	public void aDropNotSentWhileThePanelIsClosedDrawsNothing() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		AtomicInteger gameReads = countGameReads();
+
+		notSentChanged();
+
+		assertEquals(0, gameReads.get());
+	}
+
+	@Test
 	public void aPostThePluginKeepsIsListedWithTheTimeUntilItIsSentAgain() throws Exception
 	{
 		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(keptDrop()));
@@ -622,7 +668,7 @@ public class SidePanelTest
 	{
 		when(config.showSidePanel()).thenReturn(false);
 
-		sidePanel.startUp(untilRetry::get);
+		sidePanel.startUp(untilRetry::get, notSent::newestFirst);
 		settle();
 
 		verify(clientToolbar, never()).addNavigation(any());
@@ -636,7 +682,7 @@ public class SidePanelTest
 
 	private NavigationButton started() throws Exception
 	{
-		sidePanel.startUp(untilRetry::get);
+		sidePanel.startUp(untilRetry::get, notSent::newestFirst);
 		settle();
 		return lastAdded();
 	}
@@ -668,6 +714,23 @@ public class SidePanelTest
 	private void postRecorded() throws Exception
 	{
 		sidePanel.postRecorded();
+		settle();
+	}
+
+	private AtomicInteger countGameReads()
+	{
+		AtomicInteger reads = new AtomicInteger();
+		doAnswer(call ->
+		{
+			reads.incrementAndGet();
+			return runNow(call.getArgument(0));
+		}).when(clientThread).invoke(any(Runnable.class));
+		return reads;
+	}
+
+	private void notSentChanged() throws Exception
+	{
+		sidePanel.notSentChanged();
 		settle();
 	}
 
@@ -705,31 +768,8 @@ public class SidePanelTest
 	private static List<String> texts(NavigationButton button) throws Exception
 	{
 		List<String> texts = new ArrayList<>();
-		SwingUtilities.invokeAndWait(() -> collectVisibleTexts(button.getPanel(), texts));
+		SwingUtilities.invokeAndWait(() -> texts.addAll(PanelTexts.visible(button.getPanel())));
 		return texts;
-	}
-
-	private static void collectVisibleTexts(Container container, List<String> texts)
-	{
-		for (Component child : container.getComponents())
-		{
-			if (!child.isVisible())
-			{
-				continue;
-			}
-			if (child instanceof JLabel)
-			{
-				texts.add(((JLabel) child).getText());
-			}
-			if (child instanceof JTextComponent)
-			{
-				texts.add(((JTextComponent) child).getText());
-			}
-			if (child instanceof Container)
-			{
-				collectVisibleTexts((Container) child, texts);
-			}
-		}
 	}
 
 	private static List<JButton> buttons(Container container)

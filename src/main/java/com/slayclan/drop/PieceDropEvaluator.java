@@ -47,9 +47,8 @@ public class PieceDropEvaluator
 
 	private static DropJudgement withoutGePrice(List<PricedItem> pieces, String finishedItem)
 	{
-		String reason = "valueOf '" + finishedItem + "' has no GE price";
 		return new DropJudgement(List.of(), pieces.stream()
-			.map(piece -> new SkippedDrop(piece.getName(), 0, reason))
+			.map(piece -> SkippedDrop.withoutGePrice(piece.getName(), finishedItem))
 			.collect(Collectors.toList()));
 	}
 }

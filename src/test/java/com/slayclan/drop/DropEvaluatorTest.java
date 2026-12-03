@@ -1,6 +1,7 @@
 package com.slayclan.drop;
 
 import com.slayclan.config.TaskDefinition;
+import com.slayclan.notsent.NotSentReason;
 import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -68,7 +69,8 @@ public class DropEvaluatorTest
 	{
 		DropJudgement judgement = evaluator.evaluate(List.of(new PricedItem("Venator shard", 1, 14_882_505, true)), dropTask());
 
-		assertEquals(List.of(new SkippedDrop("Venator shard", 14_882_505, "stackable items do not count")), judgement.getSkipped());
+		assertEquals(List.of(new SkippedDrop("Venator shard", 14_882_505, NotSentReason.STACKABLE)), judgement.getSkipped());
+		assertEquals("stackable items do not count", judgement.getSkipped().get(0).logReason());
 	}
 
 	@Test
@@ -87,7 +89,8 @@ public class DropEvaluatorTest
 
 		DropJudgement judgement = evaluator.evaluate(List.of(single("Dragon warhammer", 452_312)), task);
 
-		assertEquals(List.of(new SkippedDrop("Dragon warhammer", 452_312, "the DROP task sets no valuePerPoint")), judgement.getSkipped());
+		assertEquals(List.of(new SkippedDrop("Dragon warhammer", 452_312, NotSentReason.NO_DROP_POINTS)), judgement.getSkipped());
+		assertEquals("the DROP task sets no valuePerPoint", judgement.getSkipped().get(0).logReason());
 	}
 
 	@Test

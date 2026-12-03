@@ -1,5 +1,6 @@
 package com.slayclan.panel;
 
+import com.slayclan.notsent.NotSentPost;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.util.List;
@@ -24,6 +25,7 @@ class MeTab extends JPanel
 	private static final String NOTHING_WAITING = "Nothing is waiting. New posts show here until staff review them.";
 	private static final String OPENS_THE_FORM = ", opens the post in Discord where you answer it";
 	private static final String NOBODY_REVIEWED = "Staff have not reviewed any of your posts yet.";
+	private static final String EVERYTHING_WENT_OUT = "Every drop and post the plugin saw went out.";
 	private static final String NO_PROGRESS_KNOWN = "Log in and open the collection log to see your progress.";
 	private static final String NO_GOALS = "No tasks with a goal yet.";
 	private static final String NO_STORED_TIME = "Finish a timed task to see it here.";
@@ -67,6 +69,7 @@ class MeTab extends JPanel
 		{
 			add(recentDecisionsBox(view.getRecentDecisions()));
 		}
+		add(notSentBox(view.getNotSent()));
 		add(closestToDoneBox(view.getClosestToDone()));
 		add(categoriesBox(view.getCategories()));
 		revalidate();
@@ -204,6 +207,31 @@ class MeTab extends JPanel
 		decisions.forEach(decision -> lines.add(decisionRow(decision)));
 		box.add(lines);
 		return box;
+	}
+
+	private static JPanel notSentBox(List<NotSentPost> notSent)
+	{
+		JPanel box = PanelParts.box();
+		box.add(PanelParts.small("Not sent", PanelColors.MUTED));
+		if (notSent.isEmpty())
+		{
+			box.add(PanelParts.wrapped(EVERYTHING_WENT_OUT, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+			return box;
+		}
+		JPanel lines = PanelParts.stack(6);
+		notSent.forEach(post -> lines.add(notSentRow(post)));
+		box.add(lines);
+		return box;
+	}
+
+	private static JPanel notSentRow(NotSentPost post)
+	{
+		JPanel row = PanelParts.stack(1);
+		JLabel what = PanelParts.small(post.getWhat(), PanelColors.TEXT);
+		what.setToolTipText(post.getWhat());
+		row.add(what);
+		row.add(PanelParts.wrapped(post.getReason().getMemberText(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+		return row;
 	}
 
 	private static JPanel closestToDoneBox(ClosestToDone closest)

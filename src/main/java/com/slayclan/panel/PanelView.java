@@ -3,6 +3,7 @@ package com.slayclan.panel;
 import com.slayclan.config.ClanRankDefinition;
 import com.slayclan.config.PanelSettings;
 import com.slayclan.config.RemoteConfig;
+import com.slayclan.notsent.NotSentPost;
 import com.slayclan.task.Names;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -35,6 +36,8 @@ public class PanelView
 	List<WaitingPosts.YourPost> yourPosts;
 	/** Null when the bot sends no decisions. */
 	List<StaffDecisions.Line> recentDecisions;
+	/** Newest first. */
+	List<NotSentPost> notSent;
 	ClosestToDone closestToDone;
 
 	public static PanelView of(PanelSources sources)
@@ -59,6 +62,7 @@ public class PanelView
 			EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow()),
 			WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry()),
 			StaffDecisions.of(panel.getRecentDecisions()),
+			sources.getNotSent(),
 			ClosestToDone.of(tiers));
 	}
 
