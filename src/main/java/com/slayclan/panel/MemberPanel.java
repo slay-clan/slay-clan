@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.Data;
 
@@ -24,9 +25,18 @@ public class MemberPanel
 	/** Newest first; null from a bot too old to send them, so the panel does not claim there are none. */
 	private List<RecentDecision> recentDecisions;
 	private BiggestDrop biggestDrop;
-	/** Whether the answer carried the biggestDrop key at all; Gson cannot tell a null value from a missing key. */
-	private transient boolean biggestDropSent;
+	/** The place in the clan by points; null for a member without points, and also from a bot too old to send it. */
+	private ClanRanking clanRanking;
+	/** The panel keys the answer carried at all; Gson cannot tell a null value from a missing key. */
+	private transient Set<String> sentKeys = Set.of();
 	private List<PanelEvent> events;
+
+	@Data
+	public static class ClanRanking
+	{
+		private int place;
+		private int of;
+	}
 
 	@Data
 	public static class Points
@@ -97,6 +107,11 @@ public class MemberPanel
 		private double value;
 		private double share;
 		private String date;
+	}
+
+	boolean sends(String key)
+	{
+		return sentKeys.contains(key);
 	}
 
 	MemberPanel withoutGaps()

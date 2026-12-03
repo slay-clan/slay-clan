@@ -41,6 +41,8 @@ public class PanelView
 	ClosestToDone closestToDone;
 	/** Null when the bot is too old to send the drop. */
 	BiggestDropView biggestDrop;
+	/** Null when the member hid it or the bot is too old to send the ranking. */
+	ClanRankingView clanRanking;
 
 	public static PanelView of(PanelSources sources)
 	{
@@ -66,7 +68,8 @@ public class PanelView
 			StaffDecisions.of(panel.getRecentDecisions()),
 			sources.getNotSent(),
 			ClosestToDone.of(tiers),
-			BiggestDropView.of(panel));
+			BiggestDropView.of(panel),
+			ClanRankingView.of(panel, sources.isShowClanRanking()));
 	}
 
 	public Set<String> iconTitles()
