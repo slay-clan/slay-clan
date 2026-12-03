@@ -21,6 +21,8 @@ public class MemberPanel
 	private List<DoneTask> doneTasks;
 	private List<WaitingPost> waitingForStaff;
 	private List<AwaitedAnswer> answerInDiscord;
+	/** Newest first; null from a bot too old to send them, so the panel does not claim there are none. */
+	private List<RecentDecision> recentDecisions;
 	private List<PanelEvent> events;
 
 	@Data
@@ -74,6 +76,16 @@ public class MemberPanel
 		private String url;
 	}
 
+	/** A staff member approved or rejected a post the member was in; points are the member's own share. */
+	@Data
+	public static class RecentDecision
+	{
+		private String kind;
+		private String title;
+		private boolean approved;
+		private double points;
+	}
+
 	MemberPanel withoutGaps()
 	{
 		rsn = PanelText.trimmed(rsn);
@@ -82,6 +94,7 @@ public class MemberPanel
 		doneTasks = present(doneTasks);
 		waitingForStaff = present(waitingForStaff);
 		answerInDiscord = present(answerInDiscord);
+		recentDecisions = recentDecisions == null ? null : present(recentDecisions);
 		events = present(events);
 		if (points == null)
 		{

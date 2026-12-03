@@ -33,6 +33,8 @@ public class PanelView
 	Map<String, TaskList.Tier> tiers;
 	List<EventCard> events;
 	List<WaitingPosts.YourPost> yourPosts;
+	/** Null when the bot sends no decisions. */
+	List<StaffDecisions.Line> recentDecisions;
 
 	public static PanelView of(PanelSources sources)
 	{
@@ -53,7 +55,8 @@ public class PanelView
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
 			tiers(sources),
 			EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow()),
-			WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry()));
+			WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry()),
+			StaffDecisions.of(panel.getRecentDecisions()));
 	}
 
 	public Set<String> iconTitles()
