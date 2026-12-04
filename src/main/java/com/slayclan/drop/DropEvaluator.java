@@ -3,7 +3,9 @@ package com.slayclan.drop;
 import com.slayclan.config.TaskDefinition;
 import com.slayclan.notsent.NotSentReason;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -19,7 +21,7 @@ public class DropEvaluator
 		long minValue = Math.max(1, dropTask.getMinValue());
 		List<ValuableDrop> drops = new ArrayList<>();
 		List<SkippedDrop> skipped = new ArrayList<>();
-		for (PricedItem item : items)
+		for (PricedItem item : asJudged(items, dropTask))
 		{
 			Optional<NotSentReason> reasonNotCounted = reasonNotCounted(item, dropTask);
 			toDrops(item)
@@ -29,6 +31,39 @@ public class DropEvaluator
 					() -> drops.add(withPoints(drop, dropTask.getValuePerPoint()))));
 		}
 		return new DropJudgement(drops, skipped);
+	}
+
+	private static List<PricedItem> asJudged(List<PricedItem> items, TaskDefinition dropTask)
+	{
+		return onlySingleStackablesCount(dropTask) ? withStackablesMerged(items) : items;
+	}
+
+	private static boolean onlySingleStackablesCount(TaskDefinition dropTask)
+	{
+		return dropTask.isSingleStackableCounts() && !dropTask.isIncludeStackable();
+	}
+
+	// The Loot Tracker reports one stack per item on the ground, so two drops of the same stackable in one kill arrive
+	// as two stacks and would each look like a single
+	private static List<PricedItem> withStackablesMerged(List<PricedItem> reported)
+	{
+		List<PricedItem> merged = new ArrayList<>();
+		Map<String, Integer> stackableAt = new HashMap<>();
+		for (PricedItem item : reported)
+		{
+			Integer at = item.isStackable() ? stackableAt.get(item.getName()) : null;
+			if (at != null)
+			{
+				merged.set(at, merged.get(at).withMore(item.getQuantity()));
+				continue;
+			}
+			if (item.isStackable())
+			{
+				stackableAt.put(item.getName(), merged.size());
+			}
+			merged.add(item);
+		}
+		return merged;
 	}
 
 	private static Optional<NotSentReason> reasonNotCounted(PricedItem item, TaskDefinition dropTask)

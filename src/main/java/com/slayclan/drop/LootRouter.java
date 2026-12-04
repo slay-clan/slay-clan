@@ -6,9 +6,7 @@ import com.slayclan.task.LootTaskEvaluator;
 import com.slayclan.task.TaskMatcher;
 import com.slayclan.trigger.Triggers;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
@@ -38,10 +36,9 @@ public class LootRouter
 	/**
 	 * @param open whether a one-time LOOT task may still be posted
 	 */
-	public LootRouting route(RemoteConfig config, String source, List<PricedItem> reported, Predicate<TaskDefinition> open,
+	public LootRouting route(RemoteConfig config, String source, List<PricedItem> items, Predicate<TaskDefinition> open,
 		ToLongFunction<String> gePriceOfItemNamed)
 	{
-		List<PricedItem> items = withStackablesMerged(reported);
 		List<DropJudgement> judgements = new ArrayList<>(taskMatcher.byTrigger(config, Triggers.DROP).stream()
 			.map(task -> dropEvaluator.evaluate(items, task))
 			.collect(Collectors.toList()));
@@ -65,29 +62,6 @@ public class LootRouter
 			}
 		}
 		return new LootRouting(judgements, lootMatches);
-	}
-
-	// The Loot Tracker reports one stack per item on the ground, so two drops of the same stackable in one kill arrive
-	// as two stacks and would each look like a single
-	private static List<PricedItem> withStackablesMerged(List<PricedItem> reported)
-	{
-		List<PricedItem> merged = new ArrayList<>();
-		Map<String, Integer> stackableAt = new HashMap<>();
-		for (PricedItem item : reported)
-		{
-			Integer at = item.isStackable() ? stackableAt.get(item.getName()) : null;
-			if (at != null)
-			{
-				merged.set(at, merged.get(at).withMore(item.getQuantity()));
-				continue;
-			}
-			if (item.isStackable())
-			{
-				stackableAt.put(item.getName(), merged.size());
-			}
-			merged.add(item);
-		}
-		return merged;
 	}
 
 	// A one-time task is completed by its first matching item, a repeatable task by every one
