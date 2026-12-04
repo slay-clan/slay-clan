@@ -1,25 +1,41 @@
 package com.slayclan.config;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.slayclan.task.Names;
+import com.slayclan.trigger.Triggers;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 
 /**
  * Reads the clan config. "tasks" is either a list of tasks or an object whose keys are tier names and whose
  * values are lists of tasks. In the grouped form a task without its own "tier" gets the group's name.
+ * "botTasks" has the same two forms and holds the tasks the bot hands out. It is a list of its own because
+ * plugin versions from before it existed read every entry of "tasks" as theirs to detect and reject the whole
+ * config over one bad entry there, while they never look at a key they do not know.
  */
 @Slf4j
 public class RemoteConfigParser
 {
+	private static final String TRIGGER = "trigger";
+	private static final String DESCRIPTION = "description";
+	private static final String ORDER = "order";
+	private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d{1,9}");
+
 	private final Gson gson;
 
 	public RemoteConfigParser(Gson gson)
@@ -29,27 +45,51 @@ public class RemoteConfigParser
 
 	public Optional<RemoteConfig> parse(String json)
 	{
-		RemoteConfig config;
 		try
 		{
-			config = toConfig(gson.fromJson(json, JsonObject.class));
+			return Optional.ofNullable(toConfig(gson.fromJson(json, JsonObject.class)));
 		}
 		catch (JsonParseException | IllegalStateException | UnsupportedOperationException e)
 		{
 			return Optional.empty();
 		}
-
-		return isUsable(config) ? Optional.of(config) : Optional.empty();
 	}
 
-	private static boolean isUsable(RemoteConfig config)
+	private RemoteConfig toConfig(JsonObject root)
 	{
-		return config != null && hasRequiredFields(config) && hasUniqueIds(config.getTasks());
+		if (root == null)
+		{
+			return null;
+		}
+		String clanName = string(root, "clanName");
+		List<TaskDefinition> written = tasks(root.get("tasks"));
+		if (!isUsable(clanName, written))
+		{
+			return null;
+		}
+		List<TaskDefinition> handedOutByBot = botTasks(root.get("botTasks"), written);
+		List<TaskDefinition> everyTask = Stream.concat(written.stream(), handedOutByBot.stream()).collect(Collectors.toList());
+
+		RemoteConfig config = new RemoteConfig();
+		config.setClanName(clanName);
+		config.setTasks(written.stream().filter(RemoteConfigParser::isDetectedByPlugin).collect(Collectors.toList()));
+		config.setListedOnlyTasks(everyTask.stream().filter(task -> !isDetectedByPlugin(task)).collect(Collectors.toList()));
+		config.setTiers(tiers(everyTask));
+		config.setAllTasks(inListOrder(everyTask, config.getTiers()));
+		config.setRanks(ranks(root.get("ranks")));
+		config.setIgnoredContent(strings(root.get("ignoredContent")));
+		config.setPbSeasonStart(string(root, "pbSeasonStart"));
+		return config;
 	}
 
-	private static boolean hasRequiredFields(RemoteConfig config)
+	private static boolean isUsable(String clanName, List<TaskDefinition> written)
 	{
-		return !isBlank(config.getClanName()) && config.getTasks() != null;
+		return !isBlank(clanName) && written != null && hasUniqueIds(written);
+	}
+
+	private static boolean isDetectedByPlugin(TaskDefinition task)
+	{
+		return !task.isHandledByBot() && Triggers.isDetectable(task.getTrigger());
 	}
 
 	/**
@@ -80,20 +120,6 @@ public class RemoteConfigParser
 		return true;
 	}
 
-	private RemoteConfig toConfig(JsonObject root)
-	{
-		if (root == null)
-		{
-			return null;
-		}
-		RemoteConfig config = new RemoteConfig();
-		config.setClanName(string(root, "clanName"));
-		config.setTasks(tasks(root.get("tasks")));
-		config.setIgnoredContent(strings(root.get("ignoredContent")));
-		config.setPbSeasonStart(string(root, "pbSeasonStart"));
-		return config;
-	}
-
 	/**
 	 * The switch-off list is edited in a hurry, so a single name written without brackets counts as a list of one
 	 * instead of rejecting the whole config and silencing every post.
@@ -119,21 +145,182 @@ public class RemoteConfigParser
 		}
 		if (element.isJsonArray())
 		{
-			return new ArrayList<>(Arrays.asList(gson.fromJson(element, TaskDefinition[].class)));
+			return tasksIn(element.getAsJsonArray(), null);
 		}
 		List<TaskDefinition> tasks = new ArrayList<>();
 		for (Map.Entry<String, JsonElement> group : element.getAsJsonObject().entrySet())
 		{
-			for (TaskDefinition task : gson.fromJson(group.getValue().getAsJsonArray(), TaskDefinition[].class))
-			{
-				if (task.getTier() == null)
-				{
-					task.setTier(group.getKey());
-				}
-				tasks.add(task);
-			}
+			tasks.addAll(tasksIn(group.getValue().getAsJsonArray(), group.getKey()));
 		}
 		return tasks;
+	}
+
+	private List<TaskDefinition> tasksIn(JsonArray group, String groupTier)
+	{
+		List<TaskDefinition> tasks = new ArrayList<>();
+		for (JsonElement element : group)
+		{
+			TaskDefinition task = gson.fromJson(withoutFieldsThatCannotBeRead(element), TaskDefinition.class);
+			if (task == null)
+			{
+				// Gson reads a trailing comma as one more, empty entry
+				throw new JsonParseException("Empty entry in a task list");
+			}
+			if (task.getTier() == null)
+			{
+				task.setTier(groupTier);
+			}
+			tasks.add(task);
+		}
+		return tasks;
+	}
+
+	/**
+	 * Gson throws on a field of the wrong shape, which would take every other task down with it, so the field is
+	 * dropped instead: a task whose trigger is not text is kept without a trigger and only listed, and a
+	 * description or number that cannot be read is left off the task. Older plugin versions skip description and
+	 * order whatever they hold, but they read every trigger as text and reject the whole config when one is not,
+	 * so a trigger must stay text for as long as they are in use.
+	 */
+	private static JsonElement withoutFieldsThatCannotBeRead(JsonElement task)
+	{
+		if (!task.isJsonObject())
+		{
+			return task;
+		}
+		JsonObject fields = task.getAsJsonObject();
+		if (hasFieldThatIsNotText(fields, TRIGGER))
+		{
+			fields.remove(TRIGGER);
+		}
+		if (hasFieldThatIsNotText(fields, DESCRIPTION))
+		{
+			fields.remove(DESCRIPTION);
+		}
+		if (hasOrderThatIsNotAWholeNumber(fields))
+		{
+			fields.remove(ORDER);
+		}
+		return task;
+	}
+
+	private static boolean hasFieldThatIsNotText(JsonObject fields, String key)
+	{
+		JsonElement value = fields.get(key);
+		return value != null && !value.isJsonPrimitive();
+	}
+
+	private static boolean hasOrderThatIsNotAWholeNumber(JsonObject fields)
+	{
+		JsonElement value = fields.get(ORDER);
+		return value != null && !isWholeNumber(value);
+	}
+
+	private static boolean isWholeNumber(JsonElement value)
+	{
+		return value.isJsonPrimitive() && WHOLE_NUMBER.matcher(value.getAsString()).matches();
+	}
+
+	/**
+	 * Bot tasks are only shown, never detected, so a mistake among them leaves entries out instead of rejecting
+	 * the config and silencing every post.
+	 */
+	private List<TaskDefinition> botTasks(JsonElement element, List<TaskDefinition> written)
+	{
+		List<TaskDefinition> parsed;
+		try
+		{
+			parsed = tasks(element);
+		}
+		catch (JsonParseException | IllegalStateException | UnsupportedOperationException e)
+		{
+			log.debug("Clan config: bot tasks left out, the list cannot be read", e);
+			return List.of();
+		}
+		if (parsed == null)
+		{
+			return List.of();
+		}
+		Set<String> taken = written.stream().map(task -> task.getId().trim()).collect(Collectors.toSet());
+		List<TaskDefinition> handedOutByBot = new ArrayList<>();
+		for (TaskDefinition task : parsed)
+		{
+			if (!claimsAUsableUnusedId(task, taken))
+			{
+				log.debug("Clan config: bot task '{}' left out, its id is missing, contains ':' or is already used",
+					task.getName());
+				continue;
+			}
+			task.setHandledBy(TaskDefinition.HANDLED_BY_BOT);
+			handedOutByBot.add(task);
+		}
+		return handedOutByBot;
+	}
+
+	/** The same id rules as for detected tasks, see {@link #hasUniqueIds}. */
+	private static boolean claimsAUsableUnusedId(TaskDefinition task, Set<String> taken)
+	{
+		String id = task.getId();
+		return !isBlank(id) && !id.contains(":") && taken.add(id.trim());
+	}
+
+	private static List<String> tiers(List<TaskDefinition> tasks)
+	{
+		List<String> tiers = new ArrayList<>();
+		tasks.stream().map(TaskDefinition::getTier)
+			.filter(tier -> !isBlank(tier))
+			.filter(tier -> tiers.stream().noneMatch(known -> Names.same(known, tier)))
+			.forEach(tiers::add);
+		return tiers;
+	}
+
+	/**
+	 * Tier by tier, within a tier by the clan's number, tasks without a number last. The sort keeps equal tasks
+	 * as given, so tasks sharing a number, or having none, stay in the order written with "tasks" before
+	 * "botTasks".
+	 */
+	private static List<TaskDefinition> inListOrder(List<TaskDefinition> asWritten, List<String> tiers)
+	{
+		return asWritten.stream()
+			.sorted(Comparator.comparingInt((TaskDefinition task) -> tierPosition(tiers, task))
+				.thenComparingInt(RemoteConfigParser::numberInTier))
+			.collect(Collectors.toList());
+	}
+
+	private static int tierPosition(List<String> tiers, TaskDefinition task)
+	{
+		return IntStream.range(0, tiers.size())
+			.filter(position -> Names.same(tiers.get(position), task.getTier()))
+			.findFirst()
+			.orElse(Integer.MAX_VALUE);
+	}
+
+	private static int numberInTier(TaskDefinition task)
+	{
+		return task.getOrder() > 0 ? task.getOrder() : Integer.MAX_VALUE;
+	}
+
+	/** Ranks are only shown, so an entry that cannot be read is left out instead of rejecting the config. */
+	private static List<ClanRankDefinition> ranks(JsonElement element)
+	{
+		if (element == null || !element.isJsonArray())
+		{
+			return List.of();
+		}
+		List<ClanRankDefinition> ranks = new ArrayList<>();
+		for (JsonElement entry : element.getAsJsonArray())
+		{
+			String name = entry.isJsonObject() ? string(entry.getAsJsonObject(), "name") : null;
+			if (isBlank(name))
+			{
+				continue;
+			}
+			ClanRankDefinition rank = new ClanRankDefinition();
+			rank.setName(name.trim());
+			rank.setIcon(string(entry.getAsJsonObject(), "icon"));
+			ranks.add(rank);
+		}
+		return ranks;
 	}
 
 	private static String string(JsonObject root, String key)

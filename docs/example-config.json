@@ -1,55 +1,55 @@
 {
   "clanName": "Slay Clan",
   "ignoredContent": [],
-  "pbSeasonStart": "",
+  "pbSeasonStart": "2026-11-17",
   "tasks": {
     "Social": [
-      { "id": "trial-by-fire", "name": "Trial by Fire", "trigger": "CLOG", "points": 20, "once": true, "items": ["Fire cape"] },
-      { "id": "ghommals-approval", "name": "Ghommal's Approval", "trigger": "HOLD", "points": 20, "items": ["Ghommal's hilt 3"] },
-      { "id": "corrupted-conqueror", "name": "Corrupted Conqueror", "trigger": "CLOG", "points": 50, "once": true, "items": ["Gauntlet cape"] },
-      { "id": "quest-completed", "name": "Quest Completed", "trigger": "EQUIP", "points": 50, "items": ["Quest point cape", "Quest point cape (t)"] },
-      { "id": "clan-raids-together", "name": "The Clan That Raids Together", "trigger": "RAID:Chambers of Xeric*|RAID:Theatre of Blood|RAID:Theatre of Blood: Hard Mode|RAID:Tombs of Amascut|RAID:Tombs of Amascut: Expert Mode|RAID:Fractured Archive", "points": 50, "once": true, "minPlayers": 2, "clanOnly": true },
-      { "id": "safety-in-numbers", "name": "Safety in Numbers", "trigger": "CA:Just To Be Safe", "points": 200, "once": true, "clanOnly": true },
-      { "id": "slayer-veteran", "name": "Slayer Veteran", "trigger": "XP:Slayer", "points": 200, "minXp": 20000000 },
-      { "id": "achievement-unlocked", "name": "Achievement Unlocked", "trigger": "EQUIP", "points": 200, "items": ["Achievement diary cape", "Achievement diary cape (t)"] }
+      { "id": "trial-by-fire", "name": "Trial by Fire", "description": "Obtain your first Fire Cape", "order": 1, "trigger": "CLOG", "points": 20, "once": true, "items": ["Fire cape"] },
+      { "id": "ghommals-approval", "name": "Ghommal’s Approval", "description": "Obtain Ghommals Hilt 3", "order": 2, "trigger": "HOLD", "points": 20, "items": ["Ghommal's hilt 3"] },
+      { "id": "corrupted-conqueror", "name": "Corrupted Conqueror", "description": "Get a Corrupted Gauntlet Cape", "order": 3, "trigger": "CLOG", "points": 50, "once": true, "items": ["Gauntlet cape"] },
+      { "id": "quest-completed", "name": "Quest Completed", "description": "Wear the Quest Cape", "order": 4, "trigger": "EQUIP", "points": 50, "items": ["Quest point cape", "Quest point cape (t)"] },
+      { "id": "clan-raids-together", "name": "The Clan That Raids Together", "description": "Complete a clan-member only raid", "order": 5, "trigger": "RAID:Chambers of Xeric*|RAID:Theatre of Blood|RAID:Theatre of Blood: Hard Mode|RAID:Tombs of Amascut|RAID:Tombs of Amascut: Expert Mode|RAID:Fractured Archive", "points": 50, "once": true, "minPlayers": 2, "clanOnly": true },
+      { "id": "safety-in-numbers", "name": "Safety in Numbers", "description": "Complete 'Just To Be Safe' with only clan members", "order": 11, "trigger": "CA:Just To Be Safe", "points": 200, "once": true, "clanOnly": true },
+      { "id": "slayer-veteran", "name": "Slayer Veteran", "description": "Obtain 20M Slayer XP", "order": 12, "trigger": "XP:Slayer", "points": 200, "minXp": 20000000 },
+      { "id": "achievement-unlocked", "name": "Achievement Unlocked", "description": "Wear the Achievement Cape", "order": 13, "trigger": "EQUIP", "points": 200, "items": ["Achievement diary cape", "Achievement diary cape (t)"] }
     ],
 
     "PvM": [
-      { "id": "through-the-inferno", "name": "Through the Inferno", "trigger": "CLOG", "points": 200, "once": true, "items": ["Infernal cape"] },
-      { "id": "champion-of-the-colosseum", "name": "Champion of the Colosseum", "trigger": "CLOG", "points": 200, "once": true, "items": ["Dizana's quiver*"] },
-      { "id": "dust-to-dust", "name": "Dust to Dust", "trigger": "CLOG", "points": 200, "once": true, "items": ["Sanguine dust", "Metamorphic dust"], "required": 2 },
-      { "id": "fang-of-the-desert", "name": "Fang of the Desert", "trigger": "CLOG", "points": 200, "once": true, "items": ["Cursed phalanx"] },
-      { "id": "dressed-in-blood", "name": "Dressed in Blood", "trigger": "EQUIP", "points": 400, "items": ["Sanguine torva full helm", "Sanguine torva platebody", "Sanguine torva platelegs"], "required": 3 },
-      { "id": "radiant-champion", "name": "Radiant Champion", "trigger": "EQUIP", "points": 400, "items": ["Radiant oathplate helm", "Radiant oathplate chest", "Radiant oathplate legs"], "required": 3 },
-      { "id": "no-fluke", "name": "No Fluke", "trigger": "CA:It Wasn't a Fluke", "points": 400, "once": true },
-      { "id": "into-the-deep", "name": "Into the Deep", "trigger": "DELVE", "points": 400, "once": true, "minLevel": 20 },
-      { "id": "ghommals-champion", "name": "Ghommal's Champion", "trigger": "HOLD", "points": 400, "items": ["Ghommal's hilt 5"] },
-      { "id": "morytania-together", "name": "Morytania Together", "trigger": "CA:Morytania Only", "points": 400, "once": true, "clanOnly": true },
-      { "id": "perfect-trio", "name": "The Perfect Trio", "trigger": "CA:Perfect Olm (Trio)", "points": 400, "once": true, "clanOnly": true },
-      { "id": "oathbound", "name": "Oathbound", "trigger": "CONTRACT:Contract of Oathplate Acquisition", "points": 600, "once": true, "clanOnly": true }
+      { "id": "through-the-inferno", "name": "Through the Inferno", "description": "Obtain Your First Infernal Cape", "order": 1, "trigger": "CLOG", "points": 200, "once": true, "items": ["Infernal cape"] },
+      { "id": "champion-of-the-colosseum", "name": "Champion of the Colosseum", "description": "Obtain your First Quiver", "order": 2, "trigger": "CLOG", "points": 200, "once": true, "items": ["Dizana's quiver*"] },
+      { "id": "dust-to-dust", "name": "Dust to Dust", "description": "Obtain Sanguine & Metamorphic Dust", "order": 3, "trigger": "CLOG", "points": 200, "once": true, "items": ["Sanguine dust", "Metamorphic dust"], "required": 2 },
+      { "id": "fang-of-the-desert", "name": "Fang of the Desert", "description": "Obtain ToA Fang Kit", "order": 4, "trigger": "CLOG", "points": 200, "once": true, "items": ["Cursed phalanx"] },
+      { "id": "dressed-in-blood", "name": "Dressed in Blood", "description": "Equip Blood Torva", "order": 5, "trigger": "EQUIP", "points": 400, "items": ["Sanguine torva full helm", "Sanguine torva platebody", "Sanguine torva platelegs"], "required": 3 },
+      { "id": "radiant-champion", "name": "Radiant Champion", "description": "Equip Radiant Oathplate", "order": 6, "trigger": "EQUIP", "points": 400, "items": ["Radiant oathplate helm", "Radiant oathplate chest", "Radiant oathplate legs"], "required": 3 },
+      { "id": "no-fluke", "name": "No Fluke", "description": "Complete the 'It wasn't a fluke' CA", "order": 7, "trigger": "CA:It Wasn't a Fluke", "points": 400, "once": true },
+      { "id": "into-the-deep", "name": "Into the Deep", "description": "Complete a level 20 deep delve", "order": 8, "trigger": "DELVE", "points": 400, "once": true, "minLevel": 20 },
+      { "id": "ghommals-champion", "name": "Ghommal’s Champion", "description": "Obtain Ghommals Hilt 5", "order": 9, "trigger": "HOLD", "points": 400, "items": ["Ghommal's hilt 5"] },
+      { "id": "morytania-together", "name": "Morytania Together", "description": "Complete 'Morytania Only' with only clan members", "order": 10, "trigger": "CA:Morytania Only", "points": 400, "once": true, "clanOnly": true },
+      { "id": "perfect-trio", "name": "The Perfect Trio", "description": "Complete 'Perfect Olm (Trio)' with only clan members", "order": 11, "trigger": "CA:Perfect Olm (Trio)", "points": 400, "once": true, "clanOnly": true },
+      { "id": "oathbound", "name": "Oathbound", "description": "Complete a Contract of Oathplate Acquisition", "order": 12, "trigger": "CONTRACT:Contract of Oathplate Acquisition", "points": 600, "once": true, "clanOnly": true }
     ],
 
     "Speed-chaser": [
-      { "id": "serpent-sprint", "name": "Serpent Sprint", "trigger": "KILL:Zulrah", "points": 100, "once": true, "maxTime": "1:00" },
-      { "id": "dragon-dash", "name": "Dragon Dash", "trigger": "KILL:Vorkath", "points": 100, "once": true, "maxTime": "1:15" },
-      { "id": "wake-up-call", "name": "Wake-Up Call", "trigger": "KILL:Phosani's Nightmare", "points": 200, "once": true, "maxTime": "6:00" },
-      { "id": "cave-runner", "name": "Cave Runner", "trigger": "KILL:TzTok-Jad", "points": 200, "once": true, "maxTime": "27:00" },
-      { "id": "corrupted-countdown", "name": "Corrupted Countdown", "trigger": "KILL:Corrupted Gauntlet", "points": 200, "once": true, "maxTime": "6:30" },
-      { "id": "colosseum-rush", "name": "Colosseum Rush", "trigger": "KILL:Sol Heredit", "points": 400, "once": true, "maxTime": "25:00" },
-      { "id": "infernal-hour", "name": "Infernal Hour", "trigger": "KILL:TzKal-Zuk", "points": 400, "once": true, "maxTime": "60:00" },
-      { "id": "desert-dash", "name": "Desert Dash", "trigger": "RAID:Tombs of Amascut: Expert Mode", "points": 400, "once": true, "maxTime": "25:00", "timeType": "total", "teamSize": 1 },
-      { "id": "lone-raider", "name": "Lone Raider", "trigger": "RAID:Chambers of Xeric*", "points": 400, "once": true, "maxTime": "16:00", "teamSize": 1 },
-      { "id": "chambers-crew", "name": "Chambers Crew", "trigger": "RAID:Chambers of Xeric*", "points": 400, "once": true, "maxTime": "35:00", "teamSize": 3, "clanOnly": true },
-      { "id": "theatre-troupe", "name": "Theatre Troupe", "trigger": "RAID:Theatre of Blood|RAID:Theatre of Blood: Hard Mode", "points": 400, "once": true, "maxTime": "20:00", "timeType": "challenge", "teamSize": 3, "clanOnly": true }
+      { "id": "serpent-sprint", "name": "Serpent Sprint", "description": "Kill Zulrah in 1:00 or less", "order": 1, "trigger": "KILL:Zulrah", "points": 100, "once": true, "maxTime": "1:00" },
+      { "id": "dragon-dash", "name": "Dragon Dash", "description": "Kill Vorkath in 1:15 or less", "order": 2, "trigger": "KILL:Vorkath", "points": 100, "once": true, "maxTime": "1:15" },
+      { "id": "wake-up-call", "name": "Wake-Up Call", "description": "Kill PNM in 6:00 or less", "order": 3, "trigger": "KILL:Phosani's Nightmare", "points": 200, "once": true, "maxTime": "6:00" },
+      { "id": "cave-runner", "name": "Cave Runner", "description": "Complete Fight Caves in 27:00 or less", "order": 4, "trigger": "KILL:TzTok-Jad", "points": 200, "once": true, "maxTime": "27:00" },
+      { "id": "corrupted-countdown", "name": "Corrupted Countdown", "description": "Complete the Corrupted Gauntlet in 6:30 or less", "order": 5, "trigger": "KILL:Corrupted Gauntlet", "points": 200, "once": true, "maxTime": "6:30" },
+      { "id": "colosseum-rush", "name": "Colosseum Rush", "description": "Complete the Colosseum in 25:00 or less", "order": 6, "trigger": "KILL:Sol Heredit", "points": 400, "once": true, "maxTime": "25:00" },
+      { "id": "infernal-hour", "name": "Infernal Hour", "description": "Complete the Inferno in 60:00 or less", "order": 7, "trigger": "KILL:TzKal-Zuk", "points": 400, "once": true, "maxTime": "60:00" },
+      { "id": "desert-dash", "name": "Desert Dash", "description": "Complete a solo Expert ToA raid in 25:00 or less", "order": 8, "trigger": "RAID:Tombs of Amascut: Expert Mode", "points": 400, "once": true, "maxTime": "25:00", "timeType": "total", "teamSize": 1 },
+      { "id": "lone-raider", "name": "Lone Raider", "description": "Complete a solo CoX raid in 16:00 or less", "order": 9, "trigger": "RAID:Chambers of Xeric*", "points": 400, "once": true, "maxTime": "16:00", "teamSize": 1 },
+      { "id": "chambers-crew", "name": "Chambers Crew", "description": "Complete a 3-man clan only CoX raid in 35:00 or less", "order": 10, "trigger": "RAID:Chambers of Xeric*", "points": 400, "once": true, "maxTime": "35:00", "teamSize": 3, "clanOnly": true },
+      { "id": "theatre-troupe", "name": "Theatre Troupe", "description": "Complete a 3-man clan only ToB raid in 20:00 or less", "order": 11, "trigger": "RAID:Theatre of Blood|RAID:Theatre of Blood: Hard Mode", "points": 400, "once": true, "maxTime": "20:00", "timeType": "challenge", "teamSize": 3, "clanOnly": true }
     ],
 
     "Clogging": [
-      { "id": "getting-started", "name": "Getting Started", "trigger": "CLOG_COUNT", "points": 100, "minCount": 400 },
-      { "id": "hooked-on-clogging", "name": "Hooked on Clogging", "trigger": "CLOG", "points": 100, "once": true, "items": ["Pirate's hook"] },
-      { "id": "relic-hunter", "name": "Relic Hunter", "trigger": "CLOG", "points": 100, "once": true, "items": ["Ring of endurance*"] },
-      { "id": "wilderness-relic", "name": "Wilderness Relic", "trigger": "CLOG", "points": 200, "once": true, "items": ["Craw's bow*", "Thammaron's sceptre*", "Viggora's chainmace*"] },
+      { "id": "getting-started", "name": "Getting Started", "description": "Reach 400 Clog Slots", "order": 1, "trigger": "CLOG_COUNT", "points": 100, "minCount": 400 },
+      { "id": "hooked-on-clogging", "name": "Hooked on Clogging", "description": "Obtain the Pirates Hook", "order": 2, "trigger": "CLOG", "points": 100, "once": true, "items": ["Pirate's hook"] },
+      { "id": "relic-hunter", "name": "Relic Hunter", "description": "Log a ring of endurance", "order": 3, "trigger": "CLOG", "points": 100, "once": true, "items": ["Ring of endurance*"] },
+      { "id": "wilderness-relic", "name": "Wilderness Relic", "description": "Log any one revenant weapon", "order": 4, "trigger": "CLOG", "points": 200, "once": true, "items": ["Craw's bow*", "Thammaron's sceptre*", "Viggora's chainmace*"] },
       {
-        "id": "pet-hoarder", "name": "Pet Hoarder", "trigger": "CLOG", "points": 200, "once": true, "required": 10,
+        "id": "pet-hoarder", "name": "Pet Hoarder", "description": "Obtain a total of unique 10 pets", "order": 5, "trigger": "CLOG", "points": 200, "once": true, "required": 10,
         "items": [
           "Abyssal orphan", "Ikkle Hydra", "Callisto cub", "Hellpuppy", "Pet chaos elemental", "Pet Zilyana", "Pet dark core",
           "Pet Dagannoth Prime", "Pet Dagannoth Supreme", "Pet Dagannoth Rex", "TzRek-Jad", "Pet General Graardor", "Baby Mole",
@@ -62,24 +62,24 @@
           "Huberte", "Moxi", "Bran", "Yami", "Dom", "Soup", "Gull", "Beef", "Maggot marquess", "Mr McGroot", "Aggy"
         ]
       },
-      { "id": "log-enthusiast", "name": "Log Enthusiast", "trigger": "CLOG_COUNT", "points": 200, "minCount": 700 },
-      { "id": "gone-fishing", "name": "Gone Fishing", "trigger": "CLOG", "points": 200, "once": true, "items": ["Big bass", "Big swordfish", "Big shark"], "required": 3 },
-      { "id": "chicken-chaser", "name": "Chicken Chaser", "trigger": "CLOG", "points": 400, "once": true, "items": ["Evil chicken head", "Evil chicken wings", "Evil chicken legs", "Evil chicken feet"], "required": 2 },
-      { "id": "champion-of-champions", "name": "Champion of Champions", "trigger": "CLOG", "points": 400, "once": true, "items": ["Champion's cape"] },
-      { "id": "last-one-standing", "name": "Last One Standing", "trigger": "CLOG", "points": 400, "once": true, "items": ["Victor's cape (100)"] },
-      { "id": "queens-favour", "name": "Queen's Favour", "trigger": "CLOG", "points": 600, "once": true, "items": ["Pet penance queen"] },
-      { "id": "ancient-glory", "name": "Ancient Glory", "trigger": "CLOG", "points": 600, "once": true, "items": ["3rd age*"] },
-      { "id": "log-master", "name": "Log Master", "trigger": "CLOG_COUNT", "points": 600, "minCount": 1200 }
+      { "id": "log-enthusiast", "name": "Log Enthusiast", "description": "Reach 700 Clog Slots", "order": 6, "trigger": "CLOG_COUNT", "points": 200, "minCount": 700 },
+      { "id": "gone-fishing", "name": "Gone Fishing", "description": "Log a big bass, big swordfish, and big shark", "order": 7, "trigger": "CLOG", "points": 200, "once": true, "items": ["Big bass", "Big swordfish", "Big shark"], "required": 3 },
+      { "id": "chicken-chaser", "name": "Chicken Chaser", "description": "Log two pieces of the evil chicken outfit", "order": 8, "trigger": "CLOG", "points": 400, "once": true, "items": ["Evil chicken head", "Evil chicken wings", "Evil chicken legs", "Evil chicken feet"], "required": 2 },
+      { "id": "champion-of-champions", "name": "Champion of Champions", "description": "Log the Champion’s cape", "order": 9, "trigger": "CLOG", "points": 400, "once": true, "items": ["Champion's cape"] },
+      { "id": "last-one-standing", "name": "Last One Standing", "description": "Log Victor’s cape (100)", "order": 10, "trigger": "CLOG", "points": 400, "once": true, "items": ["Victor's cape (100)"] },
+      { "id": "queens-favour", "name": "Queen’s Favour", "description": "Log the pet penance queen", "order": 11, "trigger": "CLOG", "points": 600, "once": true, "items": ["Pet penance queen"] },
+      { "id": "ancient-glory", "name": "Ancient Glory", "description": "Obtain any 3rd age item from a clue scroll", "order": 12, "trigger": "CLOG", "points": 600, "once": true, "items": ["3rd age*"] },
+      { "id": "log-master", "name": "Log Master", "description": "Obtain 1,200 Clog Slots", "order": 13, "trigger": "CLOG_COUNT", "points": 600, "minCount": 1200 }
     ],
 
     "Repeatable": [
-      { "id": "clan-raid", "name": "Clan Raid", "trigger": "RAID:Chambers of Xeric*|RAID:Theatre of Blood|RAID:Theatre of Blood: Hard Mode|RAID:Tombs of Amascut|RAID:Tombs of Amascut: Expert Mode|RAID:Fractured Archive", "points": 10, "minPlayers": 2, "clanOnly": true },
-      { "id": "awakened-slayer", "name": "Awakened Slayer", "trigger": "KILL:Duke Sucellus (Awakened)|KILL:Vardorvis (Awakened)|KILL:Leviathan (Awakened)|KILL:Whisperer (Awakened)", "points": 20 },
-      { "id": "backpack-for-more", "name": "Backpack for More", "trigger": "KILL:TzKal-Zuk|KILL:Sol Heredit", "points": 25, "minKillCount": 2 },
-      { "id": "jar-collector", "name": "Jar Collector", "trigger": "LOOT", "points": 30, "items": ["Jar of*"] },
-      { "id": "deja-vu", "name": "Déjà Vu", "trigger": "PET_DUPLICATE", "points": 50 },
+      { "id": "clan-raid", "name": "Clan Raid", "description": "Complete a raid with a team made up entirely of clan members", "order": 1, "trigger": "RAID:Chambers of Xeric*|RAID:Theatre of Blood|RAID:Theatre of Blood: Hard Mode|RAID:Tombs of Amascut|RAID:Tombs of Amascut: Expert Mode|RAID:Fractured Archive", "points": 10, "minPlayers": 2, "clanOnly": true },
+      { "id": "awakened-slayer", "name": "Awakened Slayer", "description": "Kill an awakened DT2 Boss", "order": 2, "trigger": "KILL:Duke Sucellus (Awakened)|KILL:Vardorvis (Awakened)|KILL:Leviathan (Awakened)|KILL:Whisperer (Awakened)", "points": 20 },
+      { "id": "backpack-for-more", "name": "Backpack for More", "description": "Obtain a duplicate Infernal Cape or Quiver", "order": 3, "trigger": "KILL:TzKal-Zuk|KILL:Sol Heredit", "points": 25, "minKillCount": 2 },
+      { "id": "jar-collector", "name": "Jar Collector", "description": "Obtain a boss jar", "order": 4, "trigger": "LOOT", "points": 30, "items": ["Jar of*"] },
+      { "id": "deja-vu", "name": "Déjà Vu", "description": "Obtain a duplicate pet", "order": 5, "trigger": "PET_DUPLICATE", "points": 50 },
       {
-        "id": "raid-relics", "name": "Raid Relics", "trigger": "LOOT", "points": 50,
+        "id": "raid-relics", "name": "Raid Relics", "description": "Obtain a raids dust or transmog from CoX, ToB or ToA", "order": 6, "trigger": "LOOT", "points": 50,
         "items": [
           "Metamorphic dust", "Sanguine dust",
           "Twisted ancestral colour kit", "Holy ornament kit", "Sanguine ornament kit",
@@ -87,13 +87,13 @@
           "Remnant of Akkha", "Remnant of Ba-Ba", "Remnant of Kephri", "Remnant of Zebak", "Ancient remnant"
         ]
       },
-      { "id": "contract-fulfilled", "name": "Contract Fulfilled", "trigger": "CONTRACT:*", "points": 100, "clanOnly": true },
+      { "id": "contract-fulfilled", "name": "Contract Fulfilled", "description": "Complete a contract", "order": 10, "trigger": "CONTRACT:*", "points": 100, "clanOnly": true },
       {
-        "id": "new-pet-new-boss", "name": "New Pet, New Boss", "trigger": "CLOG", "points": 200,
+        "id": "new-pet-new-boss", "name": "New Pet, New Boss", "description": "Obtain a boss pet you have never received from that boss before", "order": 12, "trigger": "CLOG", "points": 200,
         "items": [
           "Abyssal orphan", "Aggy", "Baby Mole", "Baron", "Bran", "Beef", "Butch", "Callisto cub", "Dom", "Gull",
           "Hellpuppy", "Huberte", "Ikkle Hydra", "Jal-Nib-Rek", "Kalphite Princess", "Lil' Zik", "Lil'viathan",
-          "Little Nightmare", "Maggot marquess", "Moxi", "Muphin", "Nexling", "Nid", "Noon", "Olmlet",
+          "Little Nightmare", "Maggot marquess", "Moxi", "Muphin", "Nexling", "Nid", "Noon", "Olmlet", "Orion",
           "Pet chaos elemental", "Pet Dagannoth Prime", "Pet Dagannoth Rex", "Pet Dagannoth Supreme", "Pet dark core",
           "Pet General Graardor", "Pet K'ril Tsutsaroth", "Pet Kraken", "Pet Kree'arra", "Pet Smoke Devil",
           "Pet Snakeling", "Pet Zilyana", "Phoenix", "Prince Black Dragon", "Scorpia's offspring", "Scurry", "Skotos",
@@ -106,5 +106,51 @@
     "Valuable drops": [
       { "id": "drops", "name": "Valuable drop", "trigger": "DROP", "tier": "Repeatable", "minValue": 500000, "valuePerPoint": 1000000, "includeStackable": false }
     ]
-  }
+  },
+
+  "botTasks": {
+    "Social": [
+      { "id": "one-of-us", "name": "One of Us", "description": "Join your first clan event", "order": 6, "points": 50 },
+      { "id": "familiar-face", "name": "Familiar Face", "description": "Join 3 clan events", "order": 7, "points": 100 },
+      { "id": "clan-regular", "name": "Clan Regular", "description": "Join 5 clan events", "order": 8, "points": 200 },
+      { "id": "first-victory", "name": "First Victory", "description": "Win your first clan event", "order": 9, "points": 200 },
+      { "id": "top-of-the-board", "name": "Top of the Board", "description": "Win your first SOTW, BOTW or ROTM", "order": 10, "points": 200 },
+      { "id": "bring-a-friend", "name": "Bring a Friend", "description": "Recruit a new member that passes the Trial rank", "order": 14, "points": 200 }
+    ],
+
+    "Repeatable": [
+      { "id": "clan-supporter", "name": "Clan Supporter", "description": "Boost the Discord server", "order": 7, "points": 50 },
+      { "id": "drill-sergeant", "name": "Drill Sergeant", "description": "Recruit a new member that passes the Trial rank", "order": 8, "points": 100 },
+      { "id": "weekly-contender", "name": "Weekly Contender", "description": "Participate in SOTW, BOTW or ROTM", "order": 9, "points": 100 },
+      { "id": "show-up-and-slay", "name": "Show Up and Slay", "description": "Attend a clan event", "order": 11, "points": 200 },
+      { "id": "weekly-champion", "name": "Weekly Champion", "description": "Win a SOTW/BOTW/ROTM event", "order": 13, "points": 200 },
+      { "id": "event-champion", "name": "Event Champion", "description": "Win a clan event", "order": 14, "points": 400 }
+    ]
+  },
+
+  "ranks": [
+    { "name": "Fledgling (Trial)", "icon": "Minion" },
+    { "name": "Apprentice", "icon": "Recruit" },
+    { "name": "Pathfinder", "icon": "Corporal" },
+    { "name": "Adventurer", "icon": "Sergeant" },
+    { "name": "Champion", "icon": "Officer" },
+    { "name": "Justiciar", "icon": "Commander" },
+    { "name": "Hero", "icon": "Colonel" },
+    { "name": "Legend", "icon": "Brigadier" },
+    { "name": "World Guardian", "icon": "Admiral" },
+    { "name": "Conqueror", "icon": "Marshal" },
+    { "name": "Veteran", "icon": "TzTok" },
+    { "name": "Mythic", "icon": "Myth" },
+    { "name": "TzKal", "icon": "TzKal" },
+    { "name": "Master", "icon": "Skulled" },
+    { "name": "Grandmaster", "icon": "Beast" },
+    { "name": "The Old Guard / Retired", "icon": "Retired" },
+    { "name": "Clan Captain", "icon": "Captain" },
+    { "name": "Clan General", "icon": "General" },
+    { "name": "Clan Leader", "icon": "Deputy owner" },
+    { "name": "Alt Account", "icon": "Serenist" },
+    { "name": "Boss of the Week", "icon": "Paladin" },
+    { "name": "Skill of the Week", "icon": "Competitor" },
+    { "name": "Completionist", "icon": "Maxed" }
+  ]
 }
