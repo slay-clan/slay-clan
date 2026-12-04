@@ -11,8 +11,32 @@ public class PanelNotice
 	private static final String UNREACHED_WITH_NUMBERS = "The clan bot could not be reached. These are the last numbers it gave.";
 	private static final String UNREACHED = "The clan bot could not be reached. The panel tries again by itself.";
 
+	private static final String PARTLY_DRAWN = "Part of the panel could not be shown. The rest is as the clan bot gave it.";
+	private static final String NOT_DRAWN = "The plugin could not show the clan bot's answer. It tries again by itself.";
+
+	public enum Drawing
+	{
+		WHOLE, PARTLY, FAILED
+	}
+
 	String text;
 	boolean numbersShown;
+
+	/** A drawing problem is the plugin's own, so it is told apart from the bot not being reached. */
+	public PanelNotice after(Drawing drawing)
+	{
+		if (hasNoDrawingProblemToTell(drawing))
+		{
+			return this;
+		}
+		String problem = drawing == Drawing.PARTLY ? PARTLY_DRAWN : NOT_DRAWN;
+		return new PanelNotice(text.isEmpty() ? problem : text + " " + problem, true);
+	}
+
+	private boolean hasNoDrawingProblemToTell(Drawing drawing)
+	{
+		return !numbersShown || drawing == Drawing.WHOLE;
+	}
 
 	/**
 	 * @param latest the bot's latest answer, null before the first one

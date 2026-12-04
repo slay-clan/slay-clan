@@ -128,6 +128,10 @@ class SlayClanPanel extends PluginPanel
 
 	void showNotice(String text)
 	{
+		if (alreadyShowsNotice(text))
+		{
+			return;
+		}
 		notice.setText(text);
 		notice.setSize(NOTICE_WIDTH, Short.MAX_VALUE);
 		// Taken out instead of hidden: the sidebar's layout keeps a line free for a hidden component
@@ -137,6 +141,11 @@ class SlayClanPanel extends PluginPanel
 			fixedTop.add(notice, NOTICE_POSITION);
 		}
 		revalidate();
+	}
+
+	private boolean alreadyShowsNotice(String text)
+	{
+		return text.equals(notice.getText()) && text.isEmpty() == (notice.getParent() == null);
 	}
 
 	void showNumbers(PanelView view, RankIcons icons)
