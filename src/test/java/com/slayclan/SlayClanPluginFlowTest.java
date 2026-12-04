@@ -1317,7 +1317,7 @@ public class SlayClanPluginFlowTest
 	public void aPbTooSlowForTheBoardShowsWhenTheSettingIsOn()
 	{
 		tasks();
-		when(config.showPbTooSlowForTheBoard()).thenReturn(true);
+		when(config.showPbTooSlow()).thenReturn(true);
 		botFindsEveryPostTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
 
 		login();

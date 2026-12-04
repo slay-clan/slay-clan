@@ -1938,7 +1938,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private boolean pbTooSlowAndHidden(BotReply reply, PostKind kind)
 	{
-		return reply.isPbTooSlowForTheBoard(kind) && !config.showPbTooSlowForTheBoard();
+		return reply.isPbTooSlowForTheBoard(kind) && !config.showPbTooSlow();
 	}
 
 	private boolean blockerAlreadySaid(BotReply reply)

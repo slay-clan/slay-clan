@@ -17,7 +17,7 @@ public interface SlayClanConfig extends Config
 	String HIDE_PRIVATE_MESSAGES_KEY = "hidePrivateMessages";
 	String SHOW_GAME_CHAT_KEY = "showGameChat";
 	String HIDE_PLAYER_CHAT_KEY = "hidePlayerChat";
-	String SHOW_PB_TOO_SLOW_KEY = "showPbNotSent";
+	String SHOW_PB_TOO_SLOW_KEY = "showPbTooSlow";
 
 	@ConfigItem(
 		keyName = ENABLED_KEY,
@@ -104,7 +104,7 @@ public interface SlayClanConfig extends Config
 		description = "Shows a chat line when the clan bot does not post a personal best because it is under the board minimum or not faster than your own time on the board. Other reasons always show",
 		position = 7
 	)
-	default boolean showPbTooSlowForTheBoard()
+	default boolean showPbTooSlow()
 	{
 		return false;
 	}
