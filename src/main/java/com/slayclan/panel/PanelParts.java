@@ -159,6 +159,12 @@ final class PanelParts
 		return plain(new JButton(text), color, onClick);
 	}
 
+	/** For a text from the bot: its tooltip shows the text as typed, like the labels. */
+	static JButton plainTipTextButton(String text, Color color, Runnable onClick)
+	{
+		return plain(new PlainTipButton(text), color, onClick);
+	}
+
 	static JButton signButton(Icon sign, Runnable onClick)
 	{
 		JButton button = plain(new JButton(sign), PanelColors.MUTED, onClick);
@@ -429,6 +435,11 @@ final class PanelParts
 		PlainTipButton(Icon sign)
 		{
 			super(sign);
+		}
+
+		PlainTipButton(String text)
+		{
+			super(text);
 		}
 
 		@Override

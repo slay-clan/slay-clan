@@ -16,7 +16,7 @@ import java.util.stream.Stream;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 
-/** Everything the four tabs draw, worked out from the bot's answer, the clan config and the game. */
+/** Everything the three tabs draw, worked out from the bot's answer, the clan config and the game. */
 @Slf4j
 @Value
 public class PanelView
@@ -35,10 +35,7 @@ public class PanelView
 	/** By tier name, in the clan's order. Empty while the clan config has not loaded. */
 	Map<String, TaskList.Tier> tiers;
 	List<EventCard> events;
-	List<String> postsInPlugin;
-	String retryText;
-	List<String> postsForStaff;
-	List<WaitingPosts.AnswerInDiscord> answersInDiscord;
+	List<WaitingPosts.YourPost> yourPosts;
 	boolean complete;
 
 	/**
@@ -65,10 +62,8 @@ public class PanelView
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
 			tiers(sources, parts),
 			parts.built("events", List.of(), () -> EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow())),
-			parts.built("posts in the plugin", List.of(), () -> WaitingPosts.inPlugin(sources.getKeptPosts())),
-			WaitingPosts.retryText(sources.getSecondsUntilRetry()),
-			parts.built("posts for staff", List.of(), () -> WaitingPosts.forStaff(panel.getWaitingForStaff())),
-			parts.built("answers in Discord", List.of(), () -> WaitingPosts.inDiscord(panel.getAnswerInDiscord())),
+			parts.built("your posts", List.of(),
+				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 

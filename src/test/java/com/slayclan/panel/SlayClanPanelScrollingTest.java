@@ -10,11 +10,13 @@ import java.awt.Point;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import javax.swing.JButton;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import net.runelite.client.ui.PluginPanel;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Before;
 import org.junit.Test;
@@ -53,12 +55,19 @@ public class SlayClanPanelScrollingTest
 	}
 
 	@Test
-	public void everyPostBoxCanBeScrolledIntoViewOnThePostsTab()
+	public void everyBoxOnTheMeTabCanBeScrolledIntoViewIncludingYourPosts()
 	{
-		button("Posts").doClick();
+		button("Me").doClick();
 		layOut();
 
 		assertEveryBoxEndsInsideTheScrolledContent();
+	}
+
+	@Test
+	public void thePanelHasTheTabsMeTasksAndEventsAndNoPostsTab()
+	{
+		assertTrue(buttonNamed("Events").isPresent());
+		assertFalse(buttonNamed("Posts").isPresent());
 	}
 
 	@Test
@@ -67,13 +76,13 @@ public class SlayClanPanelScrollingTest
 		button("Tasks").doClick();
 		layOut();
 		int refreshTop = topInPanel(button("Refresh"));
-		int tabsTop = topInPanel(button("Posts"));
+		int tabsTop = topInPanel(button("Events"));
 
 		scroll().getViewport().setViewPosition(new Point(0, 200));
 		layOut();
 
 		assertEquals(refreshTop, topInPanel(button("Refresh")));
-		assertEquals(tabsTop, topInPanel(button("Posts")));
+		assertEquals(tabsTop, topInPanel(button("Events")));
 	}
 
 	@Test
@@ -110,7 +119,7 @@ public class SlayClanPanelScrollingTest
 		layOut();
 		scroll().getViewport().setViewPosition(new Point(0, 200));
 
-		button("Posts").doClick();
+		button("Events").doClick();
 		layOut();
 
 		assertEquals(new Point(0, 0), scroll().getViewport().getViewPosition());
@@ -168,6 +177,13 @@ public class SlayClanPanelScrollingTest
 				layOutTree((Container) child);
 			}
 		}
+	}
+
+	private Optional<JButton> buttonNamed(String text)
+	{
+		List<JButton> found = new ArrayList<>();
+		collect(panel, text, found);
+		return found.stream().findFirst();
 	}
 
 	private JButton button(String text)
