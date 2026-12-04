@@ -2226,6 +2226,40 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void dropInAnInstanceEnteredPastAClanMemberStandingAtItsEntranceSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		when(worldView.isInstance()).thenReturn(false);
+		gameState(GameState.LOGGED_IN);
+		playersInView.add(clanMate("Raidbuddy"));
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		clanMateLeaves("Raidbuddy");
+		ticks(1);
+
+		loot("Artio", "Voidwaker hilt", 30_000_000L);
+
+		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropAfterDyingAndComingBackToAnInstanceWhereAClanMemberWasSeenLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		clanMateAround("Raidbuddy");
+		clanMateLeaves("Raidbuddy");
+		leaveInstance();
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		ticks(1);
+
+		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
+
+		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
 	public void dropInAnInstanceWhereAPlayerAppearedDuringLoginLeavesOutWhetherClanMembersWereThere()
 	{
 		tasks(dropsFrom500k());
@@ -2331,6 +2365,13 @@ public class SlayClanPluginFlowTest
 		gameState(GameState.LOGGED_IN);
 		whileOutside.run();
 		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		ticks(1);
+	}
+
+	private void leaveInstance()
+	{
+		when(worldView.isInstance()).thenReturn(false);
 		gameState(GameState.LOGGED_IN);
 	}
 

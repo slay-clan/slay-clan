@@ -9,6 +9,9 @@ import lombok.Data;
 @Data
 public class RemoteConfig
 {
+	// Long enough to die, regear and walk back into an instance a clan member kept open
+	public static final int DEFAULT_SAME_FIGHT_MINUTES = 10;
+
 	private String clanName;
 	/** Only the tasks this plugin version detects and posts. */
 	private List<TaskDefinition> tasks;
@@ -30,6 +33,8 @@ public class RemoteConfig
 	private List<TaskDefinition> pieceDrops = List.of();
 	private List<String> ignoredContent;
 	private String pbSeasonStart;
+	/** Counted from leaving an instance where a clan member was seen. */
+	private int sameFightMinutes = DEFAULT_SAME_FIGHT_MINUTES;
 
 	/**
 	 * True when the clan has switched this boss or raid off: no task and no personal best is posted for it.
