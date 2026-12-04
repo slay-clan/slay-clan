@@ -291,6 +291,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private boolean caJudgementPending;
 	private boolean pbJudgementPending;
 	private final AtomicBoolean clanConfigChanged = new AtomicBoolean();
+	// RuneLite's search only knows tradeable items, which a finished item made from pieces always is
+	private final FinishedItemLookup finishedItems = new FinishedItemLookup(term -> itemManager.search(term));
 	private boolean clogSettingCheckPending;
 	private boolean setupWarningPending;
 	private boolean thresholdCheckPending;
@@ -310,8 +312,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		toaTotalBestStore = new ToaTotalBestStore(configManager);
 		itemNameIndex = new ItemNameIndex(client);
 		inventoryGains = new InventoryGains();
-		clogUnlockPairing = new ClogUnlockPairing<>(itemManager::canonicalize, id -> itemManager.getItemComposition(id).getName(),
-			collectionLogCapture::isLogItem, this::itemId, this::reportCollectionLogItem);
+		clogUnlockPairing = new ClogUnlockPairing<>(id -> itemManager.getItemComposition(id).getName(),
+			id -> collectionLogCapture.logIdOf(itemManager.canonicalize(id)), this::itemId, this::reportCollectionLogItem);
 		activityReporter = new ActivityReporter(activityFormatter, botClient, pendingPostStore, keptScreenshots, deliveredSnapshots, this, executor);
 		executor.execute(() -> keptScreenshots.prune(Instant.now()));
 		forgetTheRetiredDiscordNameSetting();
@@ -1743,10 +1745,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			dropped.isStackable());
 	}
 
-	// RuneLite's search only knows tradeable items, which a finished item made from pieces always is
 	private long gePriceOfItemNamed(String name)
 	{
-		OptionalInt id = FinishedItemLookup.idOf(name, itemManager.search(name));
+		OptionalInt id = finishedItems.idOf(name);
 		return id.isPresent() ? geGuidePrice(id.getAsInt()) : 0;
 	}
 
