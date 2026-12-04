@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import java.util.Set;
 import lombok.Data;
 
 public class PanelReplyParser
@@ -50,7 +51,7 @@ public class PanelReplyParser
 		}
 		if (carriesThePanel(reply))
 		{
-			reply.getPanel().setBiggestDropSent(sendsBiggestDrop(tree));
+			reply.getPanel().setSentKeys(sentKeys(tree));
 			return PanelFetch.loaded(reply.getPanel().withoutGaps());
 		}
 		return PanelFetch.failed(PanelFetch.Outcome.UNAVAILABLE);
@@ -61,8 +62,8 @@ public class PanelReplyParser
 		return STATUS_OK.equals(reply.getStatus()) && reply.getPanel() != null;
 	}
 
-	private static boolean sendsBiggestDrop(JsonElement tree)
+	private static Set<String> sentKeys(JsonElement tree)
 	{
-		return tree.getAsJsonObject().getAsJsonObject("panel").has("biggestDrop");
+		return Set.copyOf(tree.getAsJsonObject().getAsJsonObject("panel").keySet());
 	}
 }

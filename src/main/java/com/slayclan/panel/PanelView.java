@@ -44,6 +44,8 @@ public class PanelView
 	ClosestToDone closestToDone;
 	/** Null when the bot is too old to send the drop. */
 	BiggestDropView biggestDrop;
+	/** Null when the member hid it or the bot is too old to send the ranking. */
+	ClanRankingView clanRanking;
 	boolean complete;
 
 	/**
@@ -77,6 +79,7 @@ public class PanelView
 			sources.getNotSent(),
 			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
 			parts.built("biggest drop", null, () -> BiggestDropView.of(panel)),
+			parts.built("clan ranking", null, () -> ClanRankingView.of(panel, sources.isShowClanRanking())),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 
