@@ -19,7 +19,6 @@ import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JToolTip;
 import javax.swing.plaf.basic.BasicHTML;
-import javax.swing.text.JTextComponent;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -39,7 +38,7 @@ public class MeTabYourPostsTest
 	@Test
 	public void yourPostsShowWhatNeedsAnAnswerInDiscordFirstThenWhatStaffReviewThenWhatThePluginStillSends()
 	{
-		List<String> texts = texts(tabShowing(PanelJson.withAnswersInDiscord(ANSWER), List.of(keptPersonalBest()), link -> { }));
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withAnswersInDiscord(ANSWER), List.of(keptPersonalBest()), link -> { }));
 
 		assertEquals(List.of("Drop · Tanzanite fang", "Clan Raid (Repeatable)", "PB · Zulrah 0:58"),
 			inShownOrder(texts, "PB · Zulrah 0:58", "Clan Raid (Repeatable)", "Drop · Tanzanite fang"));
@@ -51,7 +50,7 @@ public class MeTabYourPostsTest
 	@Test
 	public void yourPostsSitBetweenTheClanPointsAndThePointsByCategory()
 	{
-		List<String> texts = texts(tabShowing(PanelJson.member(), List.of(), link -> { }));
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), List.of(), link -> { }));
 
 		assertTrue(texts.indexOf("clan points") < texts.indexOf("Your posts"));
 		assertTrue(texts.indexOf("Your posts") < texts.indexOf("Points by category"));
@@ -83,14 +82,14 @@ public class MeTabYourPostsTest
 		MeTab tab = tabShowing(PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Tanzanite fang\",\"url\":\"https://example.org/x\"}]"),
 			List.of(), link -> { });
 
-		assertTrue(texts(tab).contains("Drop · Tanzanite fang"));
+		assertTrue(PanelTexts.of(tab).contains("Drop · Tanzanite fang"));
 		assertFalse(buttons(tab).stream().anyMatch(button -> button.getText().contains("Tanzanite")));
 	}
 
 	@Test
 	public void withNothingWaitingYourPostsStillShowsAndSaysNothingIsWaiting()
 	{
-		List<String> texts = texts(tabShowing(withStaffPosts("[]"), List.of(), link -> { }));
+		List<String> texts = PanelTexts.of(tabShowing(withStaffPosts("[]"), List.of(), link -> { }));
 
 		assertTrue(texts.contains("Your posts"));
 		assertTrue(texts.contains(NOTHING_WAITING));
@@ -99,7 +98,7 @@ public class MeTabYourPostsTest
 	@Test
 	public void withAPostWaitingTheNothingIsWaitingLineIsNotShown()
 	{
-		assertFalse(texts(tabShowing(PanelJson.member(), List.of(), link -> { })).contains(NOTHING_WAITING));
+		assertFalse(PanelTexts.of(tabShowing(PanelJson.member(), List.of(), link -> { })).contains(NOTHING_WAITING));
 	}
 
 	@Test
@@ -107,13 +106,13 @@ public class MeTabYourPostsTest
 	{
 		MeTab tab = tabShowing(withStaffPosts(sevenStaffPosts()), List.of(), link -> { });
 
-		assertTrue(texts(tab).contains("Post 5"));
-		assertFalse(texts(tab).contains("Post 6"));
+		assertTrue(PanelTexts.of(tab).contains("Post 5"));
+		assertFalse(PanelTexts.of(tab).contains("Post 6"));
 
 		button(tab, "Show all 7 posts").doClick();
 
-		assertTrue(texts(tab).contains("Post 7"));
-		assertTrue(texts(tab).contains("Show fewer posts"));
+		assertTrue(PanelTexts.of(tab).contains("Post 7"));
+		assertTrue(PanelTexts.of(tab).contains("Show fewer posts"));
 	}
 
 	@Test
@@ -200,27 +199,6 @@ public class MeTabYourPostsTest
 	private static AbstractButton button(Container tab, String text)
 	{
 		return buttons(tab).stream().filter(button -> button.getText().equals(text)).findFirst().orElseThrow();
-	}
-
-	private static List<String> texts(Container container)
-	{
-		List<String> texts = new ArrayList<>();
-		for (Component child : components(container))
-		{
-			if (child instanceof JLabel)
-			{
-				texts.add(((JLabel) child).getText());
-			}
-			else if (child instanceof AbstractButton)
-			{
-				texts.add(((AbstractButton) child).getText());
-			}
-			else if (child instanceof JTextComponent)
-			{
-				texts.add(((JTextComponent) child).getText());
-			}
-		}
-		return texts;
 	}
 
 	private static List<AbstractButton> buttons(Container container)

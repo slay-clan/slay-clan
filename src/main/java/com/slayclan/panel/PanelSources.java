@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.discord.PendingPost;
+import com.slayclan.notsent.NotSentPost;
 import java.time.Instant;
 import java.util.List;
 import java.util.OptionalLong;
@@ -25,6 +26,9 @@ public class PanelSources
 	/** Until the plugin sends its kept posts again, empty when that is not known. */
 	@Builder.Default
 	OptionalLong secondsUntilRetry = OptionalLong.empty();
+	/** Newest first. */
+	@Builder.Default
+	List<NotSentPost> notSent = List.of();
 	Instant now;
 	/** False when the kept posts could not be read, so the panel can say something is missing. */
 	@Builder.Default
