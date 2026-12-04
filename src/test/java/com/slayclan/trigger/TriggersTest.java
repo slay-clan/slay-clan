@@ -48,4 +48,10 @@ public class TriggersTest
 		assertFalse(Triggers.isDetectable(""));
 		assertFalse(Triggers.isDetectable(null));
 	}
+
+	@Test
+	public void aTaskWithoutATriggerHasNoAlternatives()
+	{
+		assertTrue(Triggers.alternatives(null).isEmpty());
+	}
 }
