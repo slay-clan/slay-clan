@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
+import static com.slayclan.config.Text.isBlank;
 import com.slayclan.task.Names;
 import com.slayclan.trigger.Triggers;
 import java.util.ArrayList;
@@ -38,6 +39,7 @@ public class RemoteConfigParser
 	private static final String DESCRIPTION = "description";
 	private static final String ORDER = "order";
 	private static final String ONCE = "once";
+	private static final List<String> PIECE_FIELDS = List.of("valueOf", "pieces");
 	private static final int HTTPS_PORT = 443;
 	private static final Set<String> DISCORD_HOSTS = Set.of("discord.com", "ptb.discord.com", "canary.discord.com");
 	private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d{1,9}");
@@ -84,6 +86,7 @@ public class RemoteConfigParser
 		config.setAllTasks(inListOrder(everyTask, config.getTiers()));
 		config.setRanks(ranks(root.get("ranks")));
 		config.setPanel(panelSettings(root.get("panel")));
+		config.setPieceDrops(pieceDrops(root.get("pieceDrops"), everyTask));
 		config.setIgnoredContent(strings(root.get("ignoredContent")));
 		config.setPbSeasonStart(string(root, "pbSeasonStart"));
 		return config;
@@ -171,7 +174,7 @@ public class RemoteConfigParser
 		List<TaskDefinition> tasks = new ArrayList<>();
 		for (JsonElement element : group)
 		{
-			JsonElement readable = withoutFieldsThatCannotBeRead(element);
+			JsonElement readable = withoutPieceFields(withoutFieldsThatCannotBeRead(element));
 			if (onlyListed)
 			{
 				dropOnceThatIsNotTrueOrFalse(readable);
@@ -221,6 +224,125 @@ public class RemoteConfigParser
 		return task;
 	}
 
+	private static JsonElement withoutPieceFields(JsonElement task)
+	{
+		if (isObject(task))
+		{
+			PIECE_FIELDS.forEach(task.getAsJsonObject()::remove);
+		}
+		return task;
+	}
+
+	/**
+	 * "pieceDrops" has the same two forms as "tasks" and is a list of its own, which plugin versions from before it
+	 * never read: they would take a DROP task with a finished item for one more DROP task and post every valuable
+	 * drop twice. A piece drop is only priced and posted, never listed or remembered as done, so one that cannot
+	 * be read is left out on its own instead of rejecting the config.
+	 */
+	private List<TaskDefinition> pieceDrops(JsonElement element, List<TaskDefinition> everyTask)
+	{
+		Set<String> taken = everyTask.stream().map(task -> task.getId().trim()).collect(Collectors.toSet());
+		List<TaskDefinition> pieceDrops = new ArrayList<>();
+		if (isList(element))
+		{
+			pieceDrops.addAll(pieceDropsIn(element.getAsJsonArray(), null, taken));
+		}
+		else if (isObject(element))
+		{
+			element.getAsJsonObject().entrySet().stream()
+				.filter(group -> isList(group.getValue()))
+				.forEach(group -> pieceDrops.addAll(pieceDropsIn(group.getValue().getAsJsonArray(), group.getKey(), taken)));
+		}
+		logSharedItems(pieceDrops);
+		return pieceDrops;
+	}
+
+	private List<TaskDefinition> pieceDropsIn(JsonArray group, String groupTier, Set<String> taken)
+	{
+		List<TaskDefinition> pieceDrops = new ArrayList<>();
+		for (JsonElement entry : group)
+		{
+			Optional<TaskDefinition> read = readPieceDrop(entry);
+			if (read.isEmpty())
+			{
+				continue;
+			}
+			TaskDefinition pieceDrop = read.get();
+			if (pieceDrop.getTier() == null)
+			{
+				pieceDrop.setTier(groupTier);
+			}
+			if (!isUsablePieceDrop(pieceDrop, taken))
+			{
+				log.debug("Clan config: piece drop '{}' left out, it needs a new id without ':', items, and either points with"
+					+ " a name and tier or valueOf, pieces and valuePerPoint", pieceDrop.getId());
+				continue;
+			}
+			pieceDrop.setOnce(false);
+			pieceDrops.add(pieceDrop);
+		}
+		return pieceDrops;
+	}
+
+	private Optional<TaskDefinition> readPieceDrop(JsonElement entry)
+	{
+		if (!isObject(entry))
+		{
+			log.debug("Clan config: piece drop {} left out, it is not an object", entry);
+			return Optional.empty();
+		}
+		try
+		{
+			return Optional.of(gson.fromJson(entry, TaskDefinition.class));
+		}
+		catch (JsonParseException | IllegalStateException | UnsupportedOperationException e)
+		{
+			log.debug("Clan config: piece drop left out, a field of it cannot be read", e);
+			return Optional.empty();
+		}
+	}
+
+	// The id is claimed last, so an entry left out for another reason never takes it
+	private static boolean isUsablePieceDrop(TaskDefinition pieceDrop, Set<String> taken)
+	{
+		return namesItems(pieceDrop) && saysHowItScores(pieceDrop) && claimsAUsableUnusedId(pieceDrop, taken);
+	}
+
+	private static boolean saysHowItScores(TaskDefinition pieceDrop)
+	{
+		return pieceDrop.getPoints() > 0 ? namesItsTask(pieceDrop) : isValuedPiece(pieceDrop);
+	}
+
+	private static boolean namesItsTask(TaskDefinition pieceDrop)
+	{
+		return !isBlank(pieceDrop.getName()) && !isBlank(pieceDrop.getTier());
+	}
+
+	private static boolean isValuedPiece(TaskDefinition pieceDrop)
+	{
+		return pieceDrop.isPricedAsPiece() && pieceDrop.getValuePerPoint() > 0;
+	}
+
+	private static boolean namesItems(TaskDefinition task)
+	{
+		return task.getItems() != null && !task.getItems().isEmpty();
+	}
+
+	// The first entry naming an item claims it, so a later entry naming it too never sees it
+	private static void logSharedItems(List<TaskDefinition> pieceDrops)
+	{
+		for (int later = 1; later < pieceDrops.size(); later++)
+		{
+			for (TaskDefinition earlier : pieceDrops.subList(0, later))
+			{
+				TaskDefinition laterEntry = pieceDrops.get(later);
+				laterEntry.getItems().stream()
+					.filter(item -> earlier.getItems().stream().anyMatch(claimed -> Names.same(claimed, item)))
+					.forEach(item -> log.debug("Clan config: piece drop '{}' names '{}', which '{}' claims first",
+						laterEntry.getId(), item, earlier.getId()));
+			}
+		}
+	}
 	/**
 	 * On a detected task "once" decides whether it is posted again, so one that cannot be read rejects the config
 	 * like any other broken task. On a listed task it only decides how the panel draws it.
@@ -452,10 +574,5 @@ public class RemoteConfigParser
 	{
 		JsonElement value = root.get(key);
 		return value == null || !value.isJsonPrimitive() ? null : value.getAsString();
-	}
-
-	private static boolean isBlank(String value)
-	{
-		return value == null || value.trim().isEmpty();
 	}
 }
