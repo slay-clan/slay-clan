@@ -36,6 +36,7 @@ import net.runelite.client.ui.NavigationButton;
 import org.junit.After;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import org.junit.Before;
 import org.junit.Test;
@@ -417,16 +418,68 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void numbersThatCannotBeDrawnShowTheUnreachableNoteInsteadOfAnError() throws Exception
+	public void keptPostsThatCannotBeReadLeaveTheNumbersOnThePanelWithANoteThatSomethingIsMissing() throws Exception
 	{
 		when(pendingPostStore.load(anyLong(), any())).thenThrow(new IllegalStateException("broken"));
 		NavigationButton button = started();
 
 		open(button);
 
-		assertFalse(texts(button).contains(POINTS));
-		assertTrue(texts(button).contains("The clan bot could not be reached. The panel tries again by itself."));
+		assertTrue(texts(button).contains(POINTS));
+		assertTrue(texts(button).contains("Part of the panel could not be shown. The rest is as the clan bot gave it."));
 		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void anAnswerThatCannotBeDrawnAtAllSaysSoInsteadOfBlamingTheConnection() throws Exception
+	{
+		when(remoteConfigService.current()).thenThrow(new IllegalStateException("broken"));
+		NavigationButton button = started();
+
+		open(button);
+
+		assertTrue(texts(button).contains("The plugin could not show the clan bot's answer. It tries again by itself."));
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void aDrawingThatFailsKeepsTheNumbersThatWereAlreadyOnThePanel() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		when(remoteConfigService.current()).thenThrow(new IllegalStateException("broken"));
+
+		pressRefresh(button);
+
+		assertTrue(texts(button).contains(POINTS));
+		assertTrue(texts(button).contains("The plugin could not show the clan bot's answer. It tries again by itself."));
+	}
+
+	@Test
+	public void theSameNumbersFromTheBotAgainLeaveWhatIsDrawnInPlace() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		Component drawnFirst = labelSaying(button, POINTS);
+
+		clock.addAndGet(60_000);
+		tick();
+
+		verify(panelClient, times(2)).fetch(any());
+		assertSame(drawnFirst, labelSaying(button, POINTS));
+	}
+
+	@Test
+	public void whileTheBotIsAskedAgainTheGameAndTheKeptPostsAreNotReadAgain() throws Exception
+	{
+		open(started());
+		when(panelClient.fetch(any())).thenReturn(new CompletableFuture<>());
+
+		clock.addAndGet(60_000);
+		tick();
+
+		verify(panelClient, times(2)).fetch(any());
+		verify(pendingPostStore, times(1)).load(anyLong(), any());
 	}
 
 	@Test
@@ -623,6 +676,33 @@ public class SidePanelTest
 		List<String> texts = new ArrayList<>();
 		SwingUtilities.invokeAndWait(() -> collectVisibleTexts(button.getPanel(), texts));
 		return texts;
+	}
+
+	private static Component labelSaying(NavigationButton button, String text) throws Exception
+	{
+		List<Component> found = new ArrayList<>();
+		SwingUtilities.invokeAndWait(() -> collectLabelsSaying(button.getPanel(), text, found));
+		return found.get(0);
+	}
+
+	private static void collectLabelsSaying(Container container, String text, List<Component> found)
+	{
+		for (Component child : container.getComponents())
+		{
+			if (isALabelSaying(child, text))
+			{
+				found.add(child);
+			}
+			if (child instanceof Container)
+			{
+				collectLabelsSaying((Container) child, text, found);
+			}
+		}
+	}
+
+	private static boolean isALabelSaying(Component component, String text)
+	{
+		return component instanceof JLabel && text.equals(((JLabel) component).getText());
 	}
 
 	private static void collectVisibleTexts(Container container, List<String> texts)
