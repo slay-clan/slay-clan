@@ -37,6 +37,8 @@ public class SkippedDrop
 		{
 			case STACKABLE:
 				return "stackable items do not count";
+			case STACKABLE_PILE:
+				return "only a single stackable item counts";
 			case NO_DROP_POINTS:
 				return "the DROP task sets no valuePerPoint";
 			case NO_GE_PRICE:
