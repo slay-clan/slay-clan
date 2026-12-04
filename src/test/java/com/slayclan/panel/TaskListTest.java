@@ -283,6 +283,19 @@ public class TaskListTest
 		assertFalse(row(tier("Repeatable", GameProgress.UNKNOWN), "Clan Raid").isMeasurable());
 	}
 
+	@Test
+	public void aTimedTaskTheBotHandlesIsListedWithoutABestTimeForAMemberWithStoredTimes()
+	{
+		RemoteConfig timedBotTask = new RemoteConfigParser(new Gson()).parse("{\"clanName\":\"SlayClan\","
+			+ "\"tasks\":{\"Speed\":[{\"id\":\"zulrah\",\"name\":\"Serpent Sprint\",\"trigger\":\"KILL:Zulrah\",\"points\":100,\"maxTime\":\"1:00\"}]},"
+			+ "\"botTasks\":{\"Speed\":[{\"id\":\"relay\",\"name\":\"Clan Relay\",\"points\":50,\"maxTime\":\"10:00\"}]}}").orElseThrow();
+
+		TaskList.Tier speed = TaskList.tier(timedBotTask, "Speed", List.of(), bests(new StoredPersonalBest("zulrah", 58, "0:58")));
+
+		assertNull(row(speed, "Clan Relay").getBest());
+		assertEquals("best 0:58", row(speed, "Serpent Sprint").getBest().getText());
+	}
+
 	private TaskList.Tier tier(String name, GameProgress game)
 	{
 		return TaskList.tier(config, name, done, game);

@@ -52,7 +52,7 @@ public final class TaskList
 		boolean measurable;
 		/** Null when there is nothing to measure or the task is done. */
 		Bar bar;
-		/** Null for a task without a time limit. */
+		/** Null for a task without a time limit, and for one without a trigger, which no stored time can belong to. */
 		Best best;
 	}
 
@@ -287,6 +287,10 @@ public final class TaskList
 
 	private static Optional<Best> best(TaskDefinition task, GameProgress game)
 	{
+		if (task.getTrigger() == null)
+		{
+			return Optional.empty();
+		}
 		OptionalDouble limit = TimeParser.parseSeconds(task.getMaxTime());
 		if (limit.isEmpty())
 		{
