@@ -117,13 +117,13 @@ public class MeTabClosestToDoneTest
 	}
 
 	@Test
-	public void aTimedTaskWithinTheLimitStillShowsUntilTheBotApprovesIt()
+	public void aTimedTaskWhoseStoredTimeIsWithinTheLimitIsNotListedAndTheBoxSaysItWaitsForAnApprovedRun()
 	{
 		GameProgress game = new GameProgress(Map.of(), 0, List.of(new StoredPersonalBest("zulrah", 58, "0:58")), Map.of());
 		List<String> texts = texts(tabShowing(TIMED_CONFIG, PanelJson.member(), game));
 
-		assertTrue(texts.contains("Serpent Sprint"));
-		assertTrue(texts.contains("best 0:58"));
+		assertFalse(texts.contains("Serpent Sprint"));
+		assertTrue(texts.contains("Your stored times are already within the limits. A timed task is done once staff approve a posted run."));
 		assertFalse(texts.contains(ALL_DONE));
 	}
 

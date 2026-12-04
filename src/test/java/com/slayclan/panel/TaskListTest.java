@@ -216,6 +216,16 @@ public class TaskListTest
 	}
 
 	@Test
+	public void aTaskNeedingSeveralLogItemsShowsAnEmptyBarOnceTheCollectionLogWasReadWithoutAnyOfThem()
+	{
+		TaskList.Row fish = row(tier("Clogging", game(Map.of(), 0, Map.of("fish", 0))), "Gone Fishing");
+
+		assertEquals(0.0, fish.getBar().getFraction(), 0.0001);
+		assertEquals("0", fish.getBar().getHave());
+		assertEquals("3 items", fish.getBar().getNeed());
+	}
+
+	@Test
 	public void aSpeedTaskIsAsFarAlongAsTheTimeLimitIsOfTheStoredBestTime()
 	{
 		TaskList.Row slow = row(tier("Speed", bests(new StoredPersonalBest("zulrah", 80, "1:20"))), "Serpent Sprint");

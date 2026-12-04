@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.function.DoubleFunction;
 import java.util.stream.Collectors;
 import lombok.Value;
@@ -242,8 +243,18 @@ public final class TaskList
 			case LOG_SLOTS:
 				return progress(game.getCollectionLogSlots(), goal.getNeed(), Numbers::whole, Numbers.whole(goal.getNeed()) + " slots");
 			default:
-				return progress(Math.min(goal.getNeed(), game.loggedItems(task.getId())), goal.getNeed(), Numbers::whole, Numbers.whole(goal.getNeed()) + " items");
+				return loggedItemsBar(goal.getNeed(), game.loggedItems(task.getId()));
 		}
+	}
+
+	private static Optional<Bar> loggedItemsBar(long need, OptionalInt logged)
+	{
+		if (logged.isEmpty())
+		{
+			return Optional.empty();
+		}
+		long have = Math.min(need, logged.getAsInt());
+		return Optional.of(new Bar(Numbers.fraction(have, need), Numbers.whole(have), Numbers.whole(need) + " items"));
 	}
 
 	private static Optional<Bar> progress(long have, long need, DoubleFunction<String> format, String needText)
