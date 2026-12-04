@@ -110,22 +110,29 @@
 
   "botTasks": {
     "Social": [
-      { "id": "one-of-us", "name": "One of Us", "description": "Join your first clan event", "order": 6, "points": 50 },
-      { "id": "familiar-face", "name": "Familiar Face", "description": "Join 3 clan events", "order": 7, "points": 100 },
-      { "id": "clan-regular", "name": "Clan Regular", "description": "Join 5 clan events", "order": 8, "points": 200 },
-      { "id": "first-victory", "name": "First Victory", "description": "Win your first clan event", "order": 9, "points": 200 },
-      { "id": "top-of-the-board", "name": "Top of the Board", "description": "Win your first SOTW, BOTW or ROTM", "order": 10, "points": 200 },
-      { "id": "bring-a-friend", "name": "Bring a Friend", "description": "Recruit a new member that passes the Trial rank", "order": 14, "points": 200 }
+      { "id": "one-of-us", "name": "One of Us", "description": "Join your first clan event", "order": 6, "points": 50, "once": true },
+      { "id": "familiar-face", "name": "Familiar Face", "description": "Join 3 clan events", "order": 7, "points": 100, "once": true },
+      { "id": "clan-regular", "name": "Clan Regular", "description": "Join 5 clan events", "order": 8, "points": 200, "once": true },
+      { "id": "first-victory", "name": "First Victory", "description": "Win your first clan event", "order": 9, "points": 200, "once": true },
+      { "id": "top-of-the-board", "name": "Top of the Board", "description": "Win your first SOTW, BOTW or ROTM", "order": 10, "points": 200, "once": true },
+      { "id": "bring-a-friend", "name": "Bring a Friend", "description": "Recruit a new member that passes the Trial rank", "order": 14, "points": 200, "once": true }
     ],
 
     "Repeatable": [
-      { "id": "clan-supporter", "name": "Clan Supporter", "description": "Boost the Discord server", "order": 7, "points": 50 },
-      { "id": "drill-sergeant", "name": "Drill Sergeant", "description": "Recruit a new member that passes the Trial rank", "order": 8, "points": 100 },
-      { "id": "weekly-contender", "name": "Weekly Contender", "description": "Participate in SOTW, BOTW or ROTM", "order": 9, "points": 100 },
-      { "id": "show-up-and-slay", "name": "Show Up and Slay", "description": "Attend a clan event", "order": 11, "points": 200 },
-      { "id": "weekly-champion", "name": "Weekly Champion", "description": "Win a SOTW/BOTW/ROTM event", "order": 13, "points": 200 },
-      { "id": "event-champion", "name": "Event Champion", "description": "Win a clan event", "order": 14, "points": 400 }
+      { "id": "clan-supporter", "name": "Clan Supporter", "description": "Boost the Discord server", "order": 7, "points": 50, "once": false },
+      { "id": "drill-sergeant", "name": "Drill Sergeant", "description": "Recruit a new member that passes the Trial rank", "order": 8, "points": 100, "once": false },
+      { "id": "weekly-contender", "name": "Weekly Contender", "description": "Participate in SOTW, BOTW or ROTM", "order": 9, "points": 100, "once": false },
+      { "id": "show-up-and-slay", "name": "Show Up and Slay", "description": "Attend a clan event", "order": 11, "points": 200, "once": false },
+      { "id": "weekly-champion", "name": "Weekly Champion", "description": "Win a SOTW/BOTW/ROTM event", "order": 13, "points": 200, "once": false },
+      { "id": "event-champion", "name": "Event Champion", "description": "Win a clan event", "order": 14, "points": 400, "once": false }
     ]
+  },
+
+  "panel": {
+    "manualCategory": "Manual",
+    "oneOffEventKinds": ["unique", "none"],
+    "rankUpChannel": "#request-to-rankup",
+    "rankUpUrl": "https://discord.com/channels/1049805003453386822/1059059296521949255"
   },
 
   "ranks": [
@@ -148,7 +155,7 @@
     { "name": "Clan Captain", "icon": "Captain" },
     { "name": "Clan General", "icon": "General" },
     { "name": "Clan Leader", "icon": "Deputy owner" },
-    { "name": "Alt Account", "icon": "Serenist" },
+    { "name": "Alt Account", "icon": "Serenist", "alt": true },
     { "name": "Boss of the Week", "icon": "Paladin" },
     { "name": "Skill of the Week", "icon": "Competitor" },
     { "name": "Completionist", "icon": "Maxed" }

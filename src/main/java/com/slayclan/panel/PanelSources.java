@@ -1,0 +1,32 @@
+package com.slayclan.panel;
+
+import com.slayclan.config.RemoteConfig;
+import com.slayclan.discord.PendingPost;
+import java.time.Instant;
+import java.util.List;
+import java.util.OptionalLong;
+import lombok.Builder;
+import lombok.Value;
+
+/** Everything the panel is drawn from: the bot's answer, the clan config, what the game says and what the plugin still holds. */
+@Value
+@Builder
+public class PanelSources
+{
+	MemberPanel member;
+	/** Null while it has not loaded. */
+	RemoteConfig clanConfig;
+	/** Null while logged out. */
+	String loggedInName;
+	@Builder.Default
+	GameProgress game = GameProgress.UNKNOWN;
+	@Builder.Default
+	List<PendingPost> keptPosts = List.of();
+	/** Until the plugin sends its kept posts again, empty when that is not known. */
+	@Builder.Default
+	OptionalLong secondsUntilRetry = OptionalLong.empty();
+	Instant now;
+	/** False when the kept posts could not be read, so the panel can say something is missing. */
+	@Builder.Default
+	boolean keptPostsRead = true;
+}
