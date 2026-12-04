@@ -3,8 +3,12 @@ package com.slayclan.notsent;
 import com.slayclan.config.TaskDefinition;
 import com.slayclan.trigger.PersonalBest;
 import com.slayclan.trigger.TimeFormat;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import javax.inject.Inject;
@@ -14,6 +18,8 @@ import javax.inject.Singleton;
 @Singleton
 public class NotSentRecorder
 {
+	private static final int NAMED_IN_ONE_ROW = 2;
+
 	private final NotSentPosts posts;
 	private volatile Runnable changed = () -> { };
 
@@ -41,13 +47,25 @@ public class NotSentRecorder
 
 	public void skippedDrops(PostingBlock block, List<NotSentPost> skipped)
 	{
-		if (block != PostingBlock.SETUP)
+		if (block == PostingBlock.SETUP)
 		{
-			skipped.forEach(post -> add(post.getWhat(), post.getReason()));
+			return;
 		}
+		Map<NotSentReason, List<String>> itemsByReason = new LinkedHashMap<>();
+		skipped.forEach(post -> itemsByReason.computeIfAbsent(post.getReason(), reason -> new ArrayList<>()).add(post.getWhat()));
+		itemsByReason.forEach((reason, items) -> add(inOneRow(items), reason));
 	}
 
-	/** An item that is both a valuable drop and a LOOT task match gets one row, the drop's. */
+	// One loot can leave out many items at once, and a row each would push every older row out
+	private static String inOneRow(Collection<String> names)
+	{
+		List<String> distinct = new ArrayList<>(new LinkedHashSet<>(names));
+		String named = String.join(", ", distinct.subList(0, Math.min(NAMED_IN_ONE_ROW, distinct.size())));
+		int more = distinct.size() - NAMED_IN_ONE_ROW;
+		return more > 0 ? named + " +" + more + " more" : named;
+	}
+
+	/** An item that is both a valuable drop and a LOOT task match is named once, as the drop. */
 	public void wrongWorldLoot(PostingBlock block, List<String> dropItems, List<LootTaskMatch> lootTasks)
 	{
 		if (block != PostingBlock.WORLD_TYPE_ONLY)
@@ -55,10 +73,14 @@ public class NotSentRecorder
 			return;
 		}
 		Set<String> items = new LinkedHashSet<>(dropItems);
-		items.forEach(item -> add(item, NotSentReason.WRONG_WORLD));
+		List<String> names = new ArrayList<>(items);
 		lootTasks.stream()
 			.filter(match -> !items.contains(match.getItem()))
-			.forEach(match -> add(match.getTask(), NotSentReason.WRONG_WORLD));
+			.forEach(match -> names.add(match.getTask()));
+		if (!names.isEmpty())
+		{
+			add(inOneRow(names), NotSentReason.WRONG_WORLD);
+		}
 	}
 
 	/** @param tasksMet read only on a wrong world, since it reads the team from the game */
@@ -99,7 +121,9 @@ public class NotSentRecorder
 
 	private void add(String what, NotSentReason reason)
 	{
-		posts.add(what, reason);
-		changed.run();
+		if (posts.add(what, reason))
+		{
+			changed.run();
+		}
 	}
 }

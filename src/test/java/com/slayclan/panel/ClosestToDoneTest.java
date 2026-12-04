@@ -53,12 +53,18 @@ public class ClosestToDoneTest
 	}
 
 	@Test
-	public void aSpeedTaskWithinTheLimitButNotYetApprovedShowsAtFullBar()
+	public void aSpeedTaskWhoseStoredTimeIsAlreadyWithinTheLimitIsLeftOutSoItCannotHideOtherGoals()
 	{
-		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Serpent Sprint").timed(1.0, true))));
+		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Serpent Sprint").timed(1.0, true), task("Desert Dash").timed(1.0, true),
+			task("Chambers Crew").timed(1.0, true), task("Mining 99").goal(0.4))));
 
-		assertEquals(List.of("Serpent Sprint"), names(closest));
-		assertEquals(1.0, closest.getLines().get(0).getFraction(), 0.001);
+		assertEquals(List.of("Mining 99"), names(closest));
+	}
+
+	@Test
+	public void aTaskWithNothingLoggedYetShowsWithAnEmptyBarOnceTheCollectionLogWasRead()
+	{
+		assertEquals(List.of("Gone Fishing"), names(ClosestToDone.of(tiers(tier(task("Gone Fishing").goal(0.0))))));
 	}
 
 	@Test
@@ -92,12 +98,19 @@ public class ClosestToDoneTest
 	}
 
 	@Test
-	public void aSpeedTaskWithinTheLimitButNotYetApprovedDoesNotCountAsDone()
+	public void whenOnlySpeedTasksWithAStoredTimeWithinTheLimitAreLeftTheMemberIsToldTheyWaitForAnApprovedRun()
 	{
 		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Combat 99").finished(), task("Serpent Sprint").timed(1.0, true))));
 
-		assertEquals(List.of("Serpent Sprint"), names(closest));
-		assertEquals(ClosestToDone.Empty.NONE, closest.getEmpty());
+		assertTrue(closest.getLines().isEmpty());
+		assertEquals(ClosestToDone.Empty.ONLY_TIMES_WITHIN_LIMIT, closest.getEmpty());
+	}
+
+	@Test
+	public void aTimedTaskWithoutAStoredTimeBesideOneWithinTheLimitStillAsksToFinishATimedTask()
+	{
+		assertEquals(ClosestToDone.Empty.NO_STORED_TIME,
+			ClosestToDone.of(tiers(tier(task("No time").timed(0.0, false), task("Serpent Sprint").timed(1.0, true)))).getEmpty());
 	}
 
 	@Test

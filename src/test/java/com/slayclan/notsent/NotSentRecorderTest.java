@@ -44,6 +44,44 @@ public class NotSentRecorderTest
 	}
 
 	@Test
+	public void severalStackablesFromOneLootShareOneRowSoOlderRowsStay()
+	{
+		recorder.tasks(List.of(task("Clan Raid")), NotSentReason.NOT_ALL_CLAN);
+
+		recorder.skippedDrops(PostingBlock.NONE, List.of(stackable("Coins"), stackable("Rune arrow"), stackable("Nature rune"), stackable("Death rune")));
+
+		assertEquals(List.of(stackable("Coins, Rune arrow +2 more"), new NotSentPost("Clan Raid", NotSentReason.NOT_ALL_CLAN)), recorder.newestFirst());
+	}
+
+	@Test
+	public void dropsFromOneLootSkippedForDifferentReasonsGetARowEach()
+	{
+		recorder.skippedDrops(PostingBlock.NONE, List.of(stackable("Coins"), new NotSentPost("Noxious point", NotSentReason.NO_GE_PRICE), stackable("Rune arrow")));
+
+		assertEquals(List.of(new NotSentPost("Noxious point", NotSentReason.NO_GE_PRICE), stackable("Coins, Rune arrow")), recorder.newestFirst());
+	}
+
+	@Test
+	public void severalDropsAndLootTasksFromOneLootOnAWrongWorldShareOneRow()
+	{
+		recorder.wrongWorldLoot(PostingBlock.WORLD_TYPE_ONLY, List.of("Twisted bow", "Dragon claws"), List.of(new LootTaskMatch("Onyx", "Gem Hunter")));
+
+		assertEquals(List.of(wrongWorld("Twisted bow, Dragon claws +1 more")), recorder.newestFirst());
+	}
+
+	@Test
+	public void theSameDropSkippedAgainDoesNotRedrawThePanel()
+	{
+		AtomicInteger redraws = new AtomicInteger();
+		recorder.whenChanged(redraws::incrementAndGet);
+
+		recorder.skippedDrops(PostingBlock.NONE, List.of(STACKABLE_SHARD));
+		recorder.skippedDrops(PostingBlock.NONE, List.of(STACKABLE_SHARD));
+
+		assertEquals(1, redraws.get());
+	}
+
+	@Test
 	public void aValuableDropThatIsAlsoALootTaskShowsOnceOnAWrongWorld()
 	{
 		recorder.wrongWorldLoot(PostingBlock.WORLD_TYPE_ONLY, List.of("Twisted bow"), List.of(BOW_FOR_RAID_PURPLE));
@@ -143,6 +181,11 @@ public class NotSentRecorderTest
 
 		assertEquals(3, redraws.get());
 		assertEquals(List.of(), recorder.newestFirst());
+	}
+
+	private static NotSentPost stackable(String what)
+	{
+		return new NotSentPost(what, NotSentReason.STACKABLE);
 	}
 
 	private static NotSentPost wrongWorld(String what)
