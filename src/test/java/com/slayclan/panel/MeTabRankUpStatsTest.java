@@ -11,7 +11,7 @@ import static org.mockito.Mockito.mock;
 public class MeTabRankUpStatsTest
 {
 	private static final String STATS_LINE = "You have 120 EHB and 300 EHP";
-	private static final String WISE_OLD_MAN = "{\"ehb\":120,\"ehp\":300}";
+	private static final String WISE_OLD_MAN = "{\"line\":\"" + STATS_LINE + "\"}";
 
 	@Test
 	public void aMemberStillClimbingSeesTheirNumbersUnderTheRequirementUnderTheBar()

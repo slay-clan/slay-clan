@@ -23,8 +23,9 @@ public class RankUp
 	/** For the ready box once the points are reached: the same text, or where to ask when there is no button to say it; empty for none. */
 	@Builder.Default
 	String readyNote = "";
-	/** Empty for none. */
-	String stats;
+	/** The bot's own line about the member's progress on the requirement; empty for none. */
+	@Builder.Default
+	String stats = "";
 	/** Null when the member is not ready or the clan config has no link to open. */
 	String buttonLabel;
 	String buttonUrl;
@@ -39,7 +40,7 @@ public class RankUp
 	{
 		String channel = PanelText.trimmed(settings.getRankUpChannel());
 		String note = requirement(PanelText.trimmed(next.getNote()), channel);
-		String stats = note.isEmpty() ? "" : WiseOldManLine.of(next.getWiseOldMan());
+		String stats = note.isEmpty() ? "" : progressLine(next.getWiseOldMan());
 		if (!ready)
 		{
 			return builder().stats(stats).barNote(note).build();
@@ -50,6 +51,11 @@ public class RankUp
 			return builder().ready(true).stats(stats).readyNote(note.isEmpty() ? whereToAsk(channel) + "." : note).build();
 		}
 		return builder().ready(true).stats(stats).readyNote(note).buttonLabel(buttonLabel(channel)).buttonUrl(url).build();
+	}
+
+	private static String progressLine(MemberPanel.WiseOldMan progress)
+	{
+		return progress == null ? "" : PanelText.trimmed(progress.getLine());
 	}
 
 	private static String buttonLabel(String channel)
