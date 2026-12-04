@@ -26,4 +26,7 @@ public class PanelSources
 	@Builder.Default
 	OptionalLong secondsUntilRetry = OptionalLong.empty();
 	Instant now;
+	/** False when the kept posts could not be read, so the panel can say something is missing. */
+	@Builder.Default
+	boolean keptPostsRead = true;
 }

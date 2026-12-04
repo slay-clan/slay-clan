@@ -5,10 +5,9 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BiConsumer;
 import java.util.function.IntFunction;
-import java.util.function.IntPredicate;
-import java.util.function.IntUnaryOperator;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
@@ -16,8 +15,8 @@ import lombok.Value;
 
 /**
  * Pairs the game's "New item added to your collection log" line with the item received around the same tick, so
- * the post carries that item's own id. A lookup by name cannot tell apart log entries that share a name, such as
- * the Graceful hood from Rooftop Agility and from Brimhaven. A line that finds no item of its name within the
+ * the post carries the id the log lists that item under. A lookup by name cannot tell apart log entries that share
+ * a name, such as the Graceful hood from Rooftop Agility and from Brimhaven. A line that finds no item of its name within the
  * window, such as for an item sent straight to the bank, is posted with the id looked up by its name. So is a line
  * whose only same-name item is no log entry, such as a Graceful hood of another colour taken from the bank.
  *
@@ -29,25 +28,23 @@ public class ClogUnlockPairing<A>
 	// Loot and inventory changes reach the plugin on the line's own tick or the one after; a little slack on top
 	public static final int WINDOW_TICKS = 2;
 
-	private final IntUnaryOperator canonical;
 	private final IntFunction<String> nameOf;
-	private final IntPredicate isLogItem;
+	private final IntFunction<OptionalInt> logIdOf;
 	private final ToIntFunction<String> idByName;
 	private final BiConsumer<ClogUnlock, A> post;
 	private final List<Ticked<Integer>> received = new ArrayList<>();
 	private final List<Ticked<Line<A>>> waiting = new ArrayList<>();
 
 	/**
-	 * @param canonical turns a noted or placeholder id into the item's own id, which the log uses
-	 * @param isLogItem whether an item id, as turned by canonical, is an entry in the collection log
+	 * @param logIdOf the id the full log lists a received item under, which can differ from the id received (a noted
+	 *                item, a look-alike the game counts as one slot); empty when the item is no log entry
 	 * @param idByName the fallback lookup, -1 when the name is unknown
 	 */
-	public ClogUnlockPairing(IntUnaryOperator canonical, IntFunction<String> nameOf, IntPredicate isLogItem,
+	public ClogUnlockPairing(IntFunction<String> nameOf, IntFunction<OptionalInt> logIdOf,
 		ToIntFunction<String> idByName, BiConsumer<ClogUnlock, A> post)
 	{
-		this.canonical = canonical;
 		this.nameOf = nameOf;
-		this.isLogItem = isLogItem;
+		this.logIdOf = logIdOf;
 		this.idByName = idByName;
 		this.post = post;
 	}
@@ -100,7 +97,7 @@ public class ClogUnlockPairing<A>
 	// The name is checked first, as the log lookup reads the game cache
 	private boolean isLogEntryNamed(int itemId, String name)
 	{
-		return Names.same(nameOf.apply(itemId), name) && isLogItem.test(canonical.applyAsInt(itemId));
+		return Names.same(nameOf.apply(itemId), name) && logIdOf.apply(itemId).isPresent();
 	}
 
 	private static boolean windowClosed(Ticked<?> entry, int tick)
@@ -110,7 +107,7 @@ public class ClogUnlockPairing<A>
 
 	private void postReceived(Line<A> line, int itemId)
 	{
-		post.accept(new ClogUnlock(line.getName(), canonical.applyAsInt(itemId), ClogUnlock.IdSource.RECEIVED), line.getArrival());
+		post.accept(new ClogUnlock(line.getName(), logIdOf.apply(itemId).orElse(itemId), ClogUnlock.IdSource.RECEIVED), line.getArrival());
 	}
 
 	private void postGuessed(Line<A> line)
