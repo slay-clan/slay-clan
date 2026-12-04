@@ -11,11 +11,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.Value;
+import lombok.extern.slf4j.Slf4j;
 
 /** Everything the three tabs draw, worked out from the bot's answer, the clan config and the game. */
+@Slf4j
 @Value
 public class PanelView
 {
@@ -43,7 +46,12 @@ public class PanelView
 	BiggestDropView biggestDrop;
 	/** Null when the member hid it or the bot is too old to send the ranking. */
 	ClanRankingView clanRanking;
+	boolean complete;
 
+	/**
+	 * The points and the rank are the panel itself, so a failure there fails the whole view. Every other part is
+	 * built on its own and left empty when it breaks, so one unreadable task or event never hides the numbers.
+	 */
 	public static PanelView of(PanelSources sources)
 	{
 		MemberPanel panel = sources.getMember();
@@ -52,24 +60,46 @@ public class PanelView
 		PanelSettings names = clanConfig == null ? PanelSettings.DEFAULTS : clanConfig.getPanel();
 		AccountList accounts = AccountList.of(panel, sources.getLoggedInName(), altRankName(ranks));
 		RankBar rankBar = RankBar.of(panel).orElse(null);
-		Map<String, TaskList.Tier> tiers = tiers(sources);
+		Parts parts = new Parts();
+		Map<String, TaskList.Tier> tiers = tiers(sources, parts);
 		return new PanelView(
 			accounts,
 			Numbers.whole(panel.getPoints().getTotal()),
 			iconTitle(ranks, accounts.getIconRank()),
 			iconTitle(ranks, panel.getRank()),
 			rankBar,
-			RankUp.of(panel, names).orElse(null),
+			parts.built("rank up", null, () -> RankUp.of(panel, names).orElse(null)),
 			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
 			tiers,
-			EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow()),
-			WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry()),
-			StaffDecisions.of(panel.getRecentDecisions()),
+			parts.built("events", List.of(), () -> EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow())),
+			parts.built("your posts", List.of(),
+				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
+			parts.built("recent decisions", null, () -> StaffDecisions.of(panel.getRecentDecisions())),
 			sources.getNotSent(),
-			ClosestToDone.of(tiers),
-			BiggestDropView.of(panel),
-			ClanRankingView.of(panel, sources.isShowClanRanking()));
+			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
+			parts.built("biggest drop", null, () -> BiggestDropView.of(panel)),
+			parts.built("clan ranking", null, () -> ClanRankingView.of(panel, sources.isShowClanRanking())),
+			sources.isKeptPostsRead() && !parts.anyLeftOut);
+	}
+
+	private static class Parts
+	{
+		private boolean anyLeftOut;
+
+		<T> T built(String name, T whenBroken, Supplier<T> part)
+		{
+			try
+			{
+				return part.get();
+			}
+			catch (RuntimeException failure)
+			{
+				log.debug("The side panel leaves out its {}", name, failure);
+				anyLeftOut = true;
+				return whenBroken;
+			}
+		}
 	}
 
 	public Set<String> iconTitles()
@@ -79,14 +109,22 @@ public class PanelView
 			.collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
-	private static Map<String, TaskList.Tier> tiers(PanelSources sources)
+	private static Map<String, TaskList.Tier> tiers(PanelSources sources, Parts parts)
 	{
 		Map<String, TaskList.Tier> tiers = new LinkedHashMap<>();
 		RemoteConfig clanConfig = sources.getClanConfig();
-		if (clanConfig != null)
+		if (clanConfig == null)
 		{
-			TaskList.tiers(clanConfig).forEach(tier ->
-				tiers.put(tier, TaskList.tier(clanConfig, tier, sources.getMember().getDoneTasks(), sources.getGame())));
+			return tiers;
+		}
+		for (String name : parts.built("task tiers", List.<String>of(), () -> TaskList.tiers(clanConfig)))
+		{
+			TaskList.Tier tier = parts.built("tier " + name, null,
+				() -> TaskList.tier(clanConfig, name, sources.getMember().getDoneTasks(), sources.getGame()));
+			if (tier != null)
+			{
+				tiers.put(name, tier);
+			}
 		}
 		return tiers;
 	}

@@ -80,4 +80,37 @@ public class PanelNoticeTest
 		assertEquals("The clan bot could not be reached. The panel tries again by itself.", notice.getText());
 		assertFalse(notice.isNumbersShown());
 	}
+
+	@Test
+	public void numbersThatCouldOnlyPartlyBeDrawnStayWithANoteThatSomethingIsMissing()
+	{
+		PanelNotice notice = PanelNotice.of(PanelSetup.READY, LOADED, true).after(PanelNotice.Drawing.PARTLY);
+
+		assertEquals("Part of the panel could not be shown. The rest is as the clan bot gave it.", notice.getText());
+		assertTrue(notice.isNumbersShown());
+	}
+
+	@Test
+	public void anAnswerThatCouldNotBeDrawnIsNotBlamedOnTheBotBeingUnreachable()
+	{
+		PanelNotice notice = PanelNotice.of(PanelSetup.READY, LOADED, true).after(PanelNotice.Drawing.FAILED);
+
+		assertEquals("The plugin could not show the clan bot's answer. It tries again by itself.", notice.getText());
+	}
+
+	@Test
+	public void aDrawingProblemComesAfterTheNoteThatTheBotCouldNotBeReached()
+	{
+		PanelNotice notice = PanelNotice.of(PanelSetup.READY, PanelFetch.failed(PanelFetch.Outcome.UNAVAILABLE), true).after(PanelNotice.Drawing.PARTLY);
+
+		assertEquals("The clan bot could not be reached. These are the last numbers it gave. Part of the panel could not be shown. The rest is as the clan bot gave it.", notice.getText());
+	}
+
+	@Test
+	public void aDrawingProblemIsNotMentionedWhileNoNumbersAreShown()
+	{
+		PanelNotice notice = PanelNotice.of(PanelSetup.NO_TOKEN, LOADED, true).after(PanelNotice.Drawing.FAILED);
+
+		assertEquals(PanelSetup.NO_TOKEN.getMessage(), notice.getText());
+	}
 }

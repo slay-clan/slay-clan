@@ -13,13 +13,26 @@ public class NotSentPosts
 
 	private final Deque<NotSentPost> newestFirst = new ArrayDeque<>();
 
-	public synchronized void add(String what, NotSentReason reason)
+	/**
+	 * A row already listed moves to the top instead of being listed twice, so the same skip over and over
+	 * never pushes the other rows out.
+	 *
+	 * @return whether the list changed
+	 */
+	public synchronized boolean add(String what, NotSentReason reason)
 	{
-		newestFirst.addFirst(new NotSentPost(what, reason));
+		NotSentPost post = new NotSentPost(what, reason);
+		if (post.equals(newestFirst.peekFirst()))
+		{
+			return false;
+		}
+		newestFirst.remove(post);
+		newestFirst.addFirst(post);
 		while (newestFirst.size() > KEPT)
 		{
 			newestFirst.removeLast();
 		}
+		return true;
 	}
 
 	public synchronized List<NotSentPost> newestFirst()

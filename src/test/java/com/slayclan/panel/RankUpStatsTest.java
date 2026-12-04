@@ -10,45 +10,39 @@ public class RankUpStatsTest
 	private static final PanelSettings SETTINGS = new PanelSettings("Manual", List.of("unique", "none"), "#request-to-rankup", "https://discord.com/channels/1/2");
 
 	@Test
-	public void aRequirementWithWiseOldManNumbersGetsALineWithTheMembersEhbAndEhp()
+	public void theLineTheBotSendsAboutTheMembersProgressIsShownAsWritten()
 	{
-		assertEquals("You have 120 EHB and 300 EHP", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"ehb\":120,\"ehp\":300}"));
+		assertEquals("You have 120 EHB and 300 EHP", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"line\":\"You have 120 EHB and 300 EHP\"}"));
 	}
 
 	@Test
-	public void theNumbersAreRoundedDownAndShownWithThousandsSeparators()
+	public void aLineAboutSomethingThePluginHasNeverHeardOfIsShownAsWritten()
 	{
-		assertEquals("You have 1,234 EHB and 299 EHP", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"ehb\":1234.9,\"ehp\":299.99}"));
+		assertEquals("You have 3 of 5 raid capes", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"line\":\"You have 3 of 5 raid capes\"}"));
 	}
 
 	@Test
-	public void whenWiseOldManKnowsOnlyTheEhbOnlyThatIsShown()
+	public void spacesAroundTheBotsLineAreLeftOut()
 	{
-		assertEquals("You have 120 EHB", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"ehb\":120,\"ehp\":null}"));
+		assertEquals("You have 120 EHB", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"line\":\"  You have 120 EHB \"}"));
 	}
 
 	@Test
-	public void whenWiseOldManKnowsOnlyTheEhpOnlyThatIsShown()
+	public void numbersSentWithoutAFinishedLineAreNotTurnedIntoALineByThePlugin()
 	{
-		assertEquals("You have 300 EHP", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"ehb\":null,\"ehp\":300}"));
+		assertEquals("", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"ehb\":120,\"ehp\":300}"));
 	}
 
 	@Test
-	public void aMemberWithZeroEhbIsToldSoInsteadOfNothing()
+	public void noLineWhenTheBotSendsAnEmptyLine()
 	{
-		assertEquals("You have 0 EHB and 12 EHP", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"ehb\":0,\"ehp\":12.5}"));
+		assertEquals("", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"line\":\"\"}"));
 	}
 
 	@Test
 	public void noLineWhenTheBotCouldNotReadWiseOldMan()
 	{
 		assertEquals("", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "null"));
-	}
-
-	@Test
-	public void noLineWhenBothNumbersAreMissing()
-	{
-		assertEquals("", statsUnderTheBar(PanelJson.RANK_UP_NOTE, "{\"ehb\":null,\"ehp\":null}"));
 	}
 
 	@Test
@@ -60,15 +54,21 @@ public class RankUpStatsTest
 	@Test
 	public void noLineWhenThereIsNoRequirementToShowItUnder()
 	{
-		assertEquals("", statsUnderTheBar("", "{\"ehb\":120,\"ehp\":300}"));
+		assertEquals("", statsUnderTheBar("", "{\"line\":\"You have 120 EHB and 300 EHP\"}"));
 	}
 
 	@Test
 	public void aReadyMemberSeesTheSameLineInTheReadyBox()
 	{
-		MemberPanel panel = PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, "{\"ehb\":120,\"ehp\":300}", true);
+		MemberPanel panel = PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, "{\"line\":\"You have 120 EHB and 300 EHP\"}", true);
 
 		assertEquals("You have 120 EHB and 300 EHP", RankUp.of(panel, SETTINGS).orElseThrow().getStats());
+	}
+
+	@Test
+	public void aRankUpBuiltWithoutALineHasAnEmptyOneForThePanelToSkip()
+	{
+		assertEquals("", RankUp.builder().build().getStats());
 	}
 
 	private static String statsUnderTheBar(String note, String wiseOldMan)

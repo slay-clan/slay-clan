@@ -135,6 +135,8 @@ public class SlayClanPluginFlowTest
 	private static final int BRIMHAVEN_GRACEFUL_HOOD = 30000;
 	private static final int COINS = 995;
 	private static final int GRACEFUL_HOOD_OUTSIDE_THE_LOG = 30010;
+	private static final int MOTHERLODE_PROSPECTOR_HELMET = 12013;
+	private static final int VOLCANIC_PROSPECTOR_HELMET = 29472;
 	private static final byte[] PLAIN_SCREENSHOT = {1};
 
 	@Mock
@@ -529,6 +531,24 @@ public class SlayClanPluginFlowTest
 
 		Map<String, String> fields = postedClogUnlock();
 		assertEquals(String.valueOf(SECOND_MEDALLION_FRAGMENT), fields.get("Item id"));
+		assertEquals("received", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemReceivedUnderALookAlikeIdWithTheIdTheFullLogListsItUnder()
+	{
+		tasks();
+		item(MOTHERLODE_PROSPECTOR_HELMET, "Prospector helmet");
+		item(VOLCANIC_PROSPECTOR_HELMET, "Prospector helmet");
+		new CollectionLogCacheMock(client, itemManager)
+			.logPages(new int[]{MOTHERLODE_PROSPECTOR_HELMET}, new int[]{VOLCANIC_PROSPECTOR_HELMET});
+		inventory();
+
+		inventory(new Item(VOLCANIC_PROSPECTOR_HELMET, 1));
+		chat("New item added to your collection log: <col=ff0000>Prospector helmet</col>");
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(MOTHERLODE_PROSPECTOR_HELMET), fields.get("Item id"));
 		assertEquals("received", fields.get("Item id source"));
 	}
 
@@ -2226,6 +2246,40 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void dropInAnInstanceEnteredPastAClanMemberStandingAtItsEntranceSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		when(worldView.isInstance()).thenReturn(false);
+		gameState(GameState.LOGGED_IN);
+		playersInView.add(clanMate("Raidbuddy"));
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		clanMateLeaves("Raidbuddy");
+		ticks(1);
+
+		loot("Artio", "Voidwaker hilt", 30_000_000L);
+
+		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropAfterDyingAndComingBackToAnInstanceWhereAClanMemberWasSeenLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		clanMateAround("Raidbuddy");
+		clanMateLeaves("Raidbuddy");
+		leaveInstance();
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		ticks(1);
+
+		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
+
+		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
 	public void dropInAnInstanceWhereAPlayerAppearedDuringLoginLeavesOutWhetherClanMembersWereThere()
 	{
 		tasks(dropsFrom500k());
@@ -2331,6 +2385,13 @@ public class SlayClanPluginFlowTest
 		gameState(GameState.LOGGED_IN);
 		whileOutside.run();
 		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		ticks(1);
+	}
+
+	private void leaveInstance()
+	{
+		when(worldView.isInstance()).thenReturn(false);
 		gameState(GameState.LOGGED_IN);
 	}
 

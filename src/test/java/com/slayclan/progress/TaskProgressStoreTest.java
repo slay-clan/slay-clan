@@ -77,6 +77,20 @@ public class TaskProgressStoreTest
 	}
 
 	@Test
+	public void aTaskWhoseLogItemsWereNeverSavedIsNotKnownFromTheCollectionLog()
+	{
+		assertFalse(store.knowsLoggedItems("dust"));
+	}
+
+	@Test
+	public void aTaskSavedWithNoLogItemsIsStillKnownFromTheCollectionLog()
+	{
+		when(configManager.getConfiguration("slayclanmemory", "clog.dust")).thenReturn("");
+
+		assertTrue(store.knowsLoggedItems("dust"));
+	}
+
+	@Test
 	public void readsWhetherTheGamesRecordsWereJudgedPerAccountAndSource()
 	{
 		when(configManager.getConfiguration("slayclanmemory", "gamedata.ca.42")).thenReturn("true");
