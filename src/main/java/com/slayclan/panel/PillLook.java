@@ -10,7 +10,8 @@ enum PillLook
 {
 	LIVE(PanelColors.GOOD_GREEN, PanelColors.GOOD_SOFT),
 	QUIET(PanelColors.MUTED, PanelColors.MUTED_SOFT),
-	WAIT(PanelColors.WAIT_YELLOW, PanelColors.WAIT_SOFT);
+	WAIT(PanelColors.WAIT_YELLOW, PanelColors.WAIT_SOFT),
+	NEEDS_YOU(PanelColors.NEEDS_RED, PanelColors.NEEDS_SOFT);
 
 	private final Color text;
 	private final Color fill;

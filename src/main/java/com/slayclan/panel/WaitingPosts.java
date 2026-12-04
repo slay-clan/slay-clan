@@ -1,11 +1,13 @@
 package com.slayclan.panel;
 
+import com.slayclan.config.DiscordLink;
 import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PostPayload;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.stream.Collectors;
+import lombok.Value;
 
 public final class WaitingPosts
 {
@@ -23,6 +25,22 @@ public final class WaitingPosts
 		return posts.stream()
 			.map(post -> labelled(PanelText.trimmed(post.getKind()), PanelText.trimmed(post.getTitle())))
 			.collect(Collectors.toList());
+	}
+
+	public static List<AnswerInDiscord> inDiscord(List<MemberPanel.AwaitedAnswer> answers)
+	{
+		return answers.stream()
+			.map(answer -> new AnswerInDiscord(labelled(PanelText.trimmed(answer.getKind()), PanelText.trimmed(answer.getTitle())),
+				DiscordLink.checked(answer.getUrl()).orElse(null)))
+			.collect(Collectors.toList());
+	}
+
+	@Value
+	public static class AnswerInDiscord
+	{
+		String label;
+		/** Null when the bot gave no Discord link, so the row opens nothing. */
+		String url;
 	}
 
 	/** Posts the bot could not take yet, which the plugin keeps and sends again. */
