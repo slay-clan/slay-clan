@@ -31,4 +31,13 @@ public class NumbersTest
 		assertEquals("299k", Numbers.compact(299_999));
 		assertEquals("999k", Numbers.compact(999_999));
 	}
+
+	@Test
+	public void valuesFromOneBillionAreShortenedToBillions()
+	{
+		assertEquals("1.1b", Numbers.compact(1_100_000_000L));
+		assertEquals("2b", Numbers.compact(2_000_000_000L));
+		assertEquals("999.99m", Numbers.compact(999_999_999L));
+		assertEquals("1.5b", Numbers.compact(1_500_000_000L));
+	}
 }
