@@ -2,6 +2,7 @@ package com.slayclan.activity;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.runelite.api.Client;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.MenuAction;
@@ -141,8 +142,18 @@ public class CollectionLogCaptureTest
 	{
 		cache.logPages(new int[]{21992});
 
-		assertTrue(capture.isLogItem(21992));
-		assertFalse(capture.isLogItem(995));
+		assertEquals(OptionalInt.of(21992), capture.logIdOf(21992));
+		assertEquals(OptionalInt.empty(), capture.logIdOf(995));
+	}
+
+	@Test
+	public void lookAlikeTheGameCountsAsOneSlotIsListedUnderTheIdTheCapturedLogUses()
+	{
+		cache.logPages(new int[]{12013}, new int[]{29472});
+		cache.item(12013, "Prospector helmet");
+		cache.item(29472, "Prospector helmet");
+
+		assertEquals(OptionalInt.of(12013), capture.logIdOf(29472));
 	}
 
 	@Test
@@ -150,7 +161,7 @@ public class CollectionLogCaptureTest
 	{
 		when(client.getEnum(CollectionLogSlots.COLLECTION_LOG_TABS)).thenThrow(new IllegalStateException("cache"));
 
-		assertFalse(capture.isLogItem(21992));
+		assertEquals(OptionalInt.empty(), capture.logIdOf(21992));
 	}
 
 	@Test
@@ -158,13 +169,13 @@ public class CollectionLogCaptureTest
 	{
 		when(client.getEnum(CollectionLogSlots.COLLECTION_LOG_TABS)).thenThrow(new IllegalStateException("cache"));
 
-		capture.isLogItem(21992);
-		capture.isLogItem(21992);
-		capture.isLogItem(995);
+		capture.logIdOf(21992);
+		capture.logIdOf(21992);
+		capture.logIdOf(995);
 		verify(client, times(1)).getEnum(CollectionLogSlots.COLLECTION_LOG_TABS);
 
 		capture.onLogin();
-		capture.isLogItem(21992);
+		capture.logIdOf(21992);
 		verify(client, times(2)).getEnum(CollectionLogSlots.COLLECTION_LOG_TABS);
 	}
 

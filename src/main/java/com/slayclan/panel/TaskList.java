@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.function.DoubleFunction;
 import java.util.stream.Collectors;
 import lombok.Value;
@@ -51,7 +52,7 @@ public final class TaskList
 		boolean measurable;
 		/** Null when there is nothing to measure or the task is done. */
 		Bar bar;
-		/** Null for a task without a time limit. */
+		/** Null for a task without a time limit, and for one without a trigger, which no stored time can belong to. */
 		Best best;
 	}
 
@@ -242,8 +243,18 @@ public final class TaskList
 			case LOG_SLOTS:
 				return progress(game.getCollectionLogSlots(), goal.getNeed(), Numbers::whole, Numbers.whole(goal.getNeed()) + " slots");
 			default:
-				return progress(Math.min(goal.getNeed(), game.loggedItems(task.getId())), goal.getNeed(), Numbers::whole, Numbers.whole(goal.getNeed()) + " items");
+				return loggedItemsBar(goal.getNeed(), game.loggedItems(task.getId()));
 		}
+	}
+
+	private static Optional<Bar> loggedItemsBar(long need, OptionalInt logged)
+	{
+		if (logged.isEmpty())
+		{
+			return Optional.empty();
+		}
+		long have = Math.min(need, logged.getAsInt());
+		return Optional.of(new Bar(Numbers.fraction(have, need), Numbers.whole(have), Numbers.whole(need) + " items"));
 	}
 
 	private static Optional<Bar> progress(long have, long need, DoubleFunction<String> format, String needText)
@@ -276,6 +287,10 @@ public final class TaskList
 
 	private static Optional<Best> best(TaskDefinition task, GameProgress game)
 	{
+		if (task.getTrigger() == null)
+		{
+			return Optional.empty();
+		}
 		OptionalDouble limit = TimeParser.parseSeconds(task.getMaxTime());
 		if (limit.isEmpty())
 		{

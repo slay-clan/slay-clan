@@ -23,6 +23,7 @@ class ClosestToDone
 		NO_GOALS,
 		NO_STORED_TIME,
 		NO_PROGRESS_KNOWN,
+		ONLY_TIMES_WITHIN_LIMIT,
 		ALL_DONE
 	}
 
@@ -57,8 +58,20 @@ class ClosestToDone
 		{
 			return Optional.of(new Line(row.getName(), row.getBar().getFraction(), row.getBar().getHave(), row.getBar().getNeed()));
 		}
-		return Optional.ofNullable(row.getBest()).filter(best -> best.getFraction() > 0)
+		return Optional.ofNullable(row.getBest()).filter(ClosestToDone::isAStoredTimeStillToBeat)
 			.map(best -> new Line(row.getName(), best.getFraction(), best.getText(), best.getLimitText()));
+	}
+
+	// A stored time within the limit is a run the plugin has posted already or one that can never count, such as
+	// a time from before the season or with a team the task does not allow, so playing on does not move it
+	private static boolean isAStoredTimeStillToBeat(TaskList.Best best)
+	{
+		return best.getFraction() > 0 && !best.isWithinLimit();
+	}
+
+	private static boolean hasAStoredTimeWithinTheLimit(TaskList.Row row)
+	{
+		return row.getBar() == null && row.getBest() != null && row.getBest().isWithinLimit();
 	}
 
 	private static boolean isAGoalStillToDo(TaskList.Row row)
@@ -78,7 +91,12 @@ class ClosestToDone
 		{
 			return Empty.ALL_DONE;
 		}
-		return toDo.stream().allMatch(ClosestToDone::isATimedTaskWithoutAStoredTime) ? Empty.NO_STORED_TIME : Empty.NO_PROGRESS_KNOWN;
+		List<TaskList.Row> open = toDo.stream().filter(row -> !hasAStoredTimeWithinTheLimit(row)).collect(Collectors.toList());
+		if (open.isEmpty())
+		{
+			return Empty.ONLY_TIMES_WITHIN_LIMIT;
+		}
+		return open.stream().allMatch(ClosestToDone::isATimedTaskWithoutAStoredTime) ? Empty.NO_STORED_TIME : Empty.NO_PROGRESS_KNOWN;
 	}
 
 	private static boolean isATimedTaskWithoutAStoredTime(TaskList.Row row)

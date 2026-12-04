@@ -93,7 +93,10 @@ public class GameSide
 		{
 			for (TaskDefinition task : clanConfig.getAllTasks())
 			{
-				loggedItems.put(task.getId(), progressStore.loggedItems(task.getId()).size());
+				if (progressStore.knowsLoggedItems(task.getId()))
+				{
+					loggedItems.put(task.getId(), progressStore.loggedItems(task.getId()).size());
+				}
 			}
 		}
 		GameProgress progress = new GameProgress(experience, client.getVarpValue(VarPlayerID.COLLECTION_COUNT),

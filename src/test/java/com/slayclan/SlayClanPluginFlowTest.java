@@ -131,6 +131,8 @@ public class SlayClanPluginFlowTest
 	private static final int BRIMHAVEN_GRACEFUL_HOOD = 30000;
 	private static final int COINS = 995;
 	private static final int GRACEFUL_HOOD_OUTSIDE_THE_LOG = 30010;
+	private static final int MOTHERLODE_PROSPECTOR_HELMET = 12013;
+	private static final int VOLCANIC_PROSPECTOR_HELMET = 29472;
 	private static final byte[] PLAIN_SCREENSHOT = {1};
 
 	@Mock
@@ -521,6 +523,24 @@ public class SlayClanPluginFlowTest
 
 		Map<String, String> fields = postedClogUnlock();
 		assertEquals(String.valueOf(SECOND_MEDALLION_FRAGMENT), fields.get("Item id"));
+		assertEquals("received", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemReceivedUnderALookAlikeIdWithTheIdTheFullLogListsItUnder()
+	{
+		tasks();
+		item(MOTHERLODE_PROSPECTOR_HELMET, "Prospector helmet");
+		item(VOLCANIC_PROSPECTOR_HELMET, "Prospector helmet");
+		new CollectionLogCacheMock(client, itemManager)
+			.logPages(new int[]{MOTHERLODE_PROSPECTOR_HELMET}, new int[]{VOLCANIC_PROSPECTOR_HELMET});
+		inventory();
+
+		inventory(new Item(VOLCANIC_PROSPECTOR_HELMET, 1));
+		chat("New item added to your collection log: <col=ff0000>Prospector helmet</col>");
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(MOTHERLODE_PROSPECTOR_HELMET), fields.get("Item id"));
 		assertEquals("received", fields.get("Item id source"));
 	}
 
