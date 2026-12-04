@@ -34,12 +34,13 @@ public class ActivityFormatter
 		this.gson = gson;
 	}
 
-	public PostPayload clogEvent(String account, String item, int itemId, int quantity, int logSlots, Instant at)
+	public PostPayload clogEvent(String account, ClogUnlock unlock, int logSlots, Instant at)
 	{
 		Map<String, String> fields = new LinkedHashMap<>();
-		fields.put("Item", item);
-		fields.put("Item id", String.valueOf(itemId));
-		fields.put("Quantity", String.valueOf(quantity));
+		fields.put("Item", unlock.getName());
+		fields.put("Item id", String.valueOf(unlock.getItemId()));
+		fields.put("Item id source", unlock.getIdSource().fieldValue());
+		fields.put("Quantity", "1");
 		fields.put("Log slots", String.valueOf(logSlots));
 		return MessageFormatter.payload(PostKind.CLOG, account, fields, at);
 	}

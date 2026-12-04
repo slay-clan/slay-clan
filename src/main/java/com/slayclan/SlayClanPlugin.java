@@ -8,6 +8,10 @@ import com.slayclan.activity.CollectionLogCapture;
 import com.slayclan.activity.CollectionLogReader;
 import com.slayclan.activity.CombatAchievementReader;
 import com.slayclan.activity.DeliveredSnapshots;
+import com.slayclan.activity.ClogLineArrival;
+import com.slayclan.activity.ClogUnlock;
+import com.slayclan.activity.ClogUnlockPairing;
+import com.slayclan.activity.InventoryGains;
 import com.slayclan.activity.ItemNameIndex;
 import com.slayclan.activity.CapturedLog;
 import com.slayclan.activity.OwnedItem;
@@ -262,6 +266,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private ScaleBestStore scaleBestStore;
 	private ToaTotalBestStore toaTotalBestStore;
 	private ItemNameIndex itemNameIndex;
+	private InventoryGains inventoryGains;
+	private ClogUnlockPairing<ClogLineArrival> clogUnlockPairing;
 	private boolean statusCheckPending;
 	private boolean caSnapshotPending;
 	private boolean pbSnapshotPending;
@@ -299,6 +305,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		scaleBestStore = new ScaleBestStore(configManager);
 		toaTotalBestStore = new ToaTotalBestStore(configManager);
 		itemNameIndex = new ItemNameIndex(client);
+		inventoryGains = new InventoryGains();
+		clogUnlockPairing = new ClogUnlockPairing<>(id -> itemManager.getItemComposition(id).getName(),
+			id -> collectionLogCapture.logIdOf(itemManager.canonicalize(id)), this::itemId, this::reportCollectionLogItem);
 		activityReporter = new ActivityReporter(activityFormatter, botClient, pendingPostStore, keptScreenshots, deliveredSnapshots, this, executor);
 		executor.execute(() -> keptScreenshots.prune(Instant.now()));
 		forgetTheRetiredDiscordNameSetting();
@@ -335,6 +344,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh = null;
 		}
 		sidePanel.shutDown();
+		clogUnlockPairing.flush();
 		botClient.cancelRetries();
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);
@@ -428,9 +438,15 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		switch (event.getGameState())
 		{
 			case LOGGING_IN:
+				loginPending = true;
+				break;
 			case HOPPING:
 			case CONNECTION_LOST:
 				loginPending = true;
+				onSessionEnd();
+				break;
+			case LOGIN_SCREEN:
+				onSessionEnd();
 				break;
 			case LOGGED_IN:
 				if (loginPending)
@@ -442,6 +458,12 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			default:
 				break;
 		}
+	}
+
+	private void onSessionEnd()
+	{
+		clogUnlockPairing.flush();
+		inventoryGains = new InventoryGains();
 	}
 
 	private void onLogin()
@@ -464,6 +486,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		caJudgementPending = false;
 		pbJudgementPending = false;
 		collectionLogCapture.onLogin();
+		clogUnlockPairing.flush();
 		clogSettingCheckPending = true;
 		thresholdCheckPending = true;
 		setupWarningPending = true;
@@ -482,7 +505,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		if (event.getContainerId() == InventoryID.INV)
 		{
 			thresholdCheckPending = true;
-			contractTracker.onInventory(itemCounts(event.getItemContainer()), client.getTickCount());
+			int tick = client.getTickCount();
+			contractTracker.onInventory(itemCounts(event.getItemContainer()), tick);
+			Optional.ofNullable(event.getItemContainer())
+				.map(inventory -> inventoryGains.gained(inventory.getItems()))
+				.ifPresent(gained -> gained.forEach(id -> clogUnlockPairing.onReceived(id, tick)));
 		}
 	}
 
@@ -592,7 +619,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		raidTrigger.filter(this::knowsCoxTeamSize).ifPresent(trigger -> coxTeamSizeUntilLeft = lastRaidTeamSize);
 		Optional<String> clogItem = collectionLogDetector.detect(message);
 		clogItem.ifPresent(this::handleCollectionLog);
-		clogItem.ifPresent(this::reportCollectionLogItem);
+		clogItem.ifPresent(item -> clogUnlockPairing.onUnlock(item, tick, clogLineArrival()));
 		personalBestDetector.detect(message).ifPresent(best -> recentPersonalBests.add(new TickedPersonalBest(best, tick)));
 		Optional<CombatAchievement> achievement = combatAchievementDetector.detect(message);
 		achievement.ifPresent(found ->
@@ -675,6 +702,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 		int tick = client.getTickCount();
 		gameViewWatch.onTick(tick);
+		clogUnlockPairing.onTick(tick);
 		if (thresholdCheckDue(tick))
 		{
 			thresholdCheckPending = false;
@@ -955,14 +983,19 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		return new BotTarget(botUrl(), clanToken());
 	}
 
-	private void reportCollectionLogItem(String item)
+	private ClogLineArrival clogLineArrival()
+	{
+		return new ClogLineArrival(playingAccount(), Instant.now(), client.getVarpValue(VarPlayerID.COLLECTION_COUNT));
+	}
+
+	private void reportCollectionLogItem(ClogUnlock unlock, ClogLineArrival arrival)
 	{
 		BotTarget target = target();
 		if (target == null)
 		{
 			return;
 		}
-		activityReporter.reportClog(target, playingAccount(), item, itemId(item), 1, client.getVarpValue(VarPlayerID.COLLECTION_COUNT));
+		activityReporter.reportClog(target, unlock, arrival);
 	}
 
 	private void reportCombatAchievement(CombatAchievement achievement)
@@ -1182,6 +1215,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onLootReceived(LootReceived event)
 	{
+		int tick = client.getTickCount();
+		event.getItems().forEach(item -> clogUnlockPairing.onReceived(item.getId(), tick));
 		if (event.getType() == LootRecordType.PLAYER || PVP_LOOT_CHEST.equals(event.getName()))
 		{
 			log.debug("Ignoring PvP loot from {}", event.getName());
