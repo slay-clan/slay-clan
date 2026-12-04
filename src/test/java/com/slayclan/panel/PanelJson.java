@@ -32,7 +32,7 @@ final class PanelJson
 
 	static final String RANK_UP_NOTE = "Also needs 150 EHB or 450 EHP";
 
-	/** The next rank with an extra requirement and the Wise Old Man numbers as JSON (null for a bot that sends none); reached puts the points over the requirement. */
+	/** The next rank with an extra requirement and what the bot sends about Wise Old Man as JSON (null for a bot that sends none); reached puts the points over the requirement. */
 	static MemberPanel withRankUp(String note, String wiseOldManJson, boolean reached)
 	{
 		String nextRank = "\"nextRank\":{\"name\":\"Legend\",\"points\":10000,\"pointsToGo\":" + (reached ? "0" : "193")

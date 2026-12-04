@@ -267,7 +267,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final TaskMatcher taskMatcher = new TaskMatcher();
 	private final GameDataTaskEvaluator gameDataTaskEvaluator = new GameDataTaskEvaluator(taskMatcher, timedTaskFilter);
 	private final ClanMembershipChecker membershipChecker = new ClanMembershipChecker();
-	private final ClanInInstance clanInInstance = new ClanInInstance();
+	private final ClanInInstance clanInInstance = new ClanInInstance(() -> remoteConfigService.current());
 	private final MessageFormatter messageFormatter = new MessageFormatter();
 	private final LootRouter lootRouter = new LootRouter();
 	private final CollectionLogDetector collectionLogDetector = new CollectionLogDetector();
@@ -310,6 +310,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private boolean caJudgementPending;
 	private boolean pbJudgementPending;
 	private final AtomicBoolean clanConfigChanged = new AtomicBoolean();
+	// RuneLite's search only knows tradeable items, which a finished item made from pieces always is
+	private final FinishedItemLookup finishedItems = new FinishedItemLookup(term -> itemManager.search(term));
 	private boolean clogSettingCheckPending;
 	private boolean setupWarningPending;
 	private boolean thresholdCheckPending;
@@ -322,7 +324,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		collectionLogReader = new CollectionLogReader(client);
 		collectionLogCapture = new CollectionLogCapture(client, itemManager, this::canPostForClan);
 		gameViewWatch = new GameViewWatch(this::welcomeScreenOpen);
-		clanInInstance.forget();
+		clanInInstance.forget(Instant.now());
 		personalBestReader = new PersonalBestReader(configManager);
 		activityFormatter = new ActivityFormatter(gson);
 		deliveredSnapshots = new DeliveredSnapshots(configManager);
@@ -330,8 +332,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		toaTotalBestStore = new ToaTotalBestStore(configManager);
 		itemNameIndex = new ItemNameIndex(client);
 		inventoryGains = new InventoryGains();
-		clogUnlockPairing = new ClogUnlockPairing<>(itemManager::canonicalize, id -> itemManager.getItemComposition(id).getName(),
-			collectionLogCapture::isLogItem, this::itemId, this::reportCollectionLogItem);
+		clogUnlockPairing = new ClogUnlockPairing<>(id -> itemManager.getItemComposition(id).getName(),
+			id -> collectionLogCapture.logIdOf(itemManager.canonicalize(id)), this::itemId, this::reportCollectionLogItem);
 		activityReporter = new ActivityReporter(activityFormatter, botClient, pendingPostStore, keptScreenshots, deliveredSnapshots, this, executor);
 		executor.execute(() -> keptScreenshots.prune(Instant.now()));
 		forgetTheRetiredDiscordNameSetting();
@@ -469,7 +471,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				loginPending = true;
 				break;
 			case HOPPING:
-				clanInInstance.forget();
+				clanInInstance.forget(Instant.now());
 				loginPending = true;
 				onSessionEnd();
 				break;
@@ -478,15 +480,12 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				onSessionEnd();
 				break;
 			case LOGIN_SCREEN:
-				clanInInstance.forget();
+				clanInInstance.forget(Instant.now());
 				onSessionEnd();
 				notSent.forget();
 				break;
 			case LOGGED_IN:
-				if (clanInInstance.onInstanceState(client.getTopLevelWorldView().isInstance()))
-				{
-					seePlayersAlreadyInInstance();
-				}
+				clanInInstance.onInstanceState(client.getTopLevelWorldView().isInstance(), Instant.now());
 				if (loginPending)
 				{
 					loginPending = false;
@@ -848,6 +847,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		if (clanInInstance.onTick())
+		{
+			seePlayersAlreadyInInstance();
+		}
 		readTradeConfirmScreen();
 		if (clogSettingCheckPending)
 		{
@@ -1902,10 +1905,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			dropped.isStackable());
 	}
 
-	// RuneLite's search only knows tradeable items, which a finished item made from pieces always is
 	private long gePriceOfItemNamed(String name)
 	{
-		OptionalInt id = FinishedItemLookup.idOf(name, itemManager.search(name));
+		OptionalInt id = finishedItems.idOf(name);
 		return id.isPresent() ? geGuidePrice(id.getAsInt()) : 0;
 	}
 

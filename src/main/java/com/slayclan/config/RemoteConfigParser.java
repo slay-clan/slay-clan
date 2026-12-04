@@ -90,6 +90,7 @@ public class RemoteConfigParser
 		config.setIgnoredContent(strings(root.get("ignoredContent")));
 		config.setPbSeasonStart(string(root, "pbSeasonStart"));
 		config.setBuyIns(buyIns(root.get("buyIns")));
+		config.setSameFightMinutes(sameFightMinutes(root.get("sameFightMinutes")));
 		return config;
 	}
 
@@ -371,6 +372,25 @@ public class RemoteConfigParser
 	{
 		JsonElement value = fields.get(ORDER);
 		return value != null && !isWholeNumber(value);
+	}
+
+	/**
+	 * Zero or less would switch the rule off and let a return after a death count as on the member's own, so it
+	 * reads as a mistake like any other unusable value.
+	 */
+	private static int sameFightMinutes(JsonElement value)
+	{
+		if (!isWrittenAsAWholeNumber(value))
+		{
+			return RemoteConfig.DEFAULT_SAME_FIGHT_MINUTES;
+		}
+		int minutes = Integer.parseInt(value.getAsString());
+		return minutes > 0 ? minutes : RemoteConfig.DEFAULT_SAME_FIGHT_MINUTES;
+	}
+
+	private static boolean isWrittenAsAWholeNumber(JsonElement value)
+	{
+		return value != null && isWholeNumber(value);
 	}
 
 	private static boolean isWholeNumber(JsonElement value)
