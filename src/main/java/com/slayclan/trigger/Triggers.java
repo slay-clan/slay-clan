@@ -34,6 +34,10 @@ public final class Triggers
 
 	public static List<String> alternatives(String taskTrigger)
 	{
+		if (taskTrigger == null)
+		{
+			return List.of();
+		}
 		return Arrays.stream(taskTrigger.split(ALTERNATIVE_SEPARATOR)).map(String::trim).collect(Collectors.toList());
 	}
 
@@ -43,7 +47,7 @@ public final class Triggers
 	 */
 	public static boolean isDetectable(String taskTrigger)
 	{
-		return taskTrigger != null && alternatives(taskTrigger).stream().anyMatch(Triggers::isDetectableAlternative);
+		return alternatives(taskTrigger).stream().anyMatch(Triggers::isDetectableAlternative);
 	}
 
 	private static boolean isDetectableAlternative(String alternative)
