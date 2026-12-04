@@ -47,7 +47,7 @@ Plugin Hub release (runelite/plugin-hub#19662). Covers everything on main up to 
 - The bot address is a plugin setting and posts are never sent anywhere else
 - Raid and boss task posts name the clan members in the team and every group task is clan only
 - One-time collection log tasks are judged on the whole log when it is opened, and single item tasks name the item
-- Members enter their Discord username instead of their nickname, and posts carry the in game name too
+- Posts carry the in game name of the account that made them
 
 ### Changed
 
