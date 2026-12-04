@@ -14,6 +14,11 @@ final class PanelTexts
 	{
 	}
 
+	static boolean startsWith(String text, String prefix)
+	{
+		return text != null && text.startsWith(prefix);
+	}
+
 	/** Labels, buttons and text areas, hidden ones included. */
 	static List<String> of(Container container)
 	{
