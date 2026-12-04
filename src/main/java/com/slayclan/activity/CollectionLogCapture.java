@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BooleanSupplier;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
@@ -62,13 +63,15 @@ public class CollectionLogCapture
 	}
 
 	/**
-	 * Whether the id is an entry of the collection log, obtained or not, as the game cache lists every page with all
-	 * its items. False while the cache cannot be read, since then no id can be confirmed.
+	 * The id the full log lists the item under, which differs from the item's own id for look-alikes the game counts
+	 * as one slot. Empty for an item that is no entry of the log, obtained or not, and while the cache cannot be read,
+	 * since then no id can be confirmed.
 	 */
-	public boolean isLogItem(int itemId)
+	public OptionalInt logIdOf(int itemId)
 	{
 		CollectionLogSlots slots = slotTable();
-		return slots.isKnown() && slots.slotOf(itemId) != null;
+		Integer slot = slots.isKnown() ? slots.slotOf(itemId) : null;
+		return slot == null ? OptionalInt.empty() : OptionalInt.of(slot);
 	}
 
 	/**
