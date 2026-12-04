@@ -1,6 +1,8 @@
 package com.slayclan.panel;
 
 import com.slayclan.SlayClanConfig;
+import com.slayclan.buyin.UnansweredTrade;
+import com.slayclan.buyin.WaitingTrades;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.notsent.NotSentPost;
 import java.awt.image.BufferedImage;
@@ -10,6 +12,7 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javax.inject.Inject;
@@ -77,6 +80,10 @@ public class SidePanel
 	private int drawing;
 	private PanelFetch latest;
 	private MemberPanel numbers;
+	private WaitingTrades unansweredTrades = WaitingTrades.NONE;
+	private Consumer<UnansweredTrade> answerTrade = trade ->
+	{
+	};
 	// Null while the panel shows no numbers. An equal view is not drawn again, which would drop focus, tooltips and clicks
 	private PanelView shownView;
 	private PanelNotice.Drawing lastDrawing = PanelNotice.Drawing.WHOLE;
@@ -225,6 +232,7 @@ public class SidePanel
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navigationButton);
+		panel.showUnansweredTrades(unansweredTrades, answerTrade);
 		draw();
 	}
 
@@ -271,6 +279,17 @@ public class SidePanel
 		else
 		{
 			draw();
+		}
+	}
+
+	/** Called on the Swing thread whenever a trade starts or stops waiting for a buy-in answer. */
+	public void unansweredTradesChanged(WaitingTrades trades, Consumer<UnansweredTrade> answer)
+	{
+		unansweredTrades = trades;
+		answerTrade = answer;
+		if (panel != null)
+		{
+			panel.showUnansweredTrades(trades, answer);
 		}
 	}
 

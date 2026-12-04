@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import static com.slayclan.config.Text.isBlank;
+import com.slayclan.buyin.BuyInSettings;
 import com.slayclan.task.Names;
 import com.slayclan.trigger.Triggers;
 import java.util.ArrayList;
@@ -41,6 +42,7 @@ public class RemoteConfigParser
 	private static final String ONCE = "once";
 	private static final List<String> PIECE_FIELDS = List.of("valueOf", "pieces");
 	private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d{1,9}");
+	private static final Pattern GP_AMOUNT = Pattern.compile("\\d{1,13}");
 
 	private final Gson gson;
 
@@ -87,6 +89,7 @@ public class RemoteConfigParser
 		config.setPieceDrops(pieceDrops(root.get("pieceDrops"), everyTask));
 		config.setIgnoredContent(strings(root.get("ignoredContent")));
 		config.setPbSeasonStart(string(root, "pbSeasonStart"));
+		config.setBuyIns(buyIns(root.get("buyIns")));
 		config.setSameFightMinutes(sameFightMinutes(root.get("sameFightMinutes")));
 		return config;
 	}
@@ -547,6 +550,32 @@ public class RemoteConfigParser
 		}
 		log.debug("Clan config: rankUpUrl left out, it is not a plain https link to Discord");
 		return fallback;
+	}
+
+	/**
+	 * Buy-ins only add a question after a trade, so a mistake in them switches buy-ins off or asks about every
+	 * trade instead of rejecting the config.
+	 */
+	private static BuyInSettings buyIns(JsonElement element)
+	{
+		if (!isObject(element))
+		{
+			return BuyInSettings.OFF;
+		}
+		JsonObject written = element.getAsJsonObject();
+		JsonElement ranks = written.get("ranks");
+		List<String> ranksThatLog = isList(ranks) ? textEntries(ranks.getAsJsonArray()) : List.of();
+		return new BuyInSettings(ranksThatLog, gpOrZero(written.get("minimum")));
+	}
+
+	private static long gpOrZero(JsonElement value)
+	{
+		return isGpAmount(value) ? Long.parseLong(value.getAsString()) : 0;
+	}
+
+	private static boolean isGpAmount(JsonElement value)
+	{
+		return value != null && value.isJsonPrimitive() && GP_AMOUNT.matcher(value.getAsString()).matches();
 	}
 
 	private static List<String> textEntries(JsonArray entries)

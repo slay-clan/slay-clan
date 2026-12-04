@@ -2,6 +2,7 @@
   "clanName": "Slay Clan",
   "ignoredContent": [],
   "pbSeasonStart": "2026-11-17",
+  "buyIns": { "ranks": [], "minimum": 10000000 },
   "tasks": {
     "Social": [
       { "id": "trial-by-fire", "name": "Trial by Fire", "description": "Obtain your first Fire Cape", "order": 1, "trigger": "CLOG", "points": 20, "once": true, "items": ["Fire cape"] },

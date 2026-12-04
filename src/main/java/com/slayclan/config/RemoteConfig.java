@@ -1,5 +1,6 @@
 package com.slayclan.config;
 
+import com.slayclan.buyin.BuyInSettings;
 import com.slayclan.task.Names;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,7 @@ public class RemoteConfig
 	private List<TaskDefinition> pieceDrops = List.of();
 	private List<String> ignoredContent;
 	private String pbSeasonStart;
+	private BuyInSettings buyIns = BuyInSettings.OFF;
 	/** Counted from leaving an instance where a clan member was seen. */
 	private int sameFightMinutes = DEFAULT_SAME_FIGHT_MINUTES;
 
