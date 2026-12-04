@@ -20,8 +20,10 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /**
- * Asks the bot which events collect buy-ins right now. Any failure means no events, so a bot from before
- * buy-ins, or one that cannot be reached, never makes the plugin ask. The token is never logged.
+ * Asks the bot which events collect buy-ins right now. A bot that cannot be reached, answers with an error or
+ * is from before buy-ins gives an empty answer, which is not the same as a bot saying that no event is open: a
+ * trade kept from earlier must not be dismissed as "no buy-in" only because the bot was away. The token is
+ * never logged.
  */
 @Slf4j
 @Singleton
@@ -42,13 +44,13 @@ public class BuyInEventsClient
 		this.gson = gson;
 	}
 
-	public CompletableFuture<List<BuyInEvent>> openEvents(BotTarget target)
+	public CompletableFuture<Optional<List<BuyInEvent>>> openEvents(BotTarget target)
 	{
-		CompletableFuture<List<BuyInEvent>> result = new CompletableFuture<>();
+		CompletableFuture<Optional<List<BuyInEvent>>> result = new CompletableFuture<>();
 		Optional<Request> request = requestFor(target);
 		if (request.isEmpty())
 		{
-			result.complete(List.of());
+			result.complete(Optional.empty());
 			return result;
 		}
 		httpClient.newCall(request.get()).enqueue(new Callback()
@@ -57,7 +59,7 @@ public class BuyInEventsClient
 			public void onFailure(Call call, IOException e)
 			{
 				log.debug("The clan bot could not be reached for the buy-in events", e);
-				result.complete(List.of());
+				result.complete(Optional.empty());
 			}
 
 			@Override
@@ -70,7 +72,7 @@ public class BuyInEventsClient
 				catch (IOException | RuntimeException unreadable)
 				{
 					log.debug("The clan bot's buy-in events could not be read ({})", unreadable.getClass().getSimpleName());
-					result.complete(List.of());
+					result.complete(Optional.empty());
 				}
 			}
 		});
@@ -96,15 +98,15 @@ public class BuyInEventsClient
 		}
 	}
 
-	private List<BuyInEvent> read(Response response) throws IOException
+	private Optional<List<BuyInEvent>> read(Response response) throws IOException
 	{
 		if (!isAnswerWithBody(response))
 		{
 			log.debug("The clan bot answered {} to the buy-in events", response.code());
-			return List.of();
+			return Optional.empty();
 		}
 		Reply reply = gson.fromJson(response.peekBody(MAX_BODY_BYTES).string(), Reply.class);
-		return reply == null ? List.of() : reply.usableEvents();
+		return Optional.ofNullable(reply).map(Reply::usableEvents);
 	}
 
 	private static boolean isAnswerWithBody(Response response)

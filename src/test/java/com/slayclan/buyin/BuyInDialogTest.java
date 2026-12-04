@@ -16,7 +16,7 @@ public class BuyInDialogTest
 {
 	private static final BuyInEvent HTML_TITLE = new BuyInEvent("100", "<html><b>Sweatfest");
 
-	private final Container content = BuyInDialog.content(trade(), answer ->
+	private final Container content = BuyInDialog.content(question(List.of(HTML_TITLE)), answer ->
 	{
 	});
 
@@ -30,6 +30,24 @@ public class BuyInDialogTest
 	public void anEventTitleWrittenAsHtmlIsShownAsPlainText()
 	{
 		assertEquals(List.of(true, true, true), htmlDisabledOf(textParts(content)));
+	}
+
+	@Test
+	public void aQuestionAskedWhileNoEventTakesBuyInsSaysSoAndOnlyOffersNo()
+	{
+		Container noEvents = BuyInDialog.content(question(List.of()), answer ->
+		{
+		});
+
+		assertEquals(List.of("No, not a buy-in"), textsOf(partsOf(noEvents, AbstractButton.class)));
+		assertEquals(BuyInDialog.NO_EVENTS, ((JLabel) partsOf(noEvents, JLabel.class).get(1)).getText());
+	}
+
+	private static List<String> textsOf(List<JComponent> buttons)
+	{
+		List<String> texts = new ArrayList<>();
+		buttons.forEach(button -> texts.add(((AbstractButton) button).getText()));
+		return texts;
 	}
 
 	static List<JComponent> textParts(Container container)
@@ -70,9 +88,9 @@ public class BuyInDialogTest
 		return found;
 	}
 
-	private static UnansweredTrade trade()
+	private static BuyInQuestion question(List<BuyInEvent> events)
 	{
-		BuyInTrade trade = new BuyInTrade(new CompletedTrade("<html>Muse", 100_000_000), false, new Account("Xalchs", 7L), null);
-		return new UnansweredTrade(trade, BuyInChoices.of("Muse", false, List.of(HTML_TITLE)), Instant.EPOCH);
+		BuyInTrade trade = new BuyInTrade(new CompletedTrade("<html>Muse", 100_000_000), false, new Account("Xalchs", 7L));
+		return new BuyInQuestion(new UnansweredTrade(trade, Instant.EPOCH), BuyInChoices.of("Muse", false, events));
 	}
 }

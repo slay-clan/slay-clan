@@ -1,10 +1,12 @@
 package com.slayclan.buyin;
 
+import com.slayclan.activity.Account;
 import com.slayclan.discord.PostKind;
 import com.slayclan.discord.PostPayload;
 import java.time.Instant;
 import java.util.Map;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import org.junit.Test;
 
 public class BuyInPostsTest
@@ -35,6 +37,37 @@ public class BuyInPostsTest
 	private static PostPayload post(BuyInChoice.Kind kind)
 	{
 		BuyInChoice choice = new BuyInChoice(SWEATFEST, kind, "Sweatfest");
-		return BuyInPosts.payload("Xalchs", new CompletedTrade("Muse", 100_000_000), choice, AT);
+		return BuyInPosts.payload(tradeAt(AT), choice);
+	}
+
+	private static UnansweredTrade tradeAt(Instant at)
+	{
+		return new UnansweredTrade(new BuyInTrade(new CompletedTrade("Muse", 100_000_000), false, new Account("Xalchs", 7L)), at);
+	}
+
+	@Test
+	public void aBuyInSaysWhenTheTradeWasMade()
+	{
+		assertEquals("2026-12-03T12:00:00Z", post(BuyInChoice.Kind.BUY_IN).getAt());
+	}
+
+	@Test
+	public void aSecondAnswerToTheSameTradeIsRecognisedByTheBotAsTheSameBuyIn()
+	{
+		assertEquals(post(BuyInChoice.Kind.BUY_IN).getNonce(), post(BuyInChoice.Kind.PASSED_ON).getNonce());
+	}
+
+	@Test
+	public void twoTradesOfTheSameAmountWithTheSameMemberAreTwoBuyIns()
+	{
+		BuyInChoice choice = new BuyInChoice(SWEATFEST, BuyInChoice.Kind.BUY_IN, "Sweatfest");
+
+		assertNotEquals(post(BuyInChoice.Kind.BUY_IN).getNonce(), BuyInPosts.payload(tradeAt(AT.plusSeconds(30)), choice).getNonce());
+	}
+
+	@Test
+	public void theIdOfABuyInIsSixteenHexCharactersLikeEveryPost()
+	{
+		assertEquals(true, post(BuyInChoice.Kind.BUY_IN).getNonce().matches("[0-9a-f]{16}"));
 	}
 }

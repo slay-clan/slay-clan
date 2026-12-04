@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import com.slayclan.SlayClanConfig;
 import com.slayclan.buyin.UnansweredTrade;
+import com.slayclan.buyin.WaitingTrades;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.notsent.NotSentPost;
 import java.awt.image.BufferedImage;
@@ -79,7 +80,7 @@ public class SidePanel
 	private int drawing;
 	private PanelFetch latest;
 	private MemberPanel numbers;
-	private List<UnansweredTrade> unansweredTrades = List.of();
+	private WaitingTrades unansweredTrades = WaitingTrades.NONE;
 	private Consumer<UnansweredTrade> answerTrade = trade ->
 	{
 	};
@@ -278,7 +279,7 @@ public class SidePanel
 	}
 
 	/** Called on the Swing thread whenever a trade starts or stops waiting for a buy-in answer. */
-	public void unansweredTradesChanged(List<UnansweredTrade> trades, Consumer<UnansweredTrade> answer)
+	public void unansweredTradesChanged(WaitingTrades trades, Consumer<UnansweredTrade> answer)
 	{
 		unansweredTrades = trades;
 		answerTrade = answer;

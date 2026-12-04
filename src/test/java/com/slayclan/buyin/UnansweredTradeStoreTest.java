@@ -10,7 +10,6 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import net.runelite.client.config.ConfigManager;
 import static org.junit.Assert.assertEquals;
 import org.junit.Before;
@@ -25,7 +24,6 @@ import static org.mockito.Mockito.when;
 public class UnansweredTradeStoreTest
 {
 	private static final Instant NOW = Instant.parse("2026-12-04T12:00:00Z");
-	private static final BuyInEvent SWEATFEST = new BuyInEvent("100", "Sweatfest");
 
 	private final ConfigManager configManager = mock(ConfigManager.class);
 	private final Map<String, String> settings = new HashMap<>();
@@ -40,11 +38,20 @@ public class UnansweredTradeStoreTest
 	}
 
 	@Test
-	public void aKeptTradeComesBackWithWhoGaveHowMuchAndItsChoicesAfterARestart()
+	public void aKeptTradeComesBackAsItWasAfterARestart()
 	{
 		store.keep(List.of(tradeFrom(NOW)));
 
-		assertEquals(List.of("Muse gave you 100m: Buy-ins Muse was holding: Sweatfest|Muse's own buy-in: Sweatfest"), shown(store.restore()));
+		assertEquals(List.of(tradeFrom(NOW)), store.restore());
+	}
+
+	@Test
+	public void onlyTheTradeItselfIsKeptInTheProfile()
+	{
+		store.keep(List.of(tradeFrom(NOW)));
+
+		assertEquals("[{\"partner\":\"Muse\",\"gp\":100000000,\"partnerHoldsBuyIns\":true,\"account\":\"Xalchs\",\"accountHash\":7,\"atMillis\":" + NOW.toEpochMilli() + "}]",
+			settings.get(UnansweredTradeStore.KEY));
 	}
 
 	@Test
@@ -81,15 +88,7 @@ public class UnansweredTradeStoreTest
 
 	private static UnansweredTrade tradeFrom(Instant at)
 	{
-		BuyInTrade trade = new BuyInTrade(new CompletedTrade("Muse", 100_000_000), true, new Account("Xalchs", 7L), null);
-		return new UnansweredTrade(trade, BuyInChoices.of("Muse", true, List.of(SWEATFEST)), at);
-	}
-
-	private static List<String> shown(List<UnansweredTrade> trades)
-	{
-		return trades.stream()
-			.map(trade -> trade.getTrade().getTrade().gaveYou() + ": "
-				+ trade.getChoices().stream().map(BuyInChoice::getLabel).collect(Collectors.joining("|")))
-			.collect(Collectors.toList());
+		BuyInTrade trade = new BuyInTrade(new CompletedTrade("Muse", 100_000_000), true, new Account("Xalchs", 7L));
+		return new UnansweredTrade(trade, at);
 	}
 }

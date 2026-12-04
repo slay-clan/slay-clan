@@ -9,8 +9,8 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import com.slayclan.buyin.UnansweredTrade;
+import com.slayclan.buyin.WaitingTrades;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -142,16 +142,16 @@ class SlayClanPanel extends PluginPanel
 	}
 
 	/** Right under the header, so a trade waiting for an answer is seen whichever tab is open. */
-	void showUnansweredTrades(List<UnansweredTrade> trades, Consumer<UnansweredTrade> answer)
+	void showUnansweredTrades(WaitingTrades waiting, Consumer<UnansweredTrade> answer)
 	{
 		if (unansweredTrades != null)
 		{
 			fixedTop.remove(unansweredTrades);
 			unansweredTrades = null;
 		}
-		if (!trades.isEmpty())
+		if (!waiting.getTrades().isEmpty())
 		{
-			unansweredTrades = UnansweredTradesBox.of(trades, answer);
+			unansweredTrades = UnansweredTradesBox.of(waiting, answer);
 			fixedTop.add(unansweredTrades, NOTICE_POSITION);
 		}
 		revalidate();

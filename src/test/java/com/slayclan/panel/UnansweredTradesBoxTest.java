@@ -1,11 +1,10 @@
 package com.slayclan.panel;
 
 import com.slayclan.activity.Account;
-import com.slayclan.buyin.BuyInChoices;
-import com.slayclan.buyin.BuyInEvent;
 import com.slayclan.buyin.BuyInTrade;
 import com.slayclan.buyin.CompletedTrade;
 import com.slayclan.buyin.UnansweredTrade;
+import com.slayclan.buyin.WaitingTrades;
 import java.awt.Component;
 import java.awt.Container;
 import java.time.Instant;
@@ -20,11 +19,21 @@ public class UnansweredTradesBoxTest
 	@Test
 	public void aTradePartnerWhoseNameLooksLikeHtmlIsShownAsPlainText()
 	{
-		JPanel box = UnansweredTradesBox.of(List.of(tradeFrom("<html><u>Muse")), trade ->
+		JPanel box = UnansweredTradesBox.of(new WaitingTrades(List.of(tradeFrom("<html><u>Muse")), null), trade ->
 		{
 		});
 
 		assertEquals(Boolean.TRUE, labelSaying(box, "<html><u>Muse gave you 100m").getClientProperty("html.disable"));
+	}
+
+	@Test
+	public void theReasonAnAnswerWasNotSentIsShownWithTheWaitingTrades()
+	{
+		JPanel box = UnansweredTradesBox.of(new WaitingTrades(List.of(tradeFrom("Muse")), "Not sent: plugin turned off."), trade ->
+		{
+		});
+
+		assertEquals(1, PanelTexts.of(box).stream().filter("Not sent: plugin turned off."::equals).count());
 	}
 
 	private static JLabel labelSaying(Container container, String text)
@@ -49,7 +58,7 @@ public class UnansweredTradesBoxTest
 
 	private static UnansweredTrade tradeFrom(String partner)
 	{
-		BuyInTrade trade = new BuyInTrade(new CompletedTrade(partner, 100_000_000), false, new Account("Xalchs", 7L), null);
-		return new UnansweredTrade(trade, BuyInChoices.of(partner, false, List.of(new BuyInEvent("100", "Sweatfest"))), Instant.EPOCH);
+		BuyInTrade trade = new BuyInTrade(new CompletedTrade(partner, 100_000_000), false, new Account("Xalchs", 7L));
+		return new UnansweredTrade(trade, Instant.EPOCH);
 	}
 }

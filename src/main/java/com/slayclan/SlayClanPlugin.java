@@ -21,6 +21,7 @@ import com.slayclan.activity.ScaleBestStore;
 import com.slayclan.activity.StoredPersonalBest;
 import com.slayclan.activity.ToaTotalBestStore;
 import com.slayclan.buyin.BuyInCheck;
+import com.slayclan.buyin.BuyInPosting;
 import com.slayclan.buyin.BuyInSettings;
 import com.slayclan.buyin.BuyInTrade;
 import com.slayclan.buyin.BuyIns;
@@ -336,7 +337,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		forgetTheRetiredDiscordNameSetting();
 		notSent.whenChanged(sidePanel::notSentChanged);
 		sidePanel.startUp(this::secondsUntilPendingPostsAreRetried, notSent::newestFirst);
-		buyIns.start(this::sendBuyIn, trades -> sidePanel.unansweredTradesChanged(trades, buyIns::ask));
+		buyIns.start(buyInPosting(), trades -> sidePanel.unansweredTradesChanged(trades, buyIns::ask));
 		refreshTask = executor.scheduleAtFixedRate(
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
@@ -669,10 +670,36 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		processMessage(event.getMessage());
 	}
 
-	// A trade kept from an earlier session has no target, and goes to the bot the member has set now
-	private void sendBuyIn(BotTarget target, PostPayload payload)
+	private BuyInPosting buyInPosting()
 	{
-		activityReporter.send(target == null ? botTarget() : target, payload, null);
+		return new BuyInPosting()
+		{
+			@Override
+			public Optional<BotTarget> target()
+			{
+				return Optional.ofNullable(SlayClanPlugin.this.target());
+			}
+
+			@Override
+			public String whyNothingIsPosted()
+			{
+				return remoteConfigService.current() == null ? "clan config not loaded" : String.join(", ", postingBlockers());
+			}
+
+			@Override
+			public CompletableFuture<BotReply> send(BotTarget target, PostPayload payload)
+			{
+				return botClient.send(target, payload, null).whenComplete((reply, error) -> tellIfAnswered(reply));
+			}
+		};
+	}
+
+	private void tellIfAnswered(BotReply reply)
+	{
+		if (reply != null)
+		{
+			tell(reply);
+		}
 	}
 
 	private void readTradeConfirmScreen()
@@ -699,7 +726,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		TradeRanks ranks = ClanTitles.of(client.getClanSettings(), account(), trade.getPartner());
 		if (BuyInCheck.asks(settings, ranks, trade.getGp()))
 		{
-			buyIns.tradeCompleted(new BuyInTrade(trade, BuyInCheck.partnerHoldsBuyIns(settings, ranks), playingAccount(), target));
+			buyIns.tradeCompleted(new BuyInTrade(trade, BuyInCheck.partnerHoldsBuyIns(settings, ranks), playingAccount()));
 		}
 	}
 

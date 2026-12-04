@@ -7,7 +7,6 @@ import com.slayclan.activity.Account;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
@@ -16,8 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.config.ConfigManager;
 
 /**
- * Keeps unanswered trades in the plugin settings of the RuneLite profile. The bot target is left out, since it
- * holds the clan token: a restored trade goes to the bot the member has set when it is answered. A trade older
+ * Keeps unanswered trades in the plugin settings of the RuneLite profile, which RuneLite syncs to the member's
+ * account. Only what the post and the question need is kept: who gave how much to which account, and when.
+ * Neither the clan token nor the events are kept; both are read again when the trade is answered. A trade older
  * than two weeks is forgotten, since its event has long ended.
  */
 @Slf4j
@@ -89,7 +89,6 @@ public class UnansweredTradeStore implements TradeMemory
 		private String account;
 		private long accountHash;
 		private long atMillis;
-		private List<KeptChoice> choices;
 
 		// Edited by hand or written by another version, so any field may be missing
 		private static boolean isUsable(KeptTrade kept)
@@ -107,47 +106,13 @@ public class UnansweredTradeStore implements TradeMemory
 			kept.account = trade.getAccount().getName();
 			kept.accountHash = trade.getAccount().getHash();
 			kept.atMillis = unanswered.getAt().toEpochMilli();
-			kept.choices = unanswered.getChoices().stream().map(KeptChoice::of).collect(Collectors.toList());
 			return kept;
 		}
 
 		private UnansweredTrade toTrade()
 		{
-			BuyInTrade trade = new BuyInTrade(new CompletedTrade(partner, gp), partnerHoldsBuyIns, new Account(account, accountHash), null);
-			List<BuyInChoice> restored = new ArrayList<>();
-			if (choices != null)
-			{
-				choices.stream().filter(KeptChoice::isUsable).forEach(choice -> restored.add(choice.toChoice()));
-			}
-			return new UnansweredTrade(trade, List.copyOf(restored), Instant.ofEpochMilli(atMillis));
-		}
-	}
-
-	private static final class KeptChoice
-	{
-		private String eventId;
-		private String eventTitle;
-		private BuyInChoice.Kind kind;
-		private String label;
-
-		private static boolean isUsable(KeptChoice kept)
-		{
-			return kept != null && kept.eventId != null && kept.kind != null;
-		}
-
-		private static KeptChoice of(BuyInChoice choice)
-		{
-			KeptChoice kept = new KeptChoice();
-			kept.eventId = choice.getEvent().getId();
-			kept.eventTitle = choice.getEvent().getTitle();
-			kept.kind = choice.getKind();
-			kept.label = choice.getLabel();
-			return kept;
-		}
-
-		private BuyInChoice toChoice()
-		{
-			return new BuyInChoice(new BuyInEvent(eventId, eventTitle), kind, label);
+			BuyInTrade trade = new BuyInTrade(new CompletedTrade(partner, gp), partnerHoldsBuyIns, new Account(account, accountHash));
+			return new UnansweredTrade(trade, Instant.ofEpochMilli(atMillis));
 		}
 	}
 }

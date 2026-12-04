@@ -9,6 +9,7 @@ import com.slayclan.activity.ClogUnlockPairing;
 import com.slayclan.activity.CollectionLogCacheMock;
 import com.slayclan.activity.CollectionLogCapture;
 import com.slayclan.activity.CombatAchievementReader;
+import com.slayclan.buyin.BuyInPosting;
 import com.slayclan.buyin.BuyInSettings;
 import com.slayclan.buyin.BuyInTrade;
 import com.slayclan.buyin.BuyIns;
@@ -43,10 +44,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.runelite.api.ChatMessageType;
@@ -3063,14 +3064,42 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void aBuyInKeptFromAnEarlierSessionGoesToTheBotTheMemberHasSetNow()
+	public void aBuyInAnsweredWithPostingAllowedGoesToTheBotTheMemberHasSet()
 	{
-		ArgumentCaptor<BiConsumer<BotTarget, PostPayload>> send = ArgumentCaptor.forClass(BiConsumer.class);
-		verify(buyIns).start(send.capture(), any());
+		assertEquals(Optional.of(TARGET), buyInPosting().target());
+	}
+
+	@Test
+	public void aBuyInAnsweredWhileEnablePostingIsOffHasNoBotToGoTo()
+	{
+		when(config.enabled()).thenReturn(false);
+
+		assertEquals(Optional.empty(), buyInPosting().target());
+	}
+
+	@Test
+	public void aBuyInNotSentWhileEnablePostingIsOffNamesThatSettingAsTheReason()
+	{
+		when(config.enabled()).thenReturn(false);
+
+		assertEquals("plugin turned off", buyInPosting().whyNothingIsPosted());
+	}
+
+	@Test
+	public void aBuyInTheBotCouldNotTakeIsNotKeptAmongThePostsToRetry()
+	{
 		PostPayload buyIn = MessageFormatter.payload(PostKind.BUY_IN, ME, Map.of(), Instant.EPOCH);
+		when(botClient.send(any(), eq(buyIn), isNull())).thenReturn(CompletableFuture.completedFuture(BotReply.undelivered(null)));
 
-		send.getValue().accept(null, buyIn);
+		buyInPosting().send(TARGET, buyIn);
 
-		verify(botClient).send(eq(TARGET), eq(buyIn), isNull());
+		verify(pendingPostStore, never()).add(eq(buyIn), any(), anyBoolean());
+	}
+
+	private BuyInPosting buyInPosting()
+	{
+		ArgumentCaptor<BuyInPosting> posting = ArgumentCaptor.forClass(BuyInPosting.class);
+		verify(buyIns).start(posting.capture(), any());
+		return posting.getValue();
 	}
 }
