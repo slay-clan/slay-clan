@@ -1,6 +1,12 @@
 package com.slayclan.discord;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.TypeAdapter;
+import com.google.gson.TypeAdapterFactory;
+import com.google.gson.reflect.TypeToken;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
@@ -30,6 +36,9 @@ public class BotClientTest
 		Map.of("Task", "Clan Raid", "Tier", "Repeatable"), null, null);
 	private final PostPayload clog = new PostPayload("clog", "0123456789abcdef", "Clanmate", null, "2026-10-10T18:00:00Z",
 		Map.of("Item", "Vorki"), null, null);
+
+	private final PostPayload pb = new PostPayload("pb", "0123456789abcdef", "Clanmate", null, "2026-10-10T18:00:00Z",
+		Map.of("Boss", "Zulrah"), null, null);
 
 	private ScheduledExecutorService executor;
 	private BotClient client;
@@ -262,6 +271,98 @@ public class BotClientTest
 		server.enqueue(recorded());
 
 		assertTrue(send(task, null).isRecorded());
+	}
+
+	@Test
+	public void aPbUnderTheBoardMinimumIsOneTheMemberDoesNotSeeByDefault() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.\",\"note\":\"under the minimum.\",\"noteKind\":\"under-minimum\",\"warnings\":[]}"));
+
+		BotReply reply = send(pb, null);
+
+		assertTrue(reply.isRecorded());
+		assertTrue(reply.isPbTooSlowForTheBoard(PostKind.PB));
+		assertEquals("Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.", reply.getMessage());
+	}
+
+	@Test
+	public void aPbNotFasterThanTheTeamsOwnTimeIsOneTheMemberDoesNotSeeByDefault() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Personal best 1:00.00 at Zulrah not sent to the board: not faster.\",\"note\":\"not faster.\",\"noteKind\":\"not-faster\",\"warnings\":[]}"));
+
+		assertTrue(send(pb, null).isPbTooSlowForTheBoard(PostKind.PB));
+	}
+
+	@Test
+	public void aPbNotOnTheBoardStillShowsTheMemberWhy() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Personal best 1:00.00 at Obor not sent to the board: Obor is not on the PB board.\",\"note\":\"Obor is not on the PB board.\",\"warnings\":[]}"));
+
+		BotReply reply = send(pb, null);
+
+		assertFalse(reply.isPbTooSlowForTheBoard(PostKind.PB));
+		assertEquals("Personal best 1:00.00 at Obor not sent to the board: Obor is not on the PB board.", reply.getMessage());
+	}
+
+	@Test
+	public void aPbNoteOfAKindThisPluginDoesNotKnowStillShowsTheMemberWhy() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Personal best 1:00.00 at Zulrah not sent to the board: something new.\",\"note\":\"something new.\",\"noteKind\":\"something-new\",\"warnings\":[]}"));
+
+		assertFalse(send(pb, null).isPbTooSlowForTheBoard(PostKind.PB));
+	}
+
+	@Test
+	public void aPbTheBotSentToStaffIsNeverHiddenFromTheMember() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Recorded.\",\"warnings\":[]}"));
+
+		BotReply reply = send(pb, null);
+
+		assertTrue(reply.isRecorded());
+		assertFalse(reply.isPbTooSlowForTheBoard(PostKind.PB));
+	}
+
+	@Test
+	public void anAnswerThePluginCannotHandleKeepsThePostForARetryInsteadOfWaitingForever() throws Exception
+	{
+		client = new BotClient(new OkHttpClient(), gsonThatFailsOnEveryAnswer(), executor);
+		server.enqueue(recorded());
+
+		BotReply reply = send(task, null);
+
+		assertFalse(reply.isDelivered());
+		assertNull(reply.getMessage());
+	}
+
+	private static Gson gsonThatFailsOnEveryAnswer()
+	{
+		return new GsonBuilder().registerTypeAdapterFactory(new TypeAdapterFactory()
+		{
+			@Override
+			@SuppressWarnings("unchecked")
+			public <T> TypeAdapter<T> create(Gson gson, TypeToken<T> type)
+			{
+				if (type.getRawType().getSimpleName().equals("Answer"))
+				{
+					return (TypeAdapter<T>) new TypeAdapter<Object>()
+					{
+						@Override
+						public void write(JsonWriter out, Object value)
+						{
+							throw new UnsupportedOperationException();
+						}
+
+						@Override
+						public Object read(JsonReader in)
+						{
+							throw new IllegalArgumentException("unexpected answer");
+						}
+					};
+				}
+				return null;
+			}
+		}).create();
 	}
 
 	private BotReply send(PostPayload payload, byte[] png) throws Exception

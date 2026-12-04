@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
@@ -54,6 +55,9 @@ public class BotClient
 	private static final String UNREACHABLE = "The clan bot could not be reached. Check the Clan bot URL in the plugin settings; if it is right, the bot may be down. Your posts are kept.";
 	private static final String TOKEN_REJECTED = "The clan bot did not accept your clan token. Run /plugin token in the clan Discord and paste the new token into the plugin settings.";
 
+	// The bot marks only these notes; any other note, or one from an older bot, is always shown
+	private static final Set<String> TOO_SLOW_FOR_THE_BOARD = Set.of("not-faster", "under-minimum");
+
 	private final OkHttpClient httpClient;
 	private final Gson gson;
 	private final ScheduledExecutorService executor;
@@ -65,6 +69,7 @@ public class BotClient
 		String status;
 		String message;
 		String reason;
+		String noteKind;
 	}
 
 	@Inject
@@ -156,6 +161,12 @@ public class BotClient
 					}
 					result.complete(replyTo(payload, response));
 				}
+				// The nonce makes a resend safe, so an answer that could not be handled keeps the post for a retry
+				catch (RuntimeException e)
+				{
+					log.warn("Could not handle the clan bot's answer to a {} post", payload.getKind(), e);
+					result.complete(BotReply.undelivered(null));
+				}
 			}
 		});
 	}
@@ -197,7 +208,17 @@ public class BotClient
 		{
 			return BotReply.refused(answer.getMessage(), answer.getReason());
 		}
+		if (isTooSlowForTheBoard(answer))
+		{
+			return BotReply.tooSlowForTheBoard(chatLine(payload, answer));
+		}
 		return BotReply.recorded(chatLine(payload, answer));
+	}
+
+	private static boolean isTooSlowForTheBoard(Answer answer)
+	{
+		String kind = answer == null ? null : answer.getNoteKind();
+		return kind != null && TOO_SLOW_FOR_THE_BOARD.contains(kind);
 	}
 
 	private static boolean rateLimitedWithRetryLeft(Response response, boolean retryOnRateLimit)
