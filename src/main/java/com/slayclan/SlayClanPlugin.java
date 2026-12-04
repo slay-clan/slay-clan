@@ -304,8 +304,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		toaTotalBestStore = new ToaTotalBestStore(configManager);
 		itemNameIndex = new ItemNameIndex(client);
 		inventoryGains = new InventoryGains();
-		clogUnlockPairing = new ClogUnlockPairing<>(itemManager::canonicalize, id -> itemManager.getItemComposition(id).getName(),
-			collectionLogCapture::isLogItem, this::itemId, this::reportCollectionLogItem);
+		clogUnlockPairing = new ClogUnlockPairing<>(id -> itemManager.getItemComposition(id).getName(),
+			id -> collectionLogCapture.logIdOf(itemManager.canonicalize(id)), this::itemId, this::reportCollectionLogItem);
 		activityReporter = new ActivityReporter(activityFormatter, botClient, pendingPostStore, keptScreenshots, deliveredSnapshots, this, executor);
 		executor.execute(() -> keptScreenshots.prune(Instant.now()));
 		forgetTheRetiredDiscordNameSetting();
