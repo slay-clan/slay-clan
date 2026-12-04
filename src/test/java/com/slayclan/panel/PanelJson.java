@@ -35,6 +35,11 @@ final class PanelJson
 		return panel(MEMBER.replace("\"events\":[]", "\"events\":[],\"answerInDiscord\":" + answersJson));
 	}
 
+	static MemberPanel withRecentDecisions(String decisionsJson)
+	{
+		return panel(MEMBER.replace("\"events\":[]", "\"events\":[],\"recentDecisions\":" + decisionsJson));
+	}
+
 	static MemberPanel withEvents(String eventsJson)
 	{
 		return panel(MEMBER.replace("\"events\":[]", "\"events\":" + eventsJson));
