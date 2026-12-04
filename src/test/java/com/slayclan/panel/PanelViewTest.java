@@ -7,10 +7,12 @@ import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PostPayload;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -145,6 +147,32 @@ public class PanelViewTest
 			.replace("\"nextRank\":{\"name\":\"Legend\",\"points\":10000,\"pointsToGo\":193}", "\"nextRank\":null"));
 
 		assertNull(PanelView.of(sources(top, config, "Amu2e").build()).getRankUp());
+	}
+
+	@Test
+	public void aKeptPostThatCannotBeNamedLeavesThePointsAndTasksAndMarksThePanelAsNotComplete()
+	{
+		List<PendingPost> unreadable = Arrays.asList((PendingPost) null);
+
+		PanelView view = PanelView.of(sources(PanelJson.member(), config, "Amu2e").keptPosts(unreadable).build());
+
+		assertEquals("9,807", view.getPoints());
+		assertEquals(List.of("Social", "Repeatable"), new ArrayList<>(view.getTiers().keySet()));
+		assertFalse(view.isComplete());
+	}
+
+	@Test
+	public void aPanelWhereEveryPartCouldBeBuiltIsComplete()
+	{
+		assertTrue(view(config, "Amu2e").isComplete());
+	}
+
+	@Test
+	public void keptPostsThatCouldNotBeReadMarkThePanelAsNotComplete()
+	{
+		PanelView view = PanelView.of(sources(PanelJson.member(), config, "Amu2e").keptPostsRead(false).build());
+
+		assertFalse(view.isComplete());
 	}
 
 	private PanelView view(RemoteConfig clanConfig, String loggedInName)

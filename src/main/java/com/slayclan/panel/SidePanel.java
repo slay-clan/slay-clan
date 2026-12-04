@@ -77,6 +77,9 @@ public class SidePanel
 	private int drawing;
 	private PanelFetch latest;
 	private MemberPanel numbers;
+	// Null while the panel shows no numbers. An equal view is not drawn again, which would drop focus, tooltips and clicks
+	private PanelView shownView;
+	private PanelNotice.Drawing lastDrawing = PanelNotice.Drawing.WHOLE;
 
 	@Inject
 	public SidePanel(GameSide game, BotSide bot, ClientToolbar clientToolbar, EventBus eventBus)
@@ -230,6 +233,7 @@ public class SidePanel
 		}
 		navigationButton = null;
 		panel = null;
+		shownView = null;
 		open = false;
 		forgetAnswers();
 		icons.clear();
@@ -376,6 +380,7 @@ public class SidePanel
 		asking = false;
 		latest = null;
 		numbers = null;
+		lastDrawing = PanelNotice.Drawing.WHOLE;
 		gate.reset();
 	}
 
@@ -405,7 +410,20 @@ public class SidePanel
 			gate.asked();
 			answer.thenAccept(fetch -> SwingUtilities.invokeLater(() -> answered(fetch, asked)));
 		}
-		draw();
+		showWhatIsKnownWhileWaiting();
+	}
+
+	// The answer draws the numbers anew, so numbers already on the panel are left alone until then
+	private void showWhatIsKnownWhileWaiting()
+	{
+		if (shownView == null)
+		{
+			draw();
+		}
+		else
+		{
+			showNotice();
+		}
 	}
 
 	private boolean canAskNow()
@@ -446,20 +464,30 @@ public class SidePanel
 		{
 			return;
 		}
-		showRefreshCountdown();
-		PanelNotice notice = PanelNotice.of(setup(), latest, numbers != null);
-		panel.showNotice(notice.getText());
-		int request = ++drawing;
-		numbersDrawn = notice.isNumbersShown();
+		showNotice();
 		if (!numbersDrawn)
 		{
-			panel.hideNumbers();
 			return;
 		}
+		int request = ++drawing;
 		drawnAtMillis = clockMillis.getAsLong();
 		secondsUntilRetryWhenDrawn = secondsUntilRetry.getAsLong();
 		MemberPanel shown = numbers;
 		game.onClientThread(() -> readTheGameThenBuild(shown, request));
+	}
+
+	private void showNotice()
+	{
+		showRefreshCountdown();
+		PanelNotice notice = PanelNotice.of(setup(), latest, numbers != null).after(lastDrawing);
+		panel.showNotice(notice.getText());
+		numbersDrawn = notice.isNumbersShown();
+		if (!numbersDrawn)
+		{
+			drawing++;
+			shownView = null;
+			panel.hideNumbers();
+		}
 	}
 
 	private void readTheGameThenBuild(MemberPanel shown, int request)
@@ -485,18 +513,27 @@ public class SidePanel
 	{
 		try
 		{
-			PanelView view = PanelView.of(sources
-				.game(progressWithStoredBests(read))
-				.keptPosts(bot.keptPosts(read))
-				.secondsUntilRetry(untilTheNextRetry())
-				.notSent(notSent.get())
-				.now(Instant.now())
-				.build());
+			sources.game(progressWithStoredBests(read)).secondsUntilRetry(untilTheNextRetry()).notSent(notSent.get()).now(Instant.now());
+			addKeptPosts(sources, read);
+			PanelView view = PanelView.of(sources.build());
 			SwingUtilities.invokeLater(() -> show(view, request));
 		}
 		catch (RuntimeException failure)
 		{
 			giveUpDrawing(request, failure);
+		}
+	}
+
+	private void addKeptPosts(PanelSources.PanelSourcesBuilder sources, GameRead read)
+	{
+		try
+		{
+			sources.keptPosts(bot.keptPosts(read));
+		}
+		catch (RuntimeException failure)
+		{
+			log.debug("The side panel could not read the kept posts", failure);
+			sources.keptPostsRead(false);
 		}
 	}
 
@@ -512,19 +549,18 @@ public class SidePanel
 	private void giveUpDrawing(int request, RuntimeException failure)
 	{
 		log.debug("The side panel could not draw the bot's answer", failure);
-		SwingUtilities.invokeLater(() -> showAsUnreachable(request));
+		SwingUtilities.invokeLater(() -> drawn(PanelNotice.Drawing.FAILED, request));
 	}
 
-	// The numbers go too, so the drawing that failed is not tried again until the bot has answered anew
-	private void showAsUnreachable(int request)
+	// What was on the panel stays, and nothing is drawn from here, so a drawing that keeps failing cannot loop
+	private void drawn(PanelNotice.Drawing outcome, int request)
 	{
 		if (isOutdated(request))
 		{
 			return;
 		}
-		latest = PanelFetch.failed(PanelFetch.Outcome.UNAVAILABLE);
-		numbers = null;
-		draw();
+		lastDrawing = outcome;
+		showNotice();
 	}
 
 	private void show(PanelView view, int request)
@@ -533,15 +569,25 @@ public class SidePanel
 		{
 			return;
 		}
-		panel.showNumbers(view, icons);
-		icons.fetch(view.iconTitles(), () -> redrawWithNewIcon(view, request));
+		drawn(view.isComplete() ? PanelNotice.Drawing.WHOLE : PanelNotice.Drawing.PARTLY, request);
+		if (!numbersDrawn)
+		{
+			return;
+		}
+		if (!view.equals(shownView))
+		{
+			shownView = view;
+			panel.showNumbers(view, icons);
+		}
+		icons.fetch(view.iconTitles(), this::redrawWithNewIcon);
 	}
 
-	private void redrawWithNewIcon(PanelView view, int request)
+	// Whatever view is on the panel by then gets the picture, since an equal later view is never drawn again
+	private void redrawWithNewIcon()
 	{
-		if (!isOutdated(request))
+		if (shownView != null)
 		{
-			panel.showNumbers(view, icons);
+			panel.showNumbers(shownView, icons);
 		}
 	}
 
