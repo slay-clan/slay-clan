@@ -4,6 +4,7 @@ import com.slayclan.activity.StoredPersonalBest;
 import com.slayclan.task.Names;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import lombok.Value;
 import lombok.With;
 
@@ -18,7 +19,10 @@ public class GameProgress
 	int collectionLogSlots;
 	@With
 	List<StoredPersonalBest> bests;
-	/** By task id, for tasks needing several collection log items. */
+	/**
+	 * By task id, for tasks needing several collection log items. A task is left out until the plugin has read
+	 * the collection log for it, so 0 means none of its items are logged and a missing task means not known.
+	 */
 	Map<String, Integer> loggedItemsByTask;
 
 	/** 0 when the game has not reported the skill. */
@@ -31,8 +35,9 @@ public class GameProgress
 			.orElse(0);
 	}
 
-	public int loggedItems(String taskId)
+	public OptionalInt loggedItems(String taskId)
 	{
-		return loggedItemsByTask.getOrDefault(taskId, 0);
+		Integer logged = loggedItemsByTask.get(taskId);
+		return logged == null ? OptionalInt.empty() : OptionalInt.of(logged);
 	}
 }

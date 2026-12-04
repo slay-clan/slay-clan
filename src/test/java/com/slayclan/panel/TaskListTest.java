@@ -216,6 +216,16 @@ public class TaskListTest
 	}
 
 	@Test
+	public void aTaskNeedingSeveralLogItemsShowsAnEmptyBarOnceTheCollectionLogWasReadWithoutAnyOfThem()
+	{
+		TaskList.Row fish = row(tier("Clogging", game(Map.of(), 0, Map.of("fish", 0))), "Gone Fishing");
+
+		assertEquals(0.0, fish.getBar().getFraction(), 0.0001);
+		assertEquals("0", fish.getBar().getHave());
+		assertEquals("3 items", fish.getBar().getNeed());
+	}
+
+	@Test
 	public void aSpeedTaskIsAsFarAlongAsTheTimeLimitIsOfTheStoredBestTime()
 	{
 		TaskList.Row slow = row(tier("Speed", bests(new StoredPersonalBest("zulrah", 80, "1:20"))), "Serpent Sprint");
@@ -271,6 +281,19 @@ public class TaskListTest
 		assertTrue(row(clogging, "Gone Fishing").isMeasurable());
 		assertFalse(row(tier("Social", GameProgress.UNKNOWN), "Trial by Fire").isMeasurable());
 		assertFalse(row(tier("Repeatable", GameProgress.UNKNOWN), "Clan Raid").isMeasurable());
+	}
+
+	@Test
+	public void aTimedTaskTheBotHandlesIsListedWithoutABestTimeForAMemberWithStoredTimes()
+	{
+		RemoteConfig timedBotTask = new RemoteConfigParser(new Gson()).parse("{\"clanName\":\"SlayClan\","
+			+ "\"tasks\":{\"Speed\":[{\"id\":\"zulrah\",\"name\":\"Serpent Sprint\",\"trigger\":\"KILL:Zulrah\",\"points\":100,\"maxTime\":\"1:00\"}]},"
+			+ "\"botTasks\":{\"Speed\":[{\"id\":\"relay\",\"name\":\"Clan Relay\",\"points\":50,\"maxTime\":\"10:00\"}]}}").orElseThrow();
+
+		TaskList.Tier speed = TaskList.tier(timedBotTask, "Speed", List.of(), bests(new StoredPersonalBest("zulrah", 58, "0:58")));
+
+		assertNull(row(speed, "Clan Relay").getBest());
+		assertEquals("best 0:58", row(speed, "Serpent Sprint").getBest().getText());
 	}
 
 	private TaskList.Tier tier(String name, GameProgress game)

@@ -30,4 +30,7 @@ public class PanelSources
 	@Builder.Default
 	List<NotSentPost> notSent = List.of();
 	Instant now;
+	/** False when the kept posts could not be read, so the panel can say something is missing. */
+	@Builder.Default
+	boolean keptPostsRead = true;
 }
