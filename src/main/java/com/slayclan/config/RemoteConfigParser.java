@@ -104,7 +104,23 @@ public class RemoteConfigParser
 		config.setRewardContainers(strings(root.get("rewardContainers")).stream()
 			.filter(RemoteConfigParser::namesFewEnoughObjects)
 			.collect(Collectors.toList()));
+		config.setCollectionLogFallback(collectionLogFallback(root.get("collectionLogFallback")));
 		return config;
+	}
+
+	private CollectionLogFallback collectionLogFallback(JsonElement element)
+	{
+		if (!isWrittenAsAnObject(element))
+		{
+			return CollectionLogFallback.skippingNothing();
+		}
+		JsonObject rules = element.getAsJsonObject();
+		return new CollectionLogFallback(strings(rules.get("skipContent")), strings(rules.get("skipItems")));
+	}
+
+	private static boolean isWrittenAsAnObject(JsonElement element)
+	{
+		return element != null && element.isJsonObject();
 	}
 
 	// A pattern like "*" or "Ch*" would turn stalls, crates and farming patches into drop posts

@@ -1,5 +1,7 @@
 package com.slayclan.activity;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.runelite.api.Client;
 import net.runelite.api.EnumComposition;
 import net.runelite.api.ItemComposition;
@@ -8,7 +10,7 @@ import net.runelite.client.game.ItemManager;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-final class CollectionLogCacheMock
+public final class CollectionLogCacheMock
 {
 	private static final int TAB = 471;
 	private static final int TAB_PAGES = 2103;
@@ -17,15 +19,16 @@ final class CollectionLogCacheMock
 
 	private final Client client;
 	private final ItemManager itemManager;
+	private final List<StructComposition> pageStructs = new ArrayList<>();
 
-	CollectionLogCacheMock(Client client, ItemManager itemManager)
+	public CollectionLogCacheMock(Client client, ItemManager itemManager)
 	{
 		this.client = client;
 		this.itemManager = itemManager;
 	}
 
 	/** One log tab whose pages hold the given item ids, page by page. */
-	void logPages(int[]... pages)
+	public void logPages(int[]... pages)
 	{
 		EnumComposition tabs = mock(EnumComposition.class);
 		when(tabs.getIntVals()).thenReturn(new int[]{TAB});
@@ -40,6 +43,7 @@ final class CollectionLogCacheMock
 			StructComposition page = mock(StructComposition.class);
 			when(page.getIntValue(CollectionLogSlots.PAGE_ITEMS_PARAM)).thenReturn(FIRST_PAGE_ITEMS + i);
 			when(client.getStructComposition(pageIds[i])).thenReturn(page);
+			pageStructs.add(page);
 			EnumComposition items = mock(EnumComposition.class);
 			when(items.getIntVals()).thenReturn(pages[i]);
 			when(client.getEnum(FIRST_PAGE_ITEMS + i)).thenReturn(items);
@@ -47,6 +51,15 @@ final class CollectionLogCacheMock
 		EnumComposition pageEnum = mock(EnumComposition.class);
 		when(pageEnum.getIntVals()).thenReturn(pageIds);
 		when(client.getEnum(TAB_PAGES)).thenReturn(pageEnum);
+	}
+
+	/** Names the pages given to {@link #logPages}, in the same order. */
+	public void pageNames(String... names)
+	{
+		for (int i = 0; i < names.length; i++)
+		{
+			when(pageStructs.get(i).getStringValue(CollectionLogPages.PAGE_NAME_PARAM)).thenReturn(names[i]);
+		}
 	}
 
 	void replacement(int from, int to)

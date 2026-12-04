@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Optional;
+import java.util.Set;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -74,6 +75,54 @@ public class RemoteConfigParserTest
 		assertTrue(config.isRewardContainer("grand hallowed coffin"));
 		assertTrue(config.isRewardContainer("Reward Chest (Corrupted)"));
 		assertFalse(config.isRewardContainer("Bank chest"));
+	}
+
+	@Test
+	public void theCollectionLogFallbackSkipsTheItemsStaffListed()
+	{
+		RemoteConfig config = parser.parse(withFallback("{\"skipItems\":[\"Swift blade\",\"Master wand\"]}")).orElseThrow();
+
+		assertTrue(config.getCollectionLogFallback().skips("swift blade", Set.of()));
+		assertFalse(config.getCollectionLogFallback().skips("Ring of endurance", Set.of()));
+	}
+
+	@Test
+	public void theCollectionLogFallbackSkipsEveryItemOnALogPageStaffListed()
+	{
+		RemoteConfig config = parser.parse(withFallback("{\"skipContent\":[\"Magic Training Arena\",\"Fractured*\"]}")).orElseThrow();
+
+		assertTrue(config.getCollectionLogFallback().skips("Master wand", Set.of("Magic Training Arena")));
+		assertTrue(config.getCollectionLogFallback().skips("Dragon pickaxe", Set.of("Callisto and Artio", "Fractured Archive")));
+		assertFalse(config.getCollectionLogFallback().skips("Dragon pickaxe", Set.of("Callisto and Artio")));
+	}
+
+	@Test
+	public void aLoneStarAsSkippedItemSwitchesTheCollectionLogFallbackOff()
+	{
+		RemoteConfig config = parser.parse(withFallback("{\"skipItems\":\"*\"}")).orElseThrow();
+
+		assertTrue(config.getCollectionLogFallback().skips("Ring of endurance", Set.of()));
+	}
+
+	@Test
+	public void clanConfigWithoutCollectionLogFallbackRulesSkipsNothing()
+	{
+		RemoteConfig config = parser.parse(TestConfigs.VALID_JSON).orElseThrow();
+
+		assertFalse(config.getCollectionLogFallback().skips("Swift blade", Set.of("Last Man Standing")));
+	}
+
+	@Test
+	public void collectionLogFallbackRulesWrittenAsAListInsteadOfAnObjectStillLoadTheClanConfigAndSkipNothing()
+	{
+		RemoteConfig config = parser.parse(withFallback("[\"Swift blade\"]")).orElseThrow();
+
+		assertFalse(config.getCollectionLogFallback().skips("Swift blade", Set.of()));
+	}
+
+	private static String withFallback(String rules)
+	{
+		return TestConfigs.VALID_JSON.replace("\"tasks\"", "\"collectionLogFallback\":" + rules + ",\"tasks\"");
 	}
 
 	@Test

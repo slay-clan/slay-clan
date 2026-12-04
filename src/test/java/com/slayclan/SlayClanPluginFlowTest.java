@@ -18,6 +18,8 @@ import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
+import com.slayclan.activity.CollectionLogCacheMock;
+import com.slayclan.config.CollectionLogFallback;
 import com.slayclan.drop.UntrackedDrops;
 import com.slayclan.PluginVersion;
 import com.slayclan.progress.TaskProgressStore;
@@ -2139,6 +2141,84 @@ public class SlayClanPluginFlowTest
 		ticks(200);
 
 		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void newCollectionLogItemStaffListedAsSkippedIsNotPostedAsADropFromTheCollectionLog()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of(), List.of(RING_NAME)));
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void newCollectionLogItemBoughtFromAShopOnALogPageStaffListedIsNotPostedAsADrop()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		logPage("Magic Training Arena", RING_OF_ENDURANCE);
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of("Magic Training Arena"), List.of()));
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void newCollectionLogItemOnAnotherLogPageThanTheOnesStaffListedIsStillPostedFromTheCollectionLog()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		logPage("Hallowed Sepulchre", RING_OF_ENDURANCE);
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of("Magic Training Arena"), List.of()));
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(UntrackedDrops.COLLECTION_LOG_SOURCE, postedDrop().get("Source"));
+	}
+
+	@Test
+	public void itemOnALogPageStaffListedIsStillPostedWhenTheLootTrackerReportsIt()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		logPage("Fractured Archive", RING_OF_ENDURANCE);
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of("Fractured Archive"), List.of()));
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+		loot("Fractured Archive", RING_NAME, 4_000_000L);
+		ticks(20);
+
+		assertEquals("Fractured Archive", postedDrop().get("Source"));
+	}
+
+	@Test
+	public void aCollectionLogThatCannotBeReadFromTheCacheIsWrittenToTheClientLogOnceHoweverManyNewItemsFollow()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		when(client.getEnum(2102)).thenThrow(new IllegalStateException("broken cache"));
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of("Magic Training Arena"), List.of()));
+
+		newCollectionLogItem(RING_NAME);
+		newCollectionLogItem(RING_NAME);
+
+		assertEquals(1, pluginLog.list.stream().filter(event -> event.getFormattedMessage().startsWith("Collection log pages could not be read")).count());
+	}
+
+	private void logPage(String name, int... itemIds)
+	{
+		CollectionLogCacheMock cache = new CollectionLogCacheMock(client, itemManager);
+		cache.logPages(itemIds);
+		cache.pageNames(name);
 	}
 
 	@Test

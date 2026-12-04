@@ -5,6 +5,7 @@ import com.slayclan.activity.ActivityFormatter;
 import com.slayclan.activity.ActivityReporter;
 import com.slayclan.activity.BotAnswers;
 import com.slayclan.activity.CollectionLogCapture;
+import com.slayclan.activity.CollectionLogPages;
 import com.slayclan.activity.CollectionLogReader;
 import com.slayclan.activity.CombatAchievementReader;
 import com.slayclan.activity.DeliveredSnapshots;
@@ -19,6 +20,7 @@ import com.slayclan.activity.ToaTotalBestStore;
 import com.slayclan.clan.ClanMembershipChecker;
 import com.slayclan.clan.ClanTeam;
 import com.slayclan.clan.MainGameWorld;
+import com.slayclan.config.CollectionLogFallback;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.RemoteConfigService;
 import com.slayclan.config.SecretSafeUrl;
@@ -253,6 +255,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final DuplicatePetDetector duplicatePetDetector = new DuplicatePetDetector();
 	private final UntrackedDrops untrackedDrops = new UntrackedDrops();
 	private final RewardContainerWatch rewardContainerWatch = new RewardContainerWatch();
+	private CollectionLogPages collectionLogPages = CollectionLogPages.unknown();
+	private boolean logPagesFailureLogged;
 
 	private ScheduledFuture<?> refreshTask;
 	private ScheduledFuture<?> configChangeRefresh;
@@ -754,7 +758,50 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			log.debug("New collection log item {} has no known item id, so it cannot be judged as a drop", item);
 			return;
 		}
+		if (fallbackSwitchedOffFor(item, itemId))
+		{
+			log.debug("New collection log item {} is left to the Loot Tracker: the clan config skips it or its log page", item);
+			return;
+		}
 		untrackedDrops.collectionLogItem(new NamedItem(item, itemId, 1), tick);
+	}
+
+	private boolean fallbackSwitchedOffFor(String item, int itemId)
+	{
+		RemoteConfig remoteConfig = remoteConfigService.current();
+		if (remoteConfig == null)
+		{
+			return false;
+		}
+		CollectionLogFallback rules = remoteConfig.getCollectionLogFallback();
+		return rules.skips(item, rules.needsLogPages() ? logPages().namesFor(itemId) : Set.of());
+	}
+
+	// The pages only change with the game cache; read again while the cache had no log yet
+	private CollectionLogPages logPages()
+	{
+		if (!collectionLogPages.isKnown())
+		{
+			collectionLogPages = readLogPages();
+		}
+		return collectionLogPages;
+	}
+
+	private CollectionLogPages readLogPages()
+	{
+		try
+		{
+			return CollectionLogPages.read(client);
+		}
+		catch (RuntimeException e)
+		{
+			if (!logPagesFailureLogged)
+			{
+				logPagesFailureLogged = true;
+				log.info("Collection log pages could not be read from the cache, so no log page is skipped", e);
+			}
+			return CollectionLogPages.unknown();
+		}
 	}
 
 	private static List<ItemStack> itemStacks(List<NamedItem> items)

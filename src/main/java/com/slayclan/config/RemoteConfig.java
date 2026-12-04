@@ -12,6 +12,12 @@ public class RemoteConfig
 	private List<String> ignoredContent;
 	private String pbSeasonStart;
 	private List<String> rewardContainers;
+	private CollectionLogFallback collectionLogFallback;
+
+	public CollectionLogFallback getCollectionLogFallback()
+	{
+		return collectionLogFallback == null ? CollectionLogFallback.skippingNothing() : collectionLogFallback;
+	}
 
 	/**
 	 * Objects whose rewards the Loot Tracker never reports, so their new inventory items are posted as drops. Names
