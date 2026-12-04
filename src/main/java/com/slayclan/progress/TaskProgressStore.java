@@ -55,6 +55,12 @@ public class TaskProgressStore
 		return Arrays.stream(stored.split("\\" + ITEM_SEPARATOR)).collect(Collectors.toSet());
 	}
 
+	/** Whether the collection log was ever read for the task. A read that found none of its items saves an empty list. */
+	public boolean knowsLoggedItems(String taskId)
+	{
+		return configManager.getConfiguration(SlayClanConfig.MEMORY_GROUP, CLOG_PREFIX + taskId) != null;
+	}
+
 	public void saveLoggedItems(String taskId, Set<String> items)
 	{
 		configManager.setConfiguration(SlayClanConfig.MEMORY_GROUP, CLOG_PREFIX + taskId,

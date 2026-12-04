@@ -31,6 +31,36 @@ public class NotSentPostsTest
 	}
 
 	@Test
+	public void theSameDropSkippedAgainForTheSameReasonKeepsOneRowAndDoesNotPushOutOtherRows()
+	{
+		notSent.add("Clan Raid", NotSentReason.NOT_ALL_CLAN);
+		notSent.add("Venator shard", NotSentReason.STACKABLE);
+		notSent.add("Venator shard", NotSentReason.STACKABLE);
+		notSent.add("Venator shard", NotSentReason.STACKABLE);
+
+		assertEquals(List.of("Venator shard", "Clan Raid"), whats(notSent.newestFirst()));
+	}
+
+	@Test
+	public void anOlderRowSkippedAgainMovesToTheTop()
+	{
+		notSent.add("Venator shard", NotSentReason.STACKABLE);
+		notSent.add("Clan Raid", NotSentReason.NOT_ALL_CLAN);
+		notSent.add("Venator shard", NotSentReason.STACKABLE);
+
+		assertEquals(List.of("Venator shard", "Clan Raid"), whats(notSent.newestFirst()));
+	}
+
+	@Test
+	public void theSameThingSkippedForAnotherReasonGetsItsOwnRow()
+	{
+		notSent.add("Clan Raid", NotSentReason.NOT_ALL_CLAN);
+		notSent.add("Clan Raid", NotSentReason.TEAM_UNKNOWN);
+
+		assertEquals(2, notSent.newestFirst().size());
+	}
+
+	@Test
 	public void aListAlreadyHandedToThePanelDoesNotChangeWhenAnotherPostIsSkipped()
 	{
 		notSent.add("Venator shard", NotSentReason.STACKABLE);

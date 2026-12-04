@@ -2,25 +2,44 @@ package com.slayclan.drop;
 
 import com.slayclan.task.Names;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.runelite.http.api.item.ItemPrice;
 
+/**
+ * RuneLite's search is a plain contains, so a name written without the item's apostrophe would find nothing.
+ * Every tradeable item is fetched instead and compared the forgiving way. That is a few thousand names, so they
+ * are gone through once and remembered.
+ */
 public final class FinishedItemLookup
 {
-	private FinishedItemLookup()
+	private static final String EVERY_TRADEABLE_ITEM = "";
+
+	private final Function<String, List<ItemPrice>> search;
+	private Map<String, Integer> lowestIdByName = Map.of();
+
+	public FinishedItemLookup(Function<String, List<ItemPrice>> search)
 	{
+		this.search = search;
 	}
 
-	/**
-	 * The item named exactly {@code name}, ignoring case and apostrophes, among RuneLite's search results, which
-	 * also hold every item whose name only contains it. The lowest id wins, so the choice never depends on the
-	 * order of the results.
-	 */
-	public static OptionalInt idOf(String name, List<ItemPrice> found)
+	public OptionalInt idOf(String name)
 	{
-		return found.stream()
-			.filter(item -> Names.same(item.getName(), name))
-			.mapToInt(ItemPrice::getId)
-			.min();
+		Integer id = name == null ? null : lowestIdByName().get(Names.normalize(name));
+		return id == null ? OptionalInt.empty() : OptionalInt.of(id);
+	}
+
+	// Nothing found means RuneLite has not loaded its items yet, so that answer is not remembered
+	private Map<String, Integer> lowestIdByName()
+	{
+		if (lowestIdByName.isEmpty())
+		{
+			lowestIdByName = search.apply(EVERY_TRADEABLE_ITEM).stream()
+				.filter(item -> item.getName() != null)
+				.collect(Collectors.toMap(item -> Names.normalize(item.getName()), ItemPrice::getId, Math::min));
+		}
+		return lowestIdByName;
 	}
 }

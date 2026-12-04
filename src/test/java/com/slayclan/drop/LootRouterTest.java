@@ -84,14 +84,69 @@ public class LootRouterTest
 	@Test
 	public void twoSingleStacksOfTheSameStackableInOneLootAreJudgedAsOnePile()
 	{
-		TaskDefinition singleStackablesCount = dropTask();
-		singleStackablesCount.setSingleStackableCounts(true);
 		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
 
-		LootRouting routing = route(config(List.of(singleStackablesCount), List.of()), List.of(oneShard, oneShard));
+		LootRouting routing = route(config(List.of(singleStackablesCount()), List.of()), List.of(oneShard, oneShard));
 
 		assertEquals(List.of(new DropJudgement(List.of(), List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE)))),
 			routing.getJudgements());
+	}
+
+	@Test
+	public void twoStacksOfTheSameStackableInOneLootArePostedAsTwoDropsWhenTheClanCountsEveryStackable()
+	{
+		TaskDefinition everyStackableCounts = dropTask();
+		everyStackableCounts.setIncludeStackable(true);
+		PricedItem scales = new PricedItem("Zulrah's scales", 300, 5_000, true);
+
+		LootRouting routing = route(config(List.of(everyStackableCounts), List.of()), List.of(scales, scales));
+
+		assertEquals(List.of(1_500_000L, 1_500_000L), drops(routing).stream().map(ValuableDrop::getValue).collect(Collectors.toList()));
+	}
+
+	@Test
+	public void twoStacksOfTheSameStackableInOneLootAreLeftOutOneByOneWhenTheClanCountsNoStackables()
+	{
+		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
+		SkippedDrop leftOut = new SkippedDrop("Venator shard", 14_882_505, NotSentReason.STACKABLE);
+
+		LootRouting routing = route(config(List.of(dropTask()), List.of()), List.of(oneShard, oneShard));
+
+		assertEquals(List.of(new DropJudgement(List.of(), List.of(leftOut, leftOut))), routing.getJudgements());
+	}
+
+	@Test
+	public void aRepeatableLootTaskIsPostedOncePerStackOfItsStackableItem()
+	{
+		RemoteConfig config = config(List.of(singleStackablesCount(), lootTask("shard", "Venator shard")), List.of());
+		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
+
+		LootRouting routing = route(config, List.of(oneShard, oneShard));
+
+		assertEquals(List.of("shard:Venator shard", "shard:Venator shard"), matches(routing));
+	}
+
+	@Test
+	public void aFixedPointsPieceEntryIsPostedOncePerStackOfItsStackablePiece()
+	{
+		RemoteConfig config = config(List.of(singleStackablesCount()), List.of(fixed("vestige", 40, "Ultor vestige")));
+		PricedItem onePiece = new PricedItem("Ultor vestige", 1, 0, true);
+
+		LootRouting routing = route(config, List.of(onePiece, onePiece));
+
+		assertEquals(List.of("vestige:Ultor vestige", "vestige:Ultor vestige"), matches(routing));
+	}
+
+	@Test
+	public void twoStacksOfAStackablePieceAreLeftOutAsPlainStackablesWhenItsEntryCountsNoStackables()
+	{
+		RemoteConfig config = config(List.of(singleStackablesCount()), List.of(valued("halberd", "Noxious halberd", 3, "Noxious point")));
+		PricedItem onePiece = new PricedItem("Noxious point", 1, 0, true);
+		SkippedDrop leftOut = new SkippedDrop("Noxious point", 10_000_000, NotSentReason.STACKABLE);
+
+		LootRouting routing = route(config, List.of(onePiece, onePiece));
+
+		assertEquals(List.of(leftOut, leftOut), routing.getJudgements().get(1).getSkipped());
 	}
 
 	@Test
@@ -197,6 +252,13 @@ public class LootRouterTest
 		task.setTrigger("DROP");
 		task.setMinValue(1_000_000);
 		task.setValuePerPoint(1_000_000);
+		return task;
+	}
+
+	private static TaskDefinition singleStackablesCount()
+	{
+		TaskDefinition task = dropTask();
+		task.setSingleStackableCounts(true);
 		return task;
 	}
 

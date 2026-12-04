@@ -3,6 +3,7 @@ package com.slayclan.activity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
@@ -15,7 +16,12 @@ public class ClogUnlockPairingTest
 	private static final int SECOND_MEDALLION_FRAGMENT = 32395;
 	private static final int BONES = 526;
 	private static final int GRACEFUL_HOOD_OUTSIDE_THE_LOG = 30010;
+	private static final int MOTHERLODE_PROSPECTOR_HELMET = 12013;
+	private static final int VOLCANIC_PROSPECTOR_HELMET = 29472;
 	private static final String ARRIVAL = "Clanmate at 18:00 with 141 slots";
+	private static final Map<Integer, Integer> LISTED_UNDER_ANOTHER_ID = Map.of(
+		NOTED_BRIMHAVEN_GRACEFUL_HOOD, BRIMHAVEN_GRACEFUL_HOOD,
+		VOLCANIC_PROSPECTOR_HELMET, MOTHERLODE_PROSPECTOR_HELMET);
 	private static final Map<Integer, String> NAMES = Map.of(
 		ROOFTOP_GRACEFUL_HOOD, "Graceful hood",
 		BRIMHAVEN_GRACEFUL_HOOD, "Graceful hood",
@@ -23,14 +29,14 @@ public class ClogUnlockPairingTest
 		FIRST_MEDALLION_FRAGMENT, "Medallion fragment",
 		SECOND_MEDALLION_FRAGMENT, "Medallion fragment",
 		BONES, "Bones",
+		VOLCANIC_PROSPECTOR_HELMET, "Prospector helmet",
 		GRACEFUL_HOOD_OUTSIDE_THE_LOG, "Graceful hood");
 
 	private final List<ClogUnlock> posted = new ArrayList<>();
 	private final List<String> arrivals = new ArrayList<>();
 	private final ClogUnlockPairing<String> pairing = new ClogUnlockPairing<>(
-		id -> id == NOTED_BRIMHAVEN_GRACEFUL_HOOD ? BRIMHAVEN_GRACEFUL_HOOD : id,
 		NAMES::get,
-		id -> id != GRACEFUL_HOOD_OUTSIDE_THE_LOG,
+		ClogUnlockPairingTest::logIdOf,
 		name -> name.equals("Graceful hood") ? ROOFTOP_GRACEFUL_HOOD : FIRST_MEDALLION_FRAGMENT,
 		(unlock, arrival) ->
 		{
@@ -67,6 +73,15 @@ public class ClogUnlockPairingTest
 		pairing.onUnlock("Graceful hood", 100, ARRIVAL);
 
 		assertEquals(List.of(received("Graceful hood", BRIMHAVEN_GRACEFUL_HOOD)), posted);
+	}
+
+	@Test
+	public void unlockOfALookAlikeTheGameCountsAsOneSlotTakesTheIdTheLogListsItUnder()
+	{
+		pairing.onReceived(VOLCANIC_PROSPECTOR_HELMET, 100);
+		pairing.onUnlock("Prospector helmet", 100, ARRIVAL);
+
+		assertEquals(List.of(received("Prospector helmet", MOTHERLODE_PROSPECTOR_HELMET)), posted);
 	}
 
 	@Test
@@ -138,6 +153,13 @@ public class ClogUnlockPairingTest
 		pairing.flush();
 
 		assertEquals(List.of("first line", "second line", "third line"), arrivals);
+	}
+
+	private static OptionalInt logIdOf(int itemId)
+	{
+		return itemId == GRACEFUL_HOOD_OUTSIDE_THE_LOG
+			? OptionalInt.empty()
+			: OptionalInt.of(LISTED_UNDER_ANOTHER_ID.getOrDefault(itemId, itemId));
 	}
 
 	private static ClogUnlock received(String name, int id)

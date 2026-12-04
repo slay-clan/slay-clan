@@ -114,6 +114,16 @@ public class DropEvaluatorTest
 	}
 
 	@Test
+	public void twoSingleStacksOfTheSameStackableAreLeftOutAsOnePileWhenTheClanCountsSingleStackables()
+	{
+		PricedItem oneShard = stack("Venator shard", 1, 14_882_505);
+
+		DropJudgement judgement = evaluator.evaluate(List.of(oneShard, oneShard), singleStackablesCount());
+
+		assertEquals(new DropJudgement(List.of(), List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE))), judgement);
+	}
+
+	@Test
 	public void pileLeftOutWhileSingleStackablesCountIsLoggedAsOnlyASingleOneCounting()
 	{
 		DropJudgement judgement = evaluator.evaluate(List.of(stack("Venator shard", 2, 14_882_505)), singleStackablesCount());

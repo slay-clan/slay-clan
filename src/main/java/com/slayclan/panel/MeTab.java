@@ -29,6 +29,7 @@ class MeTab extends JPanel
 	private static final String NO_PROGRESS_KNOWN = "Log in and open the collection log to see your progress.";
 	private static final String NO_GOALS = "No tasks with a goal yet.";
 	private static final String NO_STORED_TIME = "Finish a timed task to see it here.";
+	private static final String ONLY_TIMES_WITHIN_LIMIT = "Your stored times are already within the limits. A timed task is done once staff approve a posted run.";
 	private static final String ALL_GOALS_DONE = "Every task with a goal is done. The rest are on the Tasks tab.";
 	private static final String NO_BIGGEST_DROP = "No drop worth points in the last 30 days.";
 
@@ -306,6 +307,8 @@ class MeTab extends JPanel
 				return ALL_GOALS_DONE;
 			case NO_STORED_TIME:
 				return NO_STORED_TIME;
+			case ONLY_TIMES_WITHIN_LIMIT:
+				return ONLY_TIMES_WITHIN_LIMIT;
 			default:
 				return NO_PROGRESS_KNOWN;
 		}
