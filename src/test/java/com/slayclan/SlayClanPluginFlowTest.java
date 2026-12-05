@@ -2805,6 +2805,23 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void notSentListStaysEmptyWhenThePluginIsSwitchedOffWhileADropIsStillBeingHandled()
+	{
+		tasks(dropsFrom500k());
+		List<Runnable> gameThread = new ArrayList<>();
+		doAnswer(invocation ->
+		{
+			lootStackable("Vorkath", "Venator shard", 14_882_505L);
+			return gameThread.add(invocation.getArgument(0));
+		}).when(clientThread).invoke(any(Runnable.class));
+
+		plugin.shutDown();
+		gameThread.forEach(Runnable::run);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
 	public void aDropThatShowsAsNotSentRedrawsTheSidePanel()
 	{
 		tasks(dropsFrom500k());
