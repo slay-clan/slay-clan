@@ -87,7 +87,7 @@ public class TasksTabHideDoneTest
 	}
 
 	@Test
-	public void clickingTheToggleHidesTheDoneTasksAndRemembersTheChoice()
+	public void clickingTheEyeHidesTheDoneTasksAndRemembersTheChoice()
 	{
 		TasksTab tab = tab(() -> saved);
 
@@ -95,7 +95,16 @@ public class TasksTabHideDoneTest
 
 		assertEquals(List.of("One of Us", "Clan Raid"), taskNames(tab));
 		assertEquals(List.of(true), written);
+	}
+
+	@Test
+	public void clickingTheEyeAgainShowsTheDoneTasksAndRemembersThatToo()
+	{
+		TasksTab tab = tab(() -> saved);
+
 		eye(tab).doClick();
+		eye(tab).doClick();
+
 		assertEquals(List.of("Trial by Fire", "One of Us", "Clan Raid"), taskNames(tab));
 		assertEquals(List.of(true, false), written);
 	}
@@ -109,32 +118,53 @@ public class TasksTabHideDoneTest
 	}
 
 	@Test
-	public void theEyeSitsAtTheLeftEndOfTheSummaryRowAboveTheTicksWithTheSummaryOnTheRight()
+	public void theEyeSitsAtTheLeftEndOfTheSummaryRowWithTheSummaryOnTheRight()
 	{
 		TasksTab tab = tab(() -> false);
-		JLabel summary = labelNamed(tab, "1 of 2 done · 50 points");
-		Container row = summary.getParent();
-		Container box = row.getParent();
-		row.setSize(PanelParts.BOX_TEXT_WIDTH, row.getPreferredSize().height);
-		row.doLayout();
+		JLabel summary = laidOutSummary(tab);
 
-		assertSame(row, eye(tab).getParent());
+		assertSame(summary.getParent(), eye(tab).getParent());
 		assertEquals(0, eye(tab).getX());
 		assertEquals(PanelParts.BOX_TEXT_WIDTH, summary.getX() + summary.getWidth());
+	}
+
+	@Test
+	public void theSummaryRowSitsInABoxOfItsOwnApartFromTheTierButtons()
+	{
+		TasksTab tab = tab(() -> false);
+		Container box = laidOutSummary(tab).getParent().getParent();
+
 		assertEquals(2, box.getComponentCount());
 		assertTrue(button(tab, "Social").getParent() != box);
 	}
 
 	@Test
-	public void theEyeTooltipOffersToHideWhileDoneTasksAreShownAndToShowWhileTheyAreHidden()
+	public void theEyeOffersToHideCompletedTasksWhileTheyAreShown()
 	{
 		TasksTab tab = tab(() -> saved);
 
 		assertEquals("Hide completed tasks", eye(tab).getToolTipText());
 		assertEquals("Hide completed tasks", eye(tab).getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	public void theEyeOffersToShowCompletedTasksWhileTheyAreHidden()
+	{
+		TasksTab tab = tab(() -> saved);
+
 		eye(tab).doClick();
+
 		assertEquals("Show completed tasks", eye(tab).getToolTipText());
 		assertEquals("Show completed tasks", eye(tab).getAccessibleContext().getAccessibleName());
+	}
+
+	private static JLabel laidOutSummary(TasksTab tab)
+	{
+		JLabel summary = labelNamed(tab, "1 of 2 done · 50 points");
+		Container row = summary.getParent();
+		row.setSize(PanelParts.BOX_TEXT_WIDTH, row.getPreferredSize().height);
+		row.doLayout();
+		return summary;
 	}
 
 	@Test

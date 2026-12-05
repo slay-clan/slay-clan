@@ -29,7 +29,7 @@ public class PanelClientTest
 	private final PanelClient client = new PanelClient(new OkHttpClient(), new Gson());
 
 	@Test
-	public void asksTheBotForTheMembersNumbersWithTheMembersToken() throws Exception
+	public void theMembersNumbersLoadFromTheBotsAnswer() throws Exception
 	{
 		server.enqueue(new MockResponse().setBody(PanelJson.MEMBER));
 
@@ -37,6 +37,15 @@ public class PanelClientTest
 
 		assertEquals(PanelFetch.Outcome.LOADED, fetch.getOutcome());
 		assertEquals("Hero", fetch.getPanel().getRank());
+	}
+
+	@Test
+	public void asksTheBotForTheMembersNumbersWithTheMembersToken() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody(PanelJson.MEMBER));
+
+		fetch();
+
 		RecordedRequest request = server.takeRequest();
 		assertEquals("GET", request.getMethod());
 		assertEquals("/api/v1/me", request.getPath());

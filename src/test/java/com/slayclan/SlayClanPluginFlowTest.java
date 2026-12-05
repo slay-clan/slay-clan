@@ -127,6 +127,7 @@ public class SlayClanPluginFlowTest
 	private static final int GRACEFUL_HOOD_OUTSIDE_THE_LOG = 30010;
 	private static final int MOTHERLODE_PROSPECTOR_HELMET = 12013;
 	private static final int VOLCANIC_PROSPECTOR_HELMET = 29472;
+	private static final int NOXIOUS_HALBERD = 29796;
 	private static final byte[] PLAIN_SCREENSHOT = {1};
 
 	@Mock
@@ -1215,6 +1216,19 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void postsAYamaContractTakenFromANotedStackWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventoryStack("Contract of Divine Severance", 2);
+		inventoryStack("Contract of Divine Severance", 1);
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
 	public void postsNothingWhenYamaIsKilledAfterUsingAContractTheClanHasSwitchedOff()
 	{
 		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
@@ -1941,6 +1955,13 @@ public class SlayClanPluginFlowTest
 		return unlocks.get(0).getFields();
 	}
 
+	private void inventoryStack(String itemName, int quantity)
+	{
+		ItemContainer inventory = containerHolding(2000, itemName);
+		when(inventory.getItems()).thenReturn(new Item[]{new Item(2000, quantity)});
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
 	private void wearing(String... itemNames)
 	{
 		ItemContainer worn = containerHolding(1000, itemNames);
@@ -2355,6 +2376,46 @@ public class SlayClanPluginFlowTest
 		assertEquals(1, pluginLog.list.stream()
 			.filter(event -> event.getFormattedMessage().equals("No DROP task in the clan config, so valuable drops are not posted"))
 			.count());
+	}
+
+	@Test
+	public void lootWithOnlyPieceDropsInTheClanConfigSaysInTheLogThatOnlyPieceDropsArePosted()
+	{
+		tasks();
+		remoteConfig.setPieceDrops(List.of(noxiousHalberdPieces()));
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(1, pluginLog.list.stream()
+			.filter(event -> event.getFormattedMessage().equals("No DROP task in the clan config, so only piece drops are posted"))
+			.count());
+	}
+
+	@Test
+	public void anUntradeablePieceIsPostedAsADropWorthItsShareOfTheFinishedItemsGePrice()
+	{
+		tasks();
+		remoteConfig.setPieceDrops(List.of(noxiousHalberdPieces()));
+		ItemPrice halberd = new ItemPrice();
+		halberd.setId(NOXIOUS_HALBERD);
+		halberd.setName("Noxious halberd");
+		when(itemManager.search("")).thenReturn(List.of(halberd));
+		when(itemManager.getItemPriceWithSource(NOXIOUS_HALBERD, false)).thenReturn(30_000_000L);
+
+		loot("Araxxor", "Noxious point", 0L);
+
+		assertEquals("10", postedDrop().get("Value in M"));
+	}
+
+	private static TaskDefinition noxiousHalberdPieces()
+	{
+		TaskDefinition pieces = withItems(new TaskDefinition(), "Noxious point", "Noxious blade", "Noxious pommel");
+		pieces.setId("halberd");
+		pieces.setValueOf("Noxious halberd");
+		pieces.setPieces(3);
+		pieces.setMinValue(1_000_000);
+		pieces.setValuePerPoint(1_000_000);
+		return pieces;
 	}
 
 	@Test
