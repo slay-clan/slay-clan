@@ -1,5 +1,6 @@
 package com.slayclan.discord;
 
+import java.util.Arrays;
 import lombok.Getter;
 
 /**
@@ -40,5 +41,11 @@ public enum PostKind
 			}
 		}
 		throw new IllegalArgumentException("Unknown post kind " + name);
+	}
+
+	// A kept post of a kind this version does not know is answered too, so this never throws
+	public static boolean waitsForStaff(String name)
+	{
+		return Arrays.stream(values()).filter(kind -> kind.name.equals(name)).anyMatch(kind -> !kind.feed);
 	}
 }

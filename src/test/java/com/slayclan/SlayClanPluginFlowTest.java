@@ -76,6 +76,7 @@ import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.gameval.VarPlayerID;
@@ -90,6 +91,7 @@ import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.loottracker.LootReceived;
 import net.runelite.http.api.item.ItemPrice;
 import net.runelite.http.api.loottracker.LootRecordType;
+import static com.slayclan.drop.DropTasks.countingSingleStackables;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -147,6 +149,7 @@ public class SlayClanPluginFlowTest
 	private static final int GRACEFUL_HOOD_OUTSIDE_THE_LOG = 30010;
 	private static final int MOTHERLODE_PROSPECTOR_HELMET = 12013;
 	private static final int VOLCANIC_PROSPECTOR_HELMET = 29472;
+	private static final int NOXIOUS_HALBERD = 29796;
 	private static final byte[] PLAIN_SCREENSHOT = {1};
 
 	@Mock
@@ -211,6 +214,12 @@ public class SlayClanPluginFlowTest
 		remoteConfig.setClanName("Slay Clan");
 		when(remoteConfigService.current()).thenReturn(remoteConfig);
 		when(remoteConfigService.refresh(any())).thenReturn(CompletableFuture.completedFuture(null));
+		// Like the real service, no URL clears the config at once
+		when(remoteConfigService.refresh(isNull())).thenAnswer(invocation ->
+		{
+			when(remoteConfigService.current()).thenReturn(null);
+			return CompletableFuture.completedFuture(null);
+		});
 		when(config.enabled()).thenReturn(true);
 		when(config.configUrl()).thenReturn("https://example.test/config.json");
 		when(config.botUrl()).thenReturn(API);
@@ -623,13 +632,48 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void newCollectionLogItemStillWaitingAtLogoutIsPostedOnceUnderTheAccountTimeAndSlotsOfTheLine()
+	public void newCollectionLogItemStillWaitingWhenThePluginIsSwitchedOffIsPostedOnlyOnTheGameThread()
+	{
+		tasks();
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		List<Runnable> gameThread = new ArrayList<>();
+		doAnswer(invocation -> gameThread.add(invocation.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
+
+		plugin.shutDown();
+		boolean postedBeforeTheGameThreadRan = !posted("clog").isEmpty();
+		gameThread.forEach(Runnable::run);
+
+		assertFalse(postedBeforeTheGameThreadRan);
+		assertEquals("Vorki", postedClogUnlock().get("Item"));
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingAtLogoutIsPostedOnceUnderTheAccountOfTheLine()
+	{
+		PostPayload unlock = clogLineWaitingWhileAnotherAccountLogsIn();
+
+		assertEquals(ME, unlock.getAccount());
+		assertEquals("1", unlock.getAccountHash());
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingAtLogoutIsPostedWithTheTimeAndLogSlotsOfTheLine()
+	{
+		PostPayload unlock = clogLineWaitingWhileAnotherAccountLogsIn();
+
+		assertEquals("141", unlock.getFields().get("Log slots"));
+		assertFalse(Instant.parse(unlock.getAt()).isAfter(clogLineArrivedBy));
+	}
+
+	private Instant clogLineArrivedBy;
+
+	private PostPayload clogLineWaitingWhileAnotherAccountLogsIn()
 	{
 		tasks();
 		when(client.getVarpValue(VarPlayerID.COLLECTION_COUNT)).thenReturn(141);
 		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
-		Instant lineArrived = Instant.now();
-		waitUntilTheClockPasses(lineArrived);
+		clogLineArrivedBy = Instant.now();
+		waitUntilTheClockPasses(clogLineArrivedBy);
 
 		gameState(GameState.LOGIN_SCREEN);
 		when(localPlayer.getName()).thenReturn("Other account");
@@ -640,11 +684,7 @@ public class SlayClanPluginFlowTest
 
 		List<PostPayload> unlocks = posted("clog");
 		assertEquals(1, unlocks.size());
-		PostPayload unlock = unlocks.get(0);
-		assertEquals(ME, unlock.getAccount());
-		assertEquals("1", unlock.getAccountHash());
-		assertEquals("141", unlock.getFields().get("Log slots"));
-		assertFalse(Instant.parse(unlock.getAt()).isAfter(lineArrived));
+		return unlocks.get(0);
 	}
 
 	@Test
@@ -1199,6 +1239,19 @@ public class SlayClanPluginFlowTest
 
 		inventoryHolding("Contract of Divine Severance", "Shark");
 		inventoryHolding("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsAYamaContractTakenFromANotedStackWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventoryStack("Contract of Divine Severance", 2);
+		inventoryStack("Contract of Divine Severance", 1);
 		chat("Your Yama success count is: <col=ff0000>12</col>.");
 		ticks(2);
 
@@ -1932,6 +1985,13 @@ public class SlayClanPluginFlowTest
 		return unlocks.get(0).getFields();
 	}
 
+	private void inventoryStack(String itemName, int quantity)
+	{
+		ItemContainer inventory = containerHolding(2000, itemName);
+		when(inventory.getItems()).thenReturn(new Item[]{new Item(2000, quantity)});
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
 	private void wearing(String... itemNames)
 	{
 		ItemContainer worn = containerHolding(1000, itemNames);
@@ -2205,7 +2265,7 @@ public class SlayClanPluginFlowTest
 		tasks(dropsFrom500k());
 		enterInstance();
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2227,8 +2287,7 @@ public class SlayClanPluginFlowTest
 	{
 		tasks(dropsFrom500k());
 		enterInstance();
-		clanMateAround("Raidbuddy");
-		clanMateLeaves("Raidbuddy");
+		clanMateCameAndWent();
 
 		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
 
@@ -2269,7 +2328,7 @@ public class SlayClanPluginFlowTest
 		clanMateLeaves("Raidbuddy");
 		ticks(1);
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2279,16 +2338,11 @@ public class SlayClanPluginFlowTest
 	{
 		tasks(dropsFrom500k());
 		enterInstance();
-		clanMateAround("Raidbuddy");
-		clanMateLeaves("Raidbuddy");
+		clanMateCameAndWent();
 		leaveInstance();
-		when(worldView.isInstance()).thenReturn(true);
-		gameState(GameState.LOGGED_IN);
-		ticks(1);
+		enterInstanceAgain();
 
-		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
-
-		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+		assertNull(withoutClanMembersOnANexDrop());
 	}
 
 	@Test
@@ -2302,7 +2356,7 @@ public class SlayClanPluginFlowTest
 		when(worldView.isInstance()).thenReturn(true);
 		gameState(GameState.LOGGED_IN);
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2339,7 +2393,7 @@ public class SlayClanPluginFlowTest
 		gameState(GameState.LOGIN_SCREEN);
 		login();
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2352,24 +2406,84 @@ public class SlayClanPluginFlowTest
 		gameState(GameState.HOPPING);
 		gameState(GameState.LOGGED_IN);
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
 
 	@Test
-	public void dropAfterReconnectingIntoTheSameInstanceStillSaysAClanMemberWasThere()
+	public void dropAfterReconnectingIntoAnInstanceWhereAClanMemberWasSeenLeavesOutWhetherClanMembersWereThere()
 	{
 		tasks(dropsFrom500k());
 		enterInstance();
-		clanMateAround("Raidbuddy");
-		clanMateLeaves("Raidbuddy");
-		gameState(GameState.CONNECTION_LOST);
-		gameState(GameState.LOGGED_IN);
+		clanMateCameAndWent();
+		reconnect();
 
-		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
+		assertNull(withoutClanMembersOnANexDrop());
+	}
 
-		assertEquals("no", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	@Test
+	public void dropInTheFirstInstanceEnteredAfterTurningThePluginOnOutsideSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		turnThePluginOnWhileLoggedIn(false);
+		enterInstanceAgain();
+
+		assertEquals("yes", withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceThePluginWasTurnedOnInsideLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		turnThePluginOnWhileLoggedIn(true);
+		enterInstanceAgain();
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropAfterReconnectingIntoAnInstanceWhereNobodyWasSeenLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		reconnect();
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceEnteredRightAfterReconnectingInASoloInstanceSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		reconnect();
+		leaveInstance();
+		enterInstanceAgain();
+
+		assertEquals("yes", withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAPlayerWithoutANameAppearedLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		appears(mock(Player.class));
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAPlayerAppearedBeforeTheClanConfigLoadedLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		when(remoteConfigService.current()).thenReturn(null);
+		outsiderAround();
+		when(remoteConfigService.current()).thenReturn(remoteConfig);
+
+		assertNull(withoutClanMembersOnANexDrop());
 	}
 
 	@Test
@@ -2381,7 +2495,7 @@ public class SlayClanPluginFlowTest
 		outsiderAround();
 		when(client.getClanSettings()).thenReturn(clan);
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2399,6 +2513,32 @@ public class SlayClanPluginFlowTest
 		when(worldView.isInstance()).thenReturn(true);
 		gameState(GameState.LOGGED_IN);
 		ticks(1);
+	}
+
+	private void enterInstanceAgain()
+	{
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		ticks(1);
+	}
+
+	private void turnThePluginOnWhileLoggedIn(boolean inInstance)
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(worldView.isInstance()).thenReturn(inInstance);
+		plugin.startUp();
+	}
+
+	private void reconnect()
+	{
+		gameState(GameState.CONNECTION_LOST);
+		gameState(GameState.LOGGED_IN);
+	}
+
+	private void clanMateCameAndWent()
+	{
+		clanMateAround("Raidbuddy");
+		clanMateLeaves("Raidbuddy");
 	}
 
 	private void leaveInstance()
@@ -2593,9 +2733,9 @@ public class SlayClanPluginFlowTest
 	@Test
 	public void singleVenatorShardIsPostedAsADropWhenTheClanCountsSingleStackables()
 	{
-		tasks(singleStackablesCount());
+		tasks(countingSingleStackables(dropsFrom500k()));
 
-		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+		lootVenatorShards(1, 1);
 
 		assertEquals("Venator shard", postedDrop().get("Item"));
 	}
@@ -2603,9 +2743,9 @@ public class SlayClanPluginFlowTest
 	@Test
 	public void pileOfVenatorShardsIsNotPostedAndShowsAsMoreThanOneWhenTheClanCountsSingleStackables()
 	{
-		tasks(singleStackablesCount());
+		tasks(countingSingleStackables(dropsFrom500k()));
 
-		loot("Vorkath", venatorShards(2));
+		lootVenatorShards(2, 1);
 
 		assertEquals(List.of(), posted("drop"));
 		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE_PILE)), notSent.newestFirst());
@@ -2614,9 +2754,9 @@ public class SlayClanPluginFlowTest
 	@Test
 	public void twoSingleVenatorShardsFromOneKillAreNotPostedAndShowAsMoreThanOneWhenTheClanCountsSingleStackables()
 	{
-		tasks(singleStackablesCount());
+		tasks(countingSingleStackables(dropsFrom500k()));
 
-		lootInStacks("Vorkath", venatorShards(1), 2);
+		lootVenatorShards(1, 2);
 
 		assertEquals(List.of(), posted("drop"));
 		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE_PILE)), notSent.newestFirst());
@@ -2625,10 +2765,10 @@ public class SlayClanPluginFlowTest
 	@Test
 	public void aSingleVenatorShardFromEachOfTwoKillsIsPostedTwiceWhenTheClanCountsSingleStackables()
 	{
-		tasks(singleStackablesCount());
+		tasks(countingSingleStackables(dropsFrom500k()));
 
-		loot("Vorkath", venatorShards(1));
-		loot("Vorkath", venatorShards(1));
+		lootVenatorShards(1, 1);
+		lootVenatorShards(1, 1);
 
 		assertEquals(2, posted("drop").size());
 	}
@@ -2636,9 +2776,9 @@ public class SlayClanPluginFlowTest
 	@Test
 	public void venatorShardReportedWithoutAQuantityIsPostedAsASingleWhenTheClanCountsSingleStackables()
 	{
-		tasks(singleStackablesCount());
+		tasks(countingSingleStackables(dropsFrom500k()));
 
-		loot("Vorkath", venatorShards(0));
+		lootVenatorShards(0, 1);
 
 		assertEquals("Venator shard", postedDrop().get("Item"));
 	}
@@ -2648,7 +2788,7 @@ public class SlayClanPluginFlowTest
 	{
 		tasks(dropsFrom500k());
 
-		loot("Vorkath", venatorShards(2));
+		lootVenatorShards(2, 1);
 
 		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE)), notSent.newestFirst());
 	}
@@ -2656,7 +2796,7 @@ public class SlayClanPluginFlowTest
 	@Test
 	public void singleStackableBelowTheMinimumIsNotPostedAndDoesNotShowAsNotSent()
 	{
-		tasks(singleStackablesCount());
+		tasks(countingSingleStackables(dropsFrom500k()));
 
 		lootStackable("Vorkath", "Zulrah's scales", 150L);
 
@@ -2957,6 +3097,46 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void lootWithOnlyPieceDropsInTheClanConfigSaysInTheLogThatOnlyPieceDropsArePosted()
+	{
+		tasks();
+		remoteConfig.setPieceDrops(List.of(noxiousHalberdPieces()));
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(1, pluginLog.list.stream()
+			.filter(event -> event.getFormattedMessage().equals("No DROP task in the clan config, so only piece drops are posted"))
+			.count());
+	}
+
+	@Test
+	public void anUntradeablePieceIsPostedAsADropWorthItsShareOfTheFinishedItemsGePrice()
+	{
+		tasks();
+		remoteConfig.setPieceDrops(List.of(noxiousHalberdPieces()));
+		ItemPrice halberd = new ItemPrice();
+		halberd.setId(NOXIOUS_HALBERD);
+		halberd.setName("Noxious halberd");
+		when(itemManager.search("")).thenReturn(List.of(halberd));
+		when(itemManager.getItemPriceWithSource(NOXIOUS_HALBERD, false)).thenReturn(30_000_000L);
+
+		loot("Araxxor", "Noxious point", 0L);
+
+		assertEquals("10", postedDrop().get("Value in M"));
+	}
+
+	private static TaskDefinition noxiousHalberdPieces()
+	{
+		TaskDefinition pieces = withItems(new TaskDefinition(), "Noxious point", "Noxious blade", "Noxious pommel");
+		pieces.setId("halberd");
+		pieces.setValueOf("Noxious halberd");
+		pieces.setPieces(3);
+		pieces.setMinValue(1_000_000);
+		pieces.setValuePerPoint(1_000_000);
+		return pieces;
+	}
+
+	@Test
 	public void valuableDropOutsideTheConfiguredClanIsNotPostedAndTheLogSaysSo()
 	{
 		tasks(dropsFrom500k());
@@ -2995,31 +3175,29 @@ public class SlayClanPluginFlowTest
 
 	private void loot(String source, PricedItem dropped)
 	{
-		lootInStacks(source, dropped, 1);
+		lootInStacks(source, HORN_OF_BRAN, dropped, 1);
 	}
 
-	private void lootInStacks(String source, PricedItem eachStack, int stacks)
+	private void lootVenatorShards(int quantityEach, int stacks)
+	{
+		lootInStacks("Vorkath", ItemID.VENATOR_SHARD, venatorShards(quantityEach), stacks);
+	}
+
+	private void lootInStacks(String source, int itemId, PricedItem eachStack, int stacks)
 	{
 		ItemComposition item = mock(ItemComposition.class);
 		when(item.getName()).thenReturn(eachStack.getName());
 		when(item.isStackable()).thenReturn(eachStack.isStackable());
-		when(itemManager.getItemComposition(HORN_OF_BRAN)).thenReturn(item);
-		when(itemManager.canonicalize(HORN_OF_BRAN)).thenReturn(HORN_OF_BRAN);
-		when(itemManager.getItemPriceWithSource(HORN_OF_BRAN, false)).thenReturn(eachStack.getUnitPrice());
-		List<ItemStack> event = Collections.nCopies(stacks, new ItemStack(HORN_OF_BRAN, eachStack.getQuantity()));
+		when(itemManager.getItemComposition(itemId)).thenReturn(item);
+		when(itemManager.canonicalize(itemId)).thenReturn(itemId);
+		when(itemManager.getItemPriceWithSource(itemId, false)).thenReturn(eachStack.getUnitPrice());
+		List<ItemStack> event = Collections.nCopies(stacks, new ItemStack(itemId, eachStack.getQuantity()));
 		plugin.onLootReceived(new LootReceived(source, 0, LootRecordType.EVENT, event, 1, null));
 	}
 
 	private static PricedItem venatorShards(int quantity)
 	{
 		return new PricedItem("Venator shard", quantity, 14_882_505L, true);
-	}
-
-	private static TaskDefinition singleStackablesCount()
-	{
-		TaskDefinition drops = dropsFrom500k();
-		drops.setSingleStackableCounts(true);
-		return drops;
 	}
 
 	private static TaskDefinition dropsFrom500k()

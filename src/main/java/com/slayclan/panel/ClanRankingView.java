@@ -11,10 +11,10 @@ class ClanRankingView
 	String text;
 	boolean noPointsYet;
 
-	/** Null when the member hid the row, or when the bot is too old to send it so the panel does not claim there are no points. */
-	static ClanRankingView of(MemberPanel panel, boolean shown)
+	/** Null when the bot is too old to send the ranking, so the panel does not claim there are no points. */
+	static ClanRankingView of(MemberPanel panel)
 	{
-		if (!rowIsWanted(panel, shown))
+		if (!panel.sends(KEY))
 		{
 			return null;
 		}
@@ -28,11 +28,6 @@ class ClanRankingView
 			return null;
 		}
 		return new ClanRankingView("Clan ranking #" + ranking.getPlace() + " of " + ranking.getOf(), false);
-	}
-
-	private static boolean rowIsWanted(MemberPanel panel, boolean shown)
-	{
-		return shown && panel.sends(KEY);
 	}
 
 	private static boolean isPlaced(MemberPanel.ClanRanking ranking)

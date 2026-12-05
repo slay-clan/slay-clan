@@ -122,17 +122,16 @@ public class NotSentRecorderTest
 	}
 
 	@Test
-	public void theTeamIsNotReadForTasksWhenTheWorldIsFine()
+	public void theTeamIsNotReadForTasksWhileTheMembersSetupBlocksPosting()
 	{
-		AtomicBoolean teamRead = new AtomicBoolean();
+		assertFalse(teamReadForTasks(PostingBlock.SETUP));
+		assertEquals(List.of(), recorder.newestFirst());
+	}
 
-		recorder.wrongWorldTasks(PostingBlock.SETUP, () ->
-		{
-			teamRead.set(true);
-			return List.of(task("Any Raid"));
-		});
-
-		assertFalse(teamRead.get());
+	@Test
+	public void theTeamIsNotReadForTasksWhenNothingBlocksPosting()
+	{
+		assertFalse(teamReadForTasks(PostingBlock.NONE));
 		assertEquals(List.of(), recorder.newestFirst());
 	}
 
@@ -181,6 +180,17 @@ public class NotSentRecorderTest
 
 		assertEquals(3, redraws.get());
 		assertEquals(List.of(), recorder.newestFirst());
+	}
+
+	private boolean teamReadForTasks(PostingBlock block)
+	{
+		AtomicBoolean teamRead = new AtomicBoolean();
+		recorder.wrongWorldTasks(block, () ->
+		{
+			teamRead.set(true);
+			return List.of(task("Any Raid"));
+		});
+		return teamRead.get();
 	}
 
 	private static NotSentPost stackable(String what)

@@ -1,5 +1,6 @@
 package com.slayclan.panel;
 
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.List;
@@ -9,6 +10,7 @@ import lombok.Value;
 
 final class StaffDecisions
 {
+	private static final String KEY = "recentDecisions";
 	private static final String REJECTED = "rejected";
 	private static final String APPROVED = "approved";
 
@@ -16,13 +18,18 @@ final class StaffDecisions
 	{
 	}
 
-	/** Null when the bot sent no decisions at all. */
-	static List<Line> of(List<MemberPanel.RecentDecision> decisions)
+	/** Null when the bot is too old to send the decisions, so the panel does not claim staff reviewed nothing. */
+	static List<Line> sentBy(MemberPanel panel)
 	{
-		if (decisions == null)
+		if (!panel.sends(KEY))
 		{
 			return null;
 		}
+		return panel.getRecentDecisions() == null ? List.of() : of(panel.getRecentDecisions());
+	}
+
+	static List<Line> of(List<MemberPanel.RecentDecision> decisions)
+	{
 		return decisions.stream()
 			.map(decision -> new Line(WaitingPosts.labelled(PanelText.trimmed(decision.getKind()), PanelText.trimmed(decision.getTitle())),
 				outcome(decision), gavePoints(decision)))
@@ -50,7 +57,9 @@ final class StaffDecisions
 	// A share of a split drop can be 2.5, which a whole number would hide
 	private static String points(double points)
 	{
-		return new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US)).format(points);
+		DecimalFormat format = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US));
+		format.setRoundingMode(RoundingMode.HALF_UP);
+		return format.format(points);
 	}
 
 	@Value

@@ -4,14 +4,17 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
+import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Value;
 
 @Value
+@Builder(access = AccessLevel.PRIVATE)
 class BiggestDropView
 {
 	private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
 	private static final String UNKNOWN_ITEM = "Unknown item";
-	private static final BiggestDropView NONE = new BiggestDropView(true, null, null, null, null);
+	private static final BiggestDropView NONE = builder().none(true).build();
 
 	boolean none;
 	String item;
@@ -32,7 +35,12 @@ class BiggestDropView
 		{
 			return NONE;
 		}
-		return new BiggestDropView(false, itemText(PanelText.trimmed(drop.getItem())), valueText(drop), PanelText.trimmed(drop.getSource()), dateText(PanelText.trimmed(drop.getDate())));
+		return builder()
+			.item(itemText(PanelText.trimmed(drop.getItem())))
+			.value(valueText(drop))
+			.source(PanelText.trimmed(drop.getSource()))
+			.date(dateText(PanelText.trimmed(drop.getDate())))
+			.build();
 	}
 
 	boolean isEmpty()
@@ -54,11 +62,6 @@ class BiggestDropView
 	private static boolean isSplit(MemberPanel.BiggestDrop drop)
 	{
 		return drop.getShare() > 0 && drop.getShare() < drop.getValue();
-	}
-
-	String getSourceAndDate()
-	{
-		return source.isEmpty() ? date : source + dateAfterSource();
 	}
 
 	String dateAfterSource()
