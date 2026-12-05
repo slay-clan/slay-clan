@@ -2,13 +2,30 @@ package com.slayclan.config;
 
 import com.slayclan.task.Names;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.Data;
 
 @Data
 public class RemoteConfig
 {
 	private String clanName;
+	/** Only the tasks this plugin version detects and posts. */
 	private List<TaskDefinition> tasks;
+	/**
+	 * Tasks the plugin shows but never detects or posts: those the bot hands out, and those whose trigger type
+	 * only a newer plugin version knows.
+	 */
+	private List<TaskDefinition> listedOnlyTasks = List.of();
+	/**
+	 * Every task of the clan, detected or only listed, in the order of the clan's task list: tier by tier, within
+	 * a tier by the clan's number. Tasks sharing a number, or having none (those come last), stay in the order
+	 * written, "tasks" before "botTasks".
+	 */
+	private List<TaskDefinition> allTasks = List.of();
+	private List<String> tiers = List.of();
+	/** From the lowest rank to the highest, special ranks where the clan placed them. */
+	private List<ClanRankDefinition> ranks = List.of();
 	private List<String> ignoredContent;
 	private String pbSeasonStart;
 
@@ -20,5 +37,15 @@ public class RemoteConfig
 	public boolean ignores(String contentName)
 	{
 		return ignoredContent != null && ignoredContent.stream().anyMatch(pattern -> Names.matches(pattern, contentName));
+	}
+
+	public List<TaskDefinition> tasksInTier(String tier)
+	{
+		return allTasks.stream().filter(task -> Names.same(task.getTier(), tier)).collect(Collectors.toList());
+	}
+
+	public Optional<ClanRankDefinition> rank(String name)
+	{
+		return ranks.stream().filter(rank -> Names.same(rank.getName(), name)).findFirst();
 	}
 }

@@ -4,7 +4,10 @@ import com.google.gson.Gson;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -243,5 +246,339 @@ public class RemoteConfigParserTest
 		Optional<RemoteConfig> result = parser.parse(json);
 
 		assertFalse(result.isPresent());
+	}
+
+	@Test
+	public void keepsTheDescriptionAndSheetPositionOfATask()
+	{
+		String json = "{\"clanName\":\"SlayClan\","
+			+ "\"tasks\":[{\"id\":\"slayer-veteran\",\"trigger\":\"XP:Slayer\",\"tier\":\"Social\","
+			+ "\"description\":\"Obtain 20M Slayer XP\",\"order\":12}]}";
+
+		TaskDefinition task = parser.parse(json).orElseThrow().getTasks().get(0);
+
+		assertEquals("Obtain 20M Slayer XP", task.getDescription());
+		assertEquals(12, task.getOrder());
+	}
+
+	@Test
+	public void aTaskWithoutDescriptionIsStillDetected()
+	{
+		TaskDefinition task = parser.parse(TestConfigs.VALID_JSON).orElseThrow().getTasks().get(0);
+
+		assertNull(task.getDescription());
+		assertFalse(task.isHandledByBot());
+	}
+
+	@Test
+	public void aDescriptionThatIsNotTextIsLeftOffTheTaskWhileTheTaskIsStillDetected()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":["
+			+ "{\"id\":\"listed\",\"trigger\":\"KILL:Zulrah\",\"description\":[\"Kill Zulrah\",\"fast\"]},"
+			+ "{\"id\":\"nested\",\"trigger\":\"KILL:Vorkath\",\"description\":{\"en\":\"Kill Vorkath\"},\"points\":100}]}";
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("listed", "nested"), ids(config.getTasks()));
+		assertEquals(Arrays.asList(null, null), descriptions(config.getTasks()));
+		assertEquals(100, config.getTasks().get(1).getPoints());
+	}
+
+	@Test
+	public void aTaskNumberThatIsNotAWholeNumberIsLeftOffTheTaskWhileTheTaskIsStillDetected()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":["
+			+ "{\"id\":\"letters\",\"trigger\":\"KILL:Zulrah\",\"order\":\"6a\"},"
+			+ "{\"id\":\"fraction\",\"trigger\":\"KILL:Vorkath\",\"order\":6.5},"
+			+ "{\"id\":\"list\",\"trigger\":\"KILL:Yama\",\"order\":[6]},"
+			+ "{\"id\":\"whole\",\"trigger\":\"KILL:Nex\",\"order\":6}]}";
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("letters", "fraction", "list", "whole"), ids(config.getTasks()));
+		assertEquals(List.of(0, 0, 0, 6), orders(config.getTasks()));
+	}
+
+	@Test
+	public void aBotTaskWhoseIdContainsAColonIsLeftOutInsteadOfRejectingTheConfig()
+	{
+		String json = validConfigWith("\"botTasks\":[{\"id\":\"event:first\"},{\"id\":\"one-of-us\"}]");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+		assertEquals(List.of("one-of-us"), ids(config.getListedOnlyTasks()));
+	}
+
+	@Test
+	public void tasksSharingANumberAreListedInTheOrderWrittenWithBotTasksAfterTheOthers()
+	{
+		String json = "{\"clanName\":\"SlayClan\","
+			+ "\"botTasks\":{\"PvM\":[{\"id\":\"bot-two\",\"order\":2},{\"id\":\"bot-unnumbered\"}]},"
+			+ "\"tasks\":{\"PvM\":["
+			+ "{\"id\":\"newer-two\",\"trigger\":\"VOYAGE:Port Sarim\",\"order\":2},"
+			+ "{\"id\":\"unnumbered\",\"trigger\":\"KILL:A\"},"
+			+ "{\"id\":\"two\",\"trigger\":\"KILL:B\",\"order\":2},"
+			+ "{\"id\":\"one\",\"trigger\":\"KILL:C\",\"order\":1}]}}";
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("one", "newer-two", "two", "bot-two", "unnumbered", "bot-unnumbered"), ids(config.getAllTasks()));
+		assertEquals(config.getAllTasks(), config.tasksInTier("PvM"));
+	}
+
+	@Test
+	public void tasksHandedOutByTheBotAreListedButNeverAmongTheTasksThePluginDetects()
+	{
+		RemoteConfig config = parser.parse(WITH_BOT_TASKS).orElseThrow();
+
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+		assertEquals(List.of("one-of-us", "clan-supporter"), ids(config.getListedOnlyTasks()));
+		assertEquals("Social | One of Us | Join your first clan event | 50 points | bot",
+			listing(config.getListedOnlyTasks().get(0)));
+	}
+
+	@Test
+	public void aBotTaskCarryingATriggerThePluginKnowsIsStillNeverDetected()
+	{
+		String json = validConfigWith("\"botTasks\":[{\"id\":\"event-raid\",\"trigger\":\"RAID:*\",\"tier\":\"Social\"}]");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+		assertEquals(List.of("event-raid"), ids(config.getListedOnlyTasks()));
+	}
+
+	@Test
+	public void aTaskMarkedAsHandledByTheBotInsideTheTaskListIsListedButNeverDetected()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":["
+			+ "{\"id\":\"cox\",\"trigger\":\"RAID:Chambers of Xeric\"},"
+			+ "{\"id\":\"bring-a-friend\",\"trigger\":\"RAID:*\",\"handledBy\":\"bot\"}]}";
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+		assertEquals(List.of("bring-a-friend"), ids(config.getListedOnlyTasks()));
+		assertTrue(config.getListedOnlyTasks().get(0).isHandledByBot());
+	}
+
+	@Test
+	public void aTaskWithATriggerTypeFromANewerPluginIsListedWithoutBreakingTheOtherTasks()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":{\"PvM\":["
+			+ "{\"id\":\"sailing-trip\",\"name\":\"Sailing Trip\",\"trigger\":\"VOYAGE:Port Sarim\",\"points\":100},"
+			+ "{\"id\":\"zulrah\",\"trigger\":\"KILL:Zulrah\"}]}}";
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("zulrah"), ids(config.getTasks()));
+		assertEquals(List.of("sailing-trip"), ids(config.getListedOnlyTasks()));
+		assertEquals("PvM | Sailing Trip | null | 100 points | plugin", listing(config.getListedOnlyTasks().get(0)));
+	}
+
+	@Test
+	public void aTaskWhoseTriggerIsNotTextIsListedWithoutBreakingTheOtherTasks()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":["
+			+ "{\"id\":\"sailing-trip\",\"trigger\":{\"type\":\"VOYAGE\",\"port\":\"Port Sarim\"}},"
+			+ "{\"id\":\"combo\",\"trigger\":[\"KILL:Zulrah\",\"KILL:Vorkath\"]},"
+			+ "{\"id\":\"zulrah\",\"trigger\":\"KILL:Zulrah\"}]}";
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("zulrah"), ids(config.getTasks()));
+		assertEquals(List.of("sailing-trip", "combo"), ids(config.getListedOnlyTasks()));
+	}
+
+	@Test
+	public void aTaskWithoutTriggerIsListedButNeverDetected()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":[{\"id\":\"mystery\"},{\"id\":\"zulrah\",\"trigger\":\"KILL:Zulrah\"}]}";
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("zulrah"), ids(config.getTasks()));
+		assertEquals(List.of("mystery"), ids(config.getListedOnlyTasks()));
+	}
+
+	@Test
+	public void theExampleConfigDetects53TasksAndListsItsTwelveBotTasksBesideThem() throws Exception
+	{
+		RemoteConfig config = exampleConfig();
+
+		assertEquals(53, config.getTasks().size());
+		assertEquals(12, config.getListedOnlyTasks().size());
+		assertTrue(config.getListedOnlyTasks().stream().allMatch(TaskDefinition::isHandledByBot));
+	}
+
+	@Test
+	public void theExampleConfigListsItsTiersInTheClanOrderWithEveryTaskInItsPlace() throws Exception
+	{
+		RemoteConfig config = exampleConfig();
+
+		assertEquals(List.of("Social", "PvM", "Speed-chaser", "Clogging", "Repeatable"), config.getTiers());
+		assertEquals(14, config.tasksInTier("Social").size());
+		assertEquals(List.of("one-of-us", "drops"), List.of(config.tasksInTier("Social").get(5).getId(),
+			config.getAllTasks().get(64).getId()));
+	}
+
+	@Test
+	public void theExampleConfigListsEveryClanRankWithItsInGameIcon() throws Exception
+	{
+		RemoteConfig config = exampleConfig();
+
+		assertEquals(23, config.getRanks().size());
+		assertEquals("Serenist", config.rank("Alt Account").orElseThrow().getIcon());
+	}
+
+	@Test
+	public void aBrokenBotTaskListLeavesTheDetectedTasksWorking()
+	{
+		String json = validConfigWith("\"botTasks\":{\"Social\":\"One of Us\"}");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+		assertTrue(config.getListedOnlyTasks().isEmpty());
+	}
+
+	@Test
+	public void aTrailingCommaInTheBotTaskListLeavesTheDetectedTasksWorking()
+	{
+		String json = validConfigWith("\"botTasks\":[{\"id\":\"one-of-us\"},]");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+		assertTrue(config.getListedOnlyTasks().isEmpty());
+	}
+
+	@Test
+	public void rejectsATaskListWithATrailingCommaInsteadOfFailingHalfway()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":[{\"id\":\"cox\",\"trigger\":\"RAID:*\"},]}";
+
+		assertFalse(parser.parse(json).isPresent());
+	}
+
+	@Test
+	public void aBotTaskWithoutIdOrRepeatingAnIdIsLeftOutInsteadOfRejectingTheConfig()
+	{
+		String json = validConfigWith("\"botTasks\":["
+			+ "{\"name\":\"No id\"},{\"id\":\"cox\"},{\"id\":\"one-of-us\"},{\"id\":\"one-of-us\"}]");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+		assertEquals(List.of("one-of-us"), ids(config.getListedOnlyTasks()));
+	}
+
+	@Test
+	public void listsTheTasksOfATierInTheOrderTheClanNumberedThemWhoeverHandsThemOut()
+	{
+		RemoteConfig config = parser.parse(WITH_BOT_TASKS).orElseThrow();
+
+		assertEquals(List.of("Repeatable", "Social"), config.getTiers());
+		assertEquals(List.of("clan-supporter", "cox"), ids(config.tasksInTier("Repeatable")));
+		assertEquals(List.of("clan-supporter", "cox", "one-of-us"), ids(config.getAllTasks()));
+	}
+
+	@Test
+	public void tasksWithoutANumberComeAfterTheNumberedOnesInTheOrderWritten()
+	{
+		String json = "{\"clanName\":\"SlayClan\",\"tasks\":{\"PvM\":["
+			+ "{\"id\":\"b\",\"trigger\":\"KILL:B\"},{\"id\":\"a\",\"trigger\":\"KILL:A\"},"
+			+ "{\"id\":\"second\",\"trigger\":\"KILL:C\",\"order\":2},{\"id\":\"first\",\"trigger\":\"KILL:D\",\"order\":1}]}}";
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("first", "second", "b", "a"), ids(config.tasksInTier("pvm")));
+	}
+
+	@Test
+	public void theClanRanksKeepTheirInGameIconFromLowestToHighest()
+	{
+		String json = validConfigWith("\"ranks\":["
+			+ "{\"name\":\"Pathfinder\",\"icon\":\"Adventurer\"},{\"name\":\"Alt Account\",\"icon\":\"Serenist\"}]");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(List.of("Pathfinder: Adventurer", "Alt Account: Serenist"), config.getRanks().stream()
+			.map(rank -> rank.getName() + ": " + rank.getIcon()).collect(Collectors.toList()));
+		assertEquals("Serenist", config.rank("alt account").orElseThrow().getIcon());
+		assertFalse(config.rank("Grandmaster").isPresent());
+	}
+
+	@Test
+	public void hasNoRanksWhenTheListIsMissing()
+	{
+		RemoteConfig config = parser.parse(TestConfigs.VALID_JSON).orElseThrow();
+
+		assertTrue(config.getRanks().isEmpty());
+		assertFalse(config.rank("Hero").isPresent());
+	}
+
+	@Test
+	public void aBrokenRankListLeavesTheTasksWorking()
+	{
+		String json = validConfigWith("\"ranks\":{\"Hero\":\"Champion\"}");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertTrue(config.getRanks().isEmpty());
+		assertEquals(List.of("cox"), ids(config.getTasks()));
+	}
+
+	@Test
+	public void aRankWithoutNameIsLeftOutAndARankWithoutIconIsKept()
+	{
+		String json = validConfigWith("\"ranks\":["
+			+ "{\"icon\":\"Serenist\"},\"Hero\",{\"name\":\"Legend\"}]");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertEquals(1, config.getRanks().size());
+		assertEquals("Legend", config.getRanks().get(0).getName());
+		assertNull(config.getRanks().get(0).getIcon());
+	}
+
+	private static final String WITH_BOT_TASKS = "{\"clanName\":\"SlayClan\","
+		+ "\"tasks\":[{\"id\":\"cox\",\"trigger\":\"RAID:Chambers of Xeric\",\"tier\":\"Repeatable\",\"order\":2}],"
+		+ "\"botTasks\":{"
+		+ "\"Social\":[{\"id\":\"one-of-us\",\"name\":\"One of Us\",\"description\":\"Join your first clan event\",\"points\":50,\"order\":6}],"
+		+ "\"Repeatable\":[{\"id\":\"clan-supporter\",\"name\":\"Clan Supporter\",\"points\":50,\"order\":1}]"
+		+ "}}";
+
+	private static String validConfigWith(String field)
+	{
+		return TestConfigs.VALID_JSON.replace("\"tasks\"", field + ",\"tasks\"");
+	}
+
+	private RemoteConfig exampleConfig() throws Exception
+	{
+		String json = new String(Files.readAllBytes(Paths.get("docs", "example-config.json")), StandardCharsets.UTF_8);
+		return parser.parse(json).orElseThrow();
+	}
+
+	private static List<String> ids(List<TaskDefinition> tasks)
+	{
+		return tasks.stream().map(TaskDefinition::getId).collect(Collectors.toList());
+	}
+
+	private static List<String> descriptions(List<TaskDefinition> tasks)
+	{
+		return tasks.stream().map(TaskDefinition::getDescription).collect(Collectors.toList());
+	}
+
+	private static List<Integer> orders(List<TaskDefinition> tasks)
+	{
+		return tasks.stream().map(TaskDefinition::getOrder).collect(Collectors.toList());
+	}
+
+	private static String listing(TaskDefinition task)
+	{
+		return task.getTier() + " | " + task.getName() + " | " + task.getDescription() + " | " + task.getPoints()
+			+ " points | " + (task.isHandledByBot() ? "bot" : "plugin");
 	}
 }
