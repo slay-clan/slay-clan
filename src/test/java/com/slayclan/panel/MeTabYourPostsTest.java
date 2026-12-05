@@ -1,12 +1,10 @@
 package com.slayclan.panel;
 
 import com.google.gson.Gson;
-import com.slayclan.config.RemoteConfigParser;
 import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PostPayload;
 import java.awt.Component;
 import java.awt.Container;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -25,7 +23,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
-import static org.mockito.Mockito.mock;
 
 public class MeTabYourPostsTest
 {
@@ -42,6 +39,13 @@ public class MeTabYourPostsTest
 
 		assertEquals(List.of("Drop · Tanzanite fang", "Clan Raid (Repeatable)", "PB · Zulrah 0:58"),
 			inShownOrder(texts, "PB · Zulrah 0:58", "Clan Raid (Repeatable)", "Drop · Tanzanite fang"));
+	}
+
+	@Test
+	public void eachOfYourPostsIsMarkedWithWhoItWaitsFor()
+	{
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withAnswersInDiscord(ANSWER), List.of(keptPersonalBest()), link -> { }));
+
 		assertTrue(texts.contains("needs you"));
 		assertTrue(texts.contains("in review"));
 		assertTrue(texts.contains("retry 2 min"));
@@ -108,6 +112,12 @@ public class MeTabYourPostsTest
 
 		assertTrue(PanelTexts.of(tab).contains("Post 5"));
 		assertFalse(PanelTexts.of(tab).contains("Post 6"));
+	}
+
+	@Test
+	public void pressingShowAllShowsEveryPostAndOffersToShowFewer()
+	{
+		MeTab tab = tabShowing(withStaffPosts(sevenStaffPosts()), List.of(), link -> { });
 
 		button(tab, "Show all 7 posts").doClick();
 
@@ -188,12 +198,7 @@ public class MeTabYourPostsTest
 
 	private static MeTab tabShowing(MemberPanel member, List<PendingPost> kept, Consumer<String> openLink)
 	{
-		MeTab tab = new MeTab(openLink);
-		tab.show(PanelView.of(PanelSources.builder().member(member)
-			.clanConfig(new RemoteConfigParser(new Gson()).parse("{\"clanName\":\"SlayClan\",\"tasks\":{}}").orElseThrow())
-			.keptPosts(kept).secondsUntilRetry(OptionalLong.of(120))
-			.loggedInName("Amu2e").now(Instant.parse("2026-11-28T10:00:00Z")).build()), mock(RankIcons.class));
-		return tab;
+		return MeTabs.showing(MeTabs.sources(member).keptPosts(kept).secondsUntilRetry(OptionalLong.of(120)), openLink);
 	}
 
 	private static AbstractButton button(Container tab, String text)

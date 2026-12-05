@@ -23,6 +23,7 @@ class ClosestToDone
 		NO_GOALS,
 		NO_STORED_TIME,
 		NO_PROGRESS_KNOWN,
+		NO_LOG_PROGRESS_KNOWN,
 		ONLY_TIMES_WITHIN_LIMIT,
 		ALL_DONE
 	}
@@ -96,7 +97,21 @@ class ClosestToDone
 		{
 			return Empty.ONLY_TIMES_WITHIN_LIMIT;
 		}
-		return open.stream().allMatch(ClosestToDone::isATimedTaskWithoutAStoredTime) ? Empty.NO_STORED_TIME : Empty.NO_PROGRESS_KNOWN;
+		return whyNoProgressShows(open);
+	}
+
+	private static Empty whyNoProgressShows(List<TaskList.Row> open)
+	{
+		if (open.stream().allMatch(ClosestToDone::isATimedTaskWithoutAStoredTime))
+		{
+			return Empty.NO_STORED_TIME;
+		}
+		return open.stream().anyMatch(ClosestToDone::isACollectionLogGoal) ? Empty.NO_LOG_PROGRESS_KNOWN : Empty.NO_PROGRESS_KNOWN;
+	}
+
+	private static boolean isACollectionLogGoal(TaskList.Row row)
+	{
+		return row.getGoal() == TaskList.GoalKind.LOG_SLOTS || row.getGoal() == TaskList.GoalKind.LOG_ITEMS;
 	}
 
 	private static boolean isATimedTaskWithoutAStoredTime(TaskList.Row row)
