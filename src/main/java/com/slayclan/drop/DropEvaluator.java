@@ -1,6 +1,7 @@
 package com.slayclan.drop;
 
 import com.slayclan.config.TaskDefinition;
+import com.slayclan.notsent.NotSentReason;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -20,7 +21,7 @@ public class DropEvaluator
 		List<SkippedDrop> skipped = new ArrayList<>();
 		for (PricedItem item : items)
 		{
-			Optional<String> reasonNotCounted = reasonNotCounted(item, dropTask);
+			Optional<NotSentReason> reasonNotCounted = reasonNotCounted(item, dropTask);
 			toDrops(item)
 				.filter(drop -> judgedValue(item, drop, dropTask) >= minValue)
 				.forEach(drop -> reasonNotCounted.ifPresentOrElse(
@@ -30,15 +31,15 @@ public class DropEvaluator
 		return new DropJudgement(drops, skipped);
 	}
 
-	private static Optional<String> reasonNotCounted(PricedItem item, TaskDefinition dropTask)
+	private static Optional<NotSentReason> reasonNotCounted(PricedItem item, TaskDefinition dropTask)
 	{
 		if (excludedAsStackable(item, dropTask))
 		{
-			return Optional.of("stackable items do not count");
+			return Optional.of(NotSentReason.STACKABLE);
 		}
 		if (dropTask.getValuePerPoint() <= 0)
 		{
-			return Optional.of("the DROP task sets no valuePerPoint");
+			return Optional.of(NotSentReason.NO_DROP_POINTS);
 		}
 		return Optional.empty();
 	}
