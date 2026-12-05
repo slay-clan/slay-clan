@@ -1,6 +1,7 @@
 package com.slayclan.discord;
 
 import lombok.Value;
+import lombok.With;
 
 /**
  * The bot's answer to a post. A delivered post is answered, recorded or refused, and is never sent again as
@@ -42,30 +43,33 @@ public class BotReply
 	Blocker blocker;
 	Verdict verdict;
 	String reason;
+	// Set for every delivered, not blocked answer from the bot to a pb post, refusals included. It does not mean the PB was recorded
+	@With
+	boolean answerToPbPost;
 
 	public static BotReply recorded(String message)
 	{
-		return new BotReply(true, message, null, Verdict.RECORDED, null);
+		return new BotReply(true, message, null, Verdict.RECORDED, null, false);
 	}
 
 	public static BotReply pbTooSlowForTheBoard(String message)
 	{
-		return new BotReply(true, message, null, Verdict.PB_TOO_SLOW_FOR_THE_BOARD, null);
+		return new BotReply(true, message, null, Verdict.PB_TOO_SLOW_FOR_THE_BOARD, null, true);
 	}
 
 	public static BotReply refused(String message, String reason)
 	{
-		return new BotReply(true, message, null, Verdict.REFUSED, reason);
+		return new BotReply(true, message, null, Verdict.REFUSED, reason, false);
 	}
 
 	public static BotReply undelivered(String message)
 	{
-		return new BotReply(false, message, null, Verdict.UNANSWERED, null);
+		return new BotReply(false, message, null, Verdict.UNANSWERED, null, false);
 	}
 
 	public static BotReply blocked(Blocker blocker, String message)
 	{
-		return new BotReply(false, message, blocker, Verdict.UNANSWERED, null);
+		return new BotReply(false, message, blocker, Verdict.UNANSWERED, null, false);
 	}
 
 	public boolean isBlocked()

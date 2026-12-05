@@ -173,6 +173,17 @@ public class BotClient
 
 	private BotReply replyTo(PostPayload payload, Response response)
 	{
+		// A post without its screenshot would be unreviewable, so it is dropped with a clear word instead of resent.
+		// The member must submit it by hand, so the notice is never a PB answer that can be hidden
+		if (response.code() == TOO_LARGE)
+		{
+			return BotReply.refused(SCREENSHOT_TOO_LARGE, null);
+		}
+		return markedForItsPost(payload, unmarkedReplyTo(payload, response));
+	}
+
+	private BotReply unmarkedReplyTo(PostPayload payload, Response response)
+	{
 		Answer answer = answerOf(response);
 		if (response.isSuccessful())
 		{
@@ -186,11 +197,6 @@ public class BotClient
 		{
 			log.warn("The clan bot URL answered {}, it does not lead to the bot", response.code());
 			return BotReply.blocked(BotReply.Blocker.WRONG_ADDRESS, WRONG_ADDRESS);
-		}
-		// A post without its screenshot would be unreviewable, so it is dropped with a clear word instead of resent
-		if (response.code() == TOO_LARGE)
-		{
-			return BotReply.refused(SCREENSHOT_TOO_LARGE, null);
 		}
 		if (botCouldNotTakeIt(response))
 		{
@@ -215,9 +221,24 @@ public class BotClient
 		return BotReply.recorded(chatLine(payload, answer));
 	}
 
+	private static BotReply markedForItsPost(PostPayload payload, BotReply reply)
+	{
+		return reply.withAnswerToPbPost(isAnswerToPbPost(payload, reply));
+	}
+
+	private static boolean isAnswerToPbPost(PostPayload payload, BotReply reply)
+	{
+		return isPbPost(payload) && reply.isDelivered() && !reply.isBlocked();
+	}
+
 	private static boolean isPbTooSlowForTheBoard(PostPayload payload, Answer answer)
 	{
-		return PostKind.PB.getName().equals(payload.getKind()) && notedTooSlowForTheBoard(answer);
+		return isPbPost(payload) && notedTooSlowForTheBoard(answer);
+	}
+
+	private static boolean isPbPost(PostPayload payload)
+	{
+		return PostKind.PB.getName().equals(payload.getKind());
 	}
 
 	private static boolean notedTooSlowForTheBoard(Answer answer)
