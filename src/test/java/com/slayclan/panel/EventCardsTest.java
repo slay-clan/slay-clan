@@ -19,17 +19,32 @@ public class EventCardsTest
 	private static final String OWN_NINTH = "{\"rank\":9,\"gained\":22,\"reachedMinimum\":false,\"team\":null,\"teamRank\":null}";
 	private static final String TEAMS = "[{\"rank\":1,\"name\":\"Team Bandos\",\"gained\":1284},"
 		+ "{\"rank\":2,\"name\":\"Team Zamorak\",\"gained\":1190},{\"rank\":3,\"name\":\"Team Saradomin\",\"gained\":1032}]";
+	private static final String OWN_TEAM_SECOND = "{\"rank\":14,\"gained\":80,\"reachedMinimum\":null,\"team\":\"Team Zamorak\",\"teamRank\":2}";
 
 	@Test
-	public void aRunningBossOfTheWeekShowsItsBossTimeLeftAndTheTopThree()
+	public void aRunningBossOfTheWeekShowsItsBossAndTimeLeft()
+	{
+		EventCard card = card(botw(TOP3, OWN_NINTH, "50"));
+
+		assertEquals("BOTW", card.getLabel());
+		assertEquals("Nex", card.getName());
+		assertEquals("3d 20h", card.getPill());
+	}
+
+	@Test
+	public void aRunningBossOfTheWeekShowsTheTopThreeAndTheMembersOwnPlaceBelow()
 	{
 		EventCard card = card(botw(TOP3, OWN_NINTH, "50"));
 
 		assertTrue(card.isRunning());
-		assertEquals("BOTW", card.getLabel());
-		assertEquals("Nex", card.getName());
-		assertEquals("3d 20h", card.getPill());
 		assertEquals(List.of("1 MlLF MILKERS 189", "2 I Aizen 65", "3 Booty Crumb 51", "gap", "9 You 22 own"), rows(card));
+	}
+
+	@Test
+	public void onlyTheTopThreePlacesGetAMedal()
+	{
+		EventCard card = card(botw(TOP3, OWN_NINTH, "50"));
+
 		assertEquals(1, card.getRows().get(0).getMedal());
 		assertEquals(0, card.getRows().get(4).getMedal());
 	}
@@ -120,6 +135,15 @@ public class EventCardsTest
 	}
 
 	@Test
+	public void aCompetitionLinkOutsideWiseOldManIsLabelledWithItsOwnSite()
+	{
+		EventCard card = card(botw(TOP3, OWN_NINTH, "50")
+			.replace("https://wiseoldman.net/competitions/167303", "https://www.templeosrs.com/competitions/167303"));
+
+		assertEquals("templeosrs.com", card.getLinks().get(0).getLabel());
+	}
+
+	@Test
 	public void aLinkThatIsNotHttpsIsNeverOffered()
 	{
 		EventCard card = card(botw(TOP3, OWN_NINTH, "50")
@@ -135,22 +159,35 @@ public class EventCardsTest
 		EventCard card = card(notRunning("rotm", "\"https://www.slayclan.net/rotm\""));
 
 		assertFalse(card.isRunning());
-		assertEquals("ROTM", card.getLabel());
-		assertEquals("", card.getName());
 		assertEquals("No active ROTM", card.getPill());
-		assertTrue(card.getRows().isEmpty());
-		assertNull(card.getMinimum());
 		assertEquals(List.of("slayclan.net"), card.getLinks().stream().map(EventCard.Link::getLabel).collect(Collectors.toList()));
 	}
 
 	@Test
-	public void anotherCompetitionShowsItsOwnTitleAndTeamStandings()
+	public void anEventKindWithNothingRunningShowsOnlyItsKindWithoutStandingsOrMinimum()
 	{
-		EventCard card = card(sweatfest("{\"rank\":14,\"gained\":80,\"reachedMinimum\":null,\"team\":\"Team Zamorak\",\"teamRank\":2}"));
+		EventCard card = card(notRunning("rotm", "null"));
+
+		assertEquals("ROTM", card.getLabel());
+		assertTrue(card.getRows().isEmpty());
+		assertNull(card.getMinimum());
+	}
+
+	@Test
+	public void anotherCompetitionShowsItsOwnTitleAsATeamEvent()
+	{
+		EventCard card = card(sweatfest(OWN_TEAM_SECOND));
 
 		assertEquals("Sweatfest - PvM Bingo", card.getLabel());
 		assertEquals("", card.getName());
 		assertEquals("Team event · team standings", card.getSubtitle());
+	}
+
+	@Test
+	public void aTeamEventShowsTheTeamStandingsWithTheMembersTeamMarkedAndNoMinimum()
+	{
+		EventCard card = card(sweatfest(OWN_TEAM_SECOND));
+
 		assertEquals(List.of("1 Team Bandos 1,284", "2 Team Zamorak (yours) 1,190 own", "3 Team Saradomin 1,032"), rows(card));
 		assertNull(card.getMinimum());
 	}

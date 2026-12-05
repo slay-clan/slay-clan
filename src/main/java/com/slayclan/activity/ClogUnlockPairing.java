@@ -11,6 +11,7 @@ import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.Value;
 
 /**
@@ -34,6 +35,7 @@ public class ClogUnlockPairing<A>
 	private final BiConsumer<ClogUnlock, A> post;
 	private final List<Ticked<Integer>> received = new ArrayList<>();
 	private final List<Ticked<Line<A>>> waiting = new ArrayList<>();
+	private final List<Ticked<Integer>> taken = new ArrayList<>();
 
 	/**
 	 * @param logIdOf the id the full log lists a received item under, which can differ from the id received (a noted
@@ -49,21 +51,22 @@ public class ClogUnlockPairing<A>
 		this.post = post;
 	}
 
+	// The Loot Tracker and the inventory both report the same drop, and one id can unlock only one log slot
 	public void onReceived(int itemId, int tick)
 	{
-		if (waiting.isEmpty())
+		if (alreadyReported(itemId))
 		{
-			received.add(new Ticked<>(itemId, tick));
 			return;
 		}
+		Ticked<Integer> item = new Ticked<>(itemId, tick);
 		Optional<Ticked<Line<A>>> unlock = takeFirst(waiting, line -> isLogEntryNamed(itemId, line.getValue().getName()));
 		if (unlock.isPresent())
 		{
-			postReceived(unlock.get().getValue(), itemId);
+			postReceived(unlock.get().getValue(), item);
 		}
 		else
 		{
-			received.add(new Ticked<>(itemId, tick));
+			received.add(item);
 		}
 	}
 
@@ -73,7 +76,7 @@ public class ClogUnlockPairing<A>
 		Optional<Ticked<Integer>> item = takeFirst(received, candidate -> isLogEntryNamed(candidate.getValue(), name));
 		if (item.isPresent())
 		{
-			postReceived(line, item.get().getValue());
+			postReceived(line, item.get());
 		}
 		else
 		{
@@ -84,14 +87,27 @@ public class ClogUnlockPairing<A>
 	public void onTick(int tick)
 	{
 		received.removeIf(item -> windowClosed(item, tick));
+		taken.removeIf(item -> windowClosed(item, tick));
 		takeAll(waiting, line -> windowClosed(line, tick)).forEach(line -> postGuessed(line.getValue()));
 	}
 
 	/** Posts every line still waiting with its guessed id, as once the session ends nothing received belongs to it. */
 	public void flush()
 	{
+		flush(post);
+	}
+
+	/** Like {@link #flush()}, but hands the lines to {@code postNow}, for a plugin that stops and posts with what it had. */
+	public void flush(BiConsumer<ClogUnlock, A> postNow)
+	{
 		received.clear();
-		takeAll(waiting, line -> true).forEach(line -> postGuessed(line.getValue()));
+		taken.clear();
+		takeAll(waiting, line -> true).forEach(line -> postNow.accept(guessed(line.getValue()), line.getValue().getArrival()));
+	}
+
+	private boolean alreadyReported(int itemId)
+	{
+		return Stream.concat(received.stream(), taken.stream()).anyMatch(item -> item.getValue() == itemId);
 	}
 
 	// The name is checked first, as the log lookup reads the game cache
@@ -105,14 +121,21 @@ public class ClogUnlockPairing<A>
 		return tick - entry.getTick() > WINDOW_TICKS;
 	}
 
-	private void postReceived(Line<A> line, int itemId)
+	private void postReceived(Line<A> line, Ticked<Integer> item)
 	{
+		taken.add(item);
+		int itemId = item.getValue();
 		post.accept(new ClogUnlock(line.getName(), logIdOf.apply(itemId).orElse(itemId), ClogUnlock.IdSource.RECEIVED), line.getArrival());
 	}
 
 	private void postGuessed(Line<A> line)
 	{
-		post.accept(new ClogUnlock(line.getName(), idByName.applyAsInt(line.getName()), ClogUnlock.IdSource.NAME), line.getArrival());
+		post.accept(guessed(line), line.getArrival());
+	}
+
+	private ClogUnlock guessed(Line<A> line)
+	{
+		return new ClogUnlock(line.getName(), idByName.applyAsInt(line.getName()), ClogUnlock.IdSource.NAME);
 	}
 
 	private static <T> Optional<T> takeFirst(List<T> list, Predicate<T> wanted)

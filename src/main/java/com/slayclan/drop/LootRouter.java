@@ -11,17 +11,18 @@ import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
 
-/**
- * Decides what one loot report posts: DROP tasks judge every item at its own price, LOOT tasks match by name, and
- * each piece entry claims the pieces no earlier entry claimed, posting them as drops at their share of the
- * finished item or, with fixed points, as a task.
- */
 public class LootRouter
 {
 	private final TaskMatcher taskMatcher = new TaskMatcher();
 	private final LootTaskEvaluator lootTaskEvaluator = new LootTaskEvaluator();
 	private final DropEvaluator dropEvaluator = new DropEvaluator();
 	private final PieceDropEvaluator pieceDropEvaluator = new PieceDropEvaluator();
+	private final ToLongFunction<String> gePriceOfItemNamed;
+
+	public LootRouter(ToLongFunction<String> gePriceOfItemNamed)
+	{
+		this.gePriceOfItemNamed = gePriceOfItemNamed;
+	}
 
 	public boolean judgesLoot(RemoteConfig config)
 	{
@@ -30,14 +31,18 @@ public class LootRouter
 
 	public boolean valuesDrops(RemoteConfig config)
 	{
-		return !taskMatcher.byTrigger(config, Triggers.DROP).isEmpty() || !config.getPieceDrops().isEmpty();
+		return hasDropTask(config) || !config.getPieceDrops().isEmpty();
+	}
+
+	public boolean hasDropTask(RemoteConfig config)
+	{
+		return !taskMatcher.byTrigger(config, Triggers.DROP).isEmpty();
 	}
 
 	/**
 	 * @param open whether a one-time LOOT task may still be posted
 	 */
-	public LootRouting route(RemoteConfig config, String source, List<PricedItem> items, Predicate<TaskDefinition> open,
-		ToLongFunction<String> gePriceOfItemNamed)
+	public LootRouting route(RemoteConfig config, String source, List<PricedItem> items, Predicate<TaskDefinition> open)
 	{
 		List<DropJudgement> judgements = new ArrayList<>(taskMatcher.byTrigger(config, Triggers.DROP).stream()
 			.map(task -> dropEvaluator.evaluate(items, task))
@@ -47,6 +52,7 @@ public class LootRouter
 			.collect(Collectors.toList());
 		List<LootMatch> lootMatches = new ArrayList<>(lootMatches(lootTasks, source, items));
 
+		// An item claimed by an earlier piece entry is never seen by a later one
 		List<PricedItem> unclaimed = new ArrayList<>(items);
 		for (TaskDefinition entry : config.getPieceDrops())
 		{

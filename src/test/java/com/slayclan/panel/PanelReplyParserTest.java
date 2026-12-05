@@ -1,48 +1,64 @@
 package com.slayclan.panel;
 
 import com.google.gson.Gson;
+import java.util.Arrays;
 import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class PanelReplyParserTest
 {
+	private static final String OLDER_BOT = "{\"status\":\"ok\",\"panel\":{\"rsn\":\"Amu2e\",\"rank\":\"Hero\"}}";
+
 	private final PanelReplyParser parser = new PanelReplyParser(new Gson());
 
 	@Test
-	public void readsRankPointsAccountsAndNextRankFromTheBotsReply()
+	public void theBotsReplyGivesTheMembersNameAccountsAndRank()
 	{
 		PanelFetch fetch = parser.parse(PanelJson.MEMBER);
 
 		assertEquals(PanelFetch.Outcome.LOADED, fetch.getOutcome());
-		MemberPanel panel = fetch.getPanel();
-		assertEquals("Amu2e", panel.getRsn());
-		assertEquals(List.of("Amu Alt", "amuz3"), panel.getAlts());
-		assertEquals("Hero", panel.getRank());
+		assertEquals(List.of("Amu2e", "Hero"), List.of(fetch.getPanel().getRsn(), fetch.getPanel().getRank()));
+		assertEquals(List.of("Amu Alt", "amuz3"), fetch.getPanel().getAlts());
+	}
+
+	@Test
+	public void theBotsReplyGivesThePointsAndTheNextRank()
+	{
+		MemberPanel panel = parser.parse(PanelJson.MEMBER).getPanel();
+
 		assertEquals(9807, panel.getPoints().getTotal(), 0);
 		assertEquals(4, panel.getPoints().getCategories().size());
-		assertEquals("Legend", panel.getNextRank().getName());
-		assertEquals(193, panel.getNextRank().getPointsToGo(), 0);
-		assertEquals(31, panel.getDoneTasks().get(1).getCount());
+		assertEquals("Legend 193", panel.getNextRank().getName() + " " + Numbers.whole(panel.getNextRank().getPointsToGo()));
+	}
+
+	@Test
+	public void theBotsReplyGivesTheApprovedTasksAndThePostsWaitingForStaff()
+	{
+		MemberPanel panel = parser.parse(PanelJson.MEMBER).getPanel();
+
+		assertEquals(Integer.valueOf(31), panel.getDoneTasks().get(1).getCount());
 		assertEquals("drop", panel.getWaitingForStaff().get(1).getKind());
 	}
 
 	@Test
-	public void aReplyFromAnOlderBotWithoutEventsOrTasksStillLoadsWithEmptyLists()
+	public void aReplyFromAnOlderBotWithoutEventsOrTasksStillLoads()
 	{
-		PanelFetch fetch = parser.parse("{\"status\":\"ok\",\"panel\":{\"rsn\":\"Amu2e\",\"rank\":\"Hero\"}}");
+		PanelFetch fetch = parser.parse(OLDER_BOT);
 
-		MemberPanel panel = fetch.getPanel();
 		assertEquals(PanelFetch.Outcome.LOADED, fetch.getOutcome());
-		assertTrue(panel.getAlts().isEmpty());
-		assertTrue(panel.getEvents().isEmpty());
-		assertTrue(panel.getDoneTasks().isEmpty());
-		assertTrue(panel.getWaitingForStaff().isEmpty());
-		assertTrue(panel.getPoints().getCategories().isEmpty());
-		assertEquals(0, panel.getPoints().getTotal(), 0);
-		assertNull(panel.getNextRank());
+		assertEquals(0, fetch.getPanel().getPoints().getTotal(), 0);
+		assertNull(fetch.getPanel().getNextRank());
+	}
+
+	@Test
+	public void aReplyFromAnOlderBotHasEmptyListsInsteadOfMissingOnes()
+	{
+		MemberPanel panel = parser.parse(OLDER_BOT).getPanel();
+
+		assertEquals(0, listsWithEntries(panel.getAlts(), panel.getEvents(), panel.getDoneTasks(), panel.getWaitingForStaff(),
+			panel.getPoints().getCategories()));
 	}
 
 	@Test
@@ -62,10 +78,8 @@ public class PanelReplyParserTest
 			+ "\"points\":{\"total\":5,\"categories\":[null]}}}").getPanel();
 
 		assertEquals(List.of("Amu Alt"), panel.getAlts());
-		assertTrue(panel.getDoneTasks().isEmpty());
-		assertTrue(panel.getWaitingForStaff().isEmpty());
-		assertTrue(panel.getPoints().getCategories().isEmpty());
 		assertEquals(1, panel.getEvents().size());
+		assertEquals(0, listsWithEntries(panel.getDoneTasks(), panel.getWaitingForStaff(), panel.getPoints().getCategories()));
 	}
 
 	@Test
@@ -81,10 +95,15 @@ public class PanelReplyParserTest
 	@Test
 	public void anAnswerThatIsNotTheBotsJsonCountsAsTheBotBeingUnavailable()
 	{
-		assertEquals(PanelFetch.Outcome.UNAVAILABLE, parser.parse("<html>Bad gateway</html>").getOutcome());
-		assertEquals(PanelFetch.Outcome.UNAVAILABLE, parser.parse("{\"status\":\"ok\"}").getOutcome());
-		assertEquals(PanelFetch.Outcome.UNAVAILABLE, parser.parse("{\"status\":\"ok\",\"panel\":{\"points\":\"many\"}}").getOutcome());
-		assertEquals(PanelFetch.Outcome.UNAVAILABLE, parser.parse("").getOutcome());
-		assertEquals(PanelFetch.Outcome.UNAVAILABLE, parser.parse("[]").getOutcome());
+		for (String answer : new String[]{"<html>Bad gateway</html>", "{\"status\":\"ok\"}",
+			"{\"status\":\"ok\",\"panel\":{\"points\":\"many\"}}", "", "[]"})
+		{
+			assertEquals(answer, PanelFetch.Outcome.UNAVAILABLE, parser.parse(answer).getOutcome());
+		}
+	}
+
+	private static long listsWithEntries(List<?>... lists)
+	{
+		return Arrays.stream(lists).filter(list -> !list.isEmpty()).count();
 	}
 }

@@ -12,25 +12,39 @@ public class AccountListTest
 	private static final String ALT_RANK = "Alt Account";
 
 	@Test
-	public void loggedInOnTheMainShowsTheMainsNameAndRank()
+	public void loggedInOnTheMainShowsTheMainsName()
 	{
 		AccountList accounts = AccountList.of(PanelJson.member(), "Amu2e", ALT_RANK);
 
 		assertFalse(accounts.isOnAlt());
 		assertEquals("Amu2e", accounts.getWho());
 		assertEquals("Ready to rank up", accounts.rankUpHeading());
+	}
+
+	@Test
+	public void loggedInOnTheMainShowsTheMainsRankWithItsPicture()
+	{
+		AccountList accounts = AccountList.of(PanelJson.member(), "Amu2e", ALT_RANK);
+
 		assertEquals("Hero", accounts.getRankName());
 		assertEquals("Hero", accounts.getIconRank());
 	}
 
 	@Test
-	public void loggedInOnAnAltShowsTheAltRankAndNamesTheMainInTheRankUpHeading()
+	public void loggedInOnAnAltShowsTheAltAndNamesTheMainInTheRankUpHeading()
 	{
 		AccountList accounts = AccountList.of(PanelJson.member(), "Amu_Alt", ALT_RANK);
 
 		assertTrue(accounts.isOnAlt());
 		assertEquals("Amu Alt", accounts.getWho());
 		assertEquals("Amu2e is ready to rank up", accounts.rankUpHeading());
+	}
+
+	@Test
+	public void loggedInOnAnAltShowsTheAltRankWithItsPicture()
+	{
+		AccountList accounts = AccountList.of(PanelJson.member(), "Amu_Alt", ALT_RANK);
+
 		assertEquals("Alt Account", accounts.getRankName());
 		assertEquals("Alt Account", accounts.getIconRank());
 	}
@@ -48,7 +62,7 @@ public class AccountListTest
 	@Test
 	public void theFoldOutListsTheMainFirstAndMarksTheAccountLoggedInOn()
 	{
-		AccountList accounts = AccountList.of(PanelJson.member(), "Amu Alt", ALT_RANK);
+		AccountList accounts = AccountList.of(PanelJson.member(), "Amu Alt", ALT_RANK);
 
 		assertEquals("Your accounts · 3", accounts.heading());
 		assertEquals(List.of("Amu2e main", "Amu Alt alt current", "amuz3 alt"), accounts.getEntries().stream()

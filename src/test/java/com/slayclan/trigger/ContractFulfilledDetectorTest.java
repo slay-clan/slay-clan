@@ -23,7 +23,7 @@ public class ContractFulfilledDetectorTest
 	}
 
 	@Test
-	public void ignoresRepeatCounterAfterTheLine()
+	public void aFulfilledLineWithARepeatCounterStillPostsTheContract()
 	{
 		assertEquals(Optional.of("CONTRACT:Contract of Sensory Clouding"),
 			detector.detect("Contract of sensory clouding, fulfilled (2)"));
