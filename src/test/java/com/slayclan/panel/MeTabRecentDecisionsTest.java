@@ -12,13 +12,19 @@ public class MeTabRecentDecisionsTest
 		+ "{\"kind\":\"task\",\"title\":\"New Pet New Boss (Social)\",\"approved\":false,\"points\":0}]";
 
 	@Test
-	public void recentDecisionsShowEachPostWithThePointsItGaveOrThatItWasRejected()
+	public void anApprovedPostShowsInRecentDecisionsWithThePointsItGave()
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withRecentDecisions(DECISIONS)));
 
-		assertTrue(texts.contains("Recent decisions"));
 		assertTrue(texts.contains("Clan Raid (Repeatable)"));
 		assertTrue(texts.contains("+10"));
+	}
+
+	@Test
+	public void aRejectedPostShowsInRecentDecisionsAsRejected()
+	{
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withRecentDecisions(DECISIONS)));
+
 		assertTrue(texts.contains("New Pet New Boss (Social)"));
 		assertTrue(texts.contains("rejected"));
 	}

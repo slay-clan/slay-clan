@@ -1,5 +1,6 @@
 package com.slayclan.panel;
 
+import java.awt.Color;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -7,6 +8,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import net.runelite.client.ui.ColorScheme;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
@@ -33,11 +35,22 @@ public class PanelColorsTest
 	}
 
 	@Test
-	public void theColoursBorrowedFromRuneLiteAreStillTheOnesTheDesignUses()
+	public void theRuneLiteColoursThePanelBorrowsAreStillTheOnesTheDesignWasDrawnWith()
 	{
-		assertEquals(0x1E1E1E, PanelColors.PANEL.getRGB() & 0xFFFFFF);
-		assertEquals(0x282828, PanelColors.BOX.getRGB() & 0xFFFFFF);
-		assertEquals(0xDC8A00, PanelColors.ACCENT.getRGB() & 0xFFFFFF);
+		assertEquals(0x1E1E1E, rgb(ColorScheme.DARKER_GRAY_COLOR));
+		assertEquals(0x282828, rgb(ColorScheme.DARK_GRAY_COLOR));
+		assertEquals(0xDC8A00, rgb(ColorScheme.BRAND_ORANGE));
+	}
+
+	@Test
+	public void theSoftAccentIsTheRuneLiteOrangeMadeSeeThrough()
+	{
+		assertEquals(rgb(ColorScheme.BRAND_ORANGE), rgb(PanelColors.ACCENT_SOFT));
+	}
+
+	private static int rgb(Color colour)
+	{
+		return colour.getRGB() & 0xFFFFFF;
 	}
 
 	private static boolean namesAColourOfItsOwn(Path source)

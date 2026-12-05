@@ -41,7 +41,7 @@ public class RefreshGateTest
 	}
 
 	@Test
-	public void theRefreshButtonWorksAgainFifteenSecondsAfterTheLastAnswerLongBeforeThePanelAsksByItself()
+	public void theRefreshWaitIsCountedFromTheAnswerNotFromTheQuestion()
 	{
 		gate.asked();
 		clock.addAndGet(15_000);
@@ -50,8 +50,16 @@ public class RefreshGateTest
 		gate.answered();
 		assertFalse(gate.refreshAllowed());
 		assertEquals(15, gate.secondsUntilRefresh());
+	}
+
+	@Test
+	public void theRefreshButtonWorksAgainFifteenSecondsAfterTheLastAnswerLongBeforeThePanelAsksByItself()
+	{
+		gate.asked();
+		gate.answered();
 
 		clock.addAndGet(15_000);
+
 		assertTrue(gate.refreshAllowed());
 		assertFalse(gate.due());
 	}

@@ -11,7 +11,7 @@ public class ContractTrackerTest
 	private final ContractTracker tracker = new ContractTracker();
 
 	@Test
-	public void reportsContractConsumedBeforeYamaKill()
+	public void aContractHandedInBeforeAYamaKillIsPostedWithTheKill()
 	{
 		tracker.onInventory(Map.of("Contract of Oathplate Acquisition", 1, "Shark", 1), 100);
 		tracker.onInventory(Map.of("Shark", 1), 110);
@@ -20,7 +20,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void reportsContractOnlyOnce()
+	public void aSecondYamaKillDoesNotPostTheSameContractAgain()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -30,7 +30,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void ignoresKillOfOtherBoss()
+	public void killingAnotherBossAfterHandingInAContractPostsNoContract()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -39,7 +39,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void ignoresYamaKillLongAfterContractWasUsed()
+	public void aYamaKillMoreThanAnHourAfterHandingInTheContractPostsNoContract()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -48,7 +48,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void countsLongFightWithinLimit()
+	public void aFourteenMinuteYamaFightStillPostsTheContract()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -57,7 +57,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void forgetsContractWhenPlayerDies()
+	public void dyingAfterHandingInAContractMeansTheNextYamaKillPostsNoContract()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -67,7 +67,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void keepsContractWhileInsideTheInstance()
+	public void stayingInYamasInstanceUntilTheKillPostsTheContract()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -78,7 +78,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void forgetsContractWhenLeavingTheInstance()
+	public void leavingYamasInstanceAfterHandingInAContractMeansTheNextKillPostsNoContract()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -90,7 +90,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void allowsMovingIntoTheInstanceRightAfterUsingTheContract()
+	public void enteringYamasInstanceRightAfterHandingInTheContractStillPostsItAtTheKill()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -101,7 +101,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void ignoresYamaKillWithoutContract()
+	public void aYamaKillWithoutAHandedInContractPostsNoContract()
 	{
 		tracker.onInventory(Map.of("Shark", 1), 100);
 
@@ -109,7 +109,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void firstInventorySnapshotDoesNotCountAsConsumption()
+	public void anEmptyInventoryRightAfterLoginIsNotTakenForAHandedInContract()
 	{
 		tracker.onInventory(Map.of(), 100);
 
@@ -117,7 +117,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void countsSlowFightOfFiftyMinutes()
+	public void aFiftyMinuteYamaFightStillPostsTheContract()
 	{
 		tracker.onInventory(Map.of("Contract of Glyphic Attenuation", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -126,7 +126,7 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void reportsTheUsedContractWhenCarryingTwoIdenticalOnes()
+	public void handingInOneOfTwoIdenticalContractsPostsItAtTheKill()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 2), 100);
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 110);
@@ -135,45 +135,45 @@ public class ContractTrackerTest
 	}
 
 	@Test
-	public void fulfilledLineBeforeSuccessCountReportsOnceOnly()
+	public void theGamesFulfilledLineBeforeTheKillPostsTheContractOnlyOnce()
 	{
 		tracker.onInventory(Map.of("Contract of Glyphic Attenuation", 1), 100);
 		tracker.onInventory(Map.of(), 110);
 
 		assertEquals(Optional.of("CONTRACT:Contract of Glyphic Attenuation"),
-			tracker.onFulfilled("CONTRACT:Contract of Glyphic Attenuation", 500));
+			tracker.onFulfilled("CONTRACT:Contract of Glyphic Attenuation"));
 		assertFalse(tracker.onKill("KILL:Yama", 500).isPresent());
 	}
 
 	@Test
-	public void fulfilledLineAfterSuccessCountDoesNotReportAgain()
+	public void theGamesFulfilledLineAfterTheKillDoesNotPostTheContractAgain()
 	{
 		tracker.onInventory(Map.of("Contract of Glyphic Attenuation", 1), 100);
 		tracker.onInventory(Map.of(), 110);
 
 		assertEquals(Optional.of("CONTRACT:Contract of Glyphic Attenuation"), tracker.onKill("KILL:Yama", 500));
-		assertFalse(tracker.onFulfilled("CONTRACT:Contract of Glyphic Attenuation", 501).isPresent());
+		assertFalse(tracker.onFulfilled("CONTRACT:Contract of Glyphic Attenuation").isPresent());
 	}
 
 	@Test
-	public void fulfilledLineWithoutSeenInventoryChangeStillReports()
+	public void theGamesFulfilledLinePostsTheContractAlsoWhenItWasNeverSeenInTheInventory()
 	{
 		assertEquals(Optional.of("CONTRACT:Contract of Oathplate Acquisition"),
-			tracker.onFulfilled("CONTRACT:Contract of Oathplate Acquisition", 500));
+			tracker.onFulfilled("CONTRACT:Contract of Oathplate Acquisition"));
 	}
 
 	@Test
-	public void fulfilledLineHoursAfterFallbackKillIsStillTheSameFight()
+	public void theGamesFulfilledLineLongAfterTheKillDoesNotPostTheContractAgain()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
 		tracker.onKill("KILL:Yama", 500);
 
-		assertFalse(tracker.onFulfilled("CONTRACT:Contract of Shard Acquisition", 50000).isPresent());
+		assertFalse(tracker.onFulfilled("CONTRACT:Contract of Shard Acquisition").isPresent());
 	}
 
 	@Test
-	public void fulfilledLineAfterNewConsumptionReportsAgain()
+	public void theGamesFulfilledLineForTheNextHandedInContractPostsItAgain()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
@@ -182,25 +182,16 @@ public class ContractTrackerTest
 		tracker.onInventory(Map.of(), 910);
 
 		assertEquals(Optional.of("CONTRACT:Contract of Shard Acquisition"),
-			tracker.onFulfilled("CONTRACT:Contract of Shard Acquisition", 1200));
+			tracker.onFulfilled("CONTRACT:Contract of Shard Acquisition"));
 	}
 
 	@Test
-	public void fulfilledLineOfAnotherContractKeepsTheConsumedOneForTheFallback()
+	public void theGamesFulfilledLineForAnotherContractMeansTheHandedInOneIsNotPostedAgainAtTheKill()
 	{
 		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
 		tracker.onInventory(Map.of(), 110);
-		tracker.onFulfilled("CONTRACT:Contract of Oathplate Acquisition", 300);
+		tracker.onFulfilled("CONTRACT:Contract of Oathplate Acquisition");
 
-		assertEquals(Optional.of("CONTRACT:Contract of Shard Acquisition"), tracker.onKill("KILL:Yama", 400));
-	}
-
-	@Test
-	public void reportsTheUsedContractFromANotedStack()
-	{
-		tracker.onInventory(Map.of("Contract of Shard Acquisition", 2), 100);
-		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 110);
-
-		assertEquals(Optional.of("CONTRACT:Contract of Shard Acquisition"), tracker.onKill("KILL:Yama", 400));
+		assertFalse(tracker.onKill("KILL:Yama", 400).isPresent());
 	}
 }

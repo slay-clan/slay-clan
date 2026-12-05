@@ -89,12 +89,19 @@ public class ClosestToDoneTest
 	}
 
 	@Test
-	public void whileTheGameHasNotReportedProgressTheMemberIsToldToLogInAndOpenTheLog()
+	public void whileTheGameHasNotReportedACollectionLogGoalTheMemberIsToldToLogInAndOpenTheLog()
 	{
-		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Combat 99").unknown(), task("Log 500").unknown())));
+		ClosestToDone closest = ClosestToDone.of(tiers(tier(task("Combat 99").unknown(), task("Log 500").unknown(TaskList.GoalKind.LOG_SLOTS))));
 
 		assertTrue(closest.getLines().isEmpty());
-		assertEquals(ClosestToDone.Empty.NO_PROGRESS_KNOWN, closest.getEmpty());
+		assertEquals(ClosestToDone.Empty.NO_LOG_PROGRESS_KNOWN, closest.getEmpty());
+	}
+
+	@Test
+	public void withOnlyXpGoalsLeftAndNothingKnownFromTheGameTheMemberIsOnlyToldToLogIn()
+	{
+		assertEquals(ClosestToDone.Empty.NO_PROGRESS_KNOWN,
+			ClosestToDone.of(tiers(tier(task("Combat 99").unknown(), task("Mining 99").unknown()))).getEmpty());
 	}
 
 	@Test
@@ -168,33 +175,43 @@ public class ClosestToDoneTest
 
 		TaskList.Row goal(double fraction)
 		{
-			return new TaskList.Row(name, "", "10", false, false, true, new TaskList.Bar(fraction, "1", "2"), null);
+			return row(TaskList.GoalKind.EXPERIENCE).bar(new TaskList.Bar(fraction, "1", "2")).build();
 		}
 
 		TaskList.Row timed(double fraction, boolean withinLimit)
 		{
 			String text = fraction == 0 ? "no time yet" : "best 6:00";
-			return new TaskList.Row(name, "", "10", false, false, true, null, new TaskList.Best(text, withinLimit, fraction, "limit 5:00"));
+			return row(TaskList.GoalKind.TIME).best(new TaskList.Best(text, withinLimit, fraction, "limit 5:00")).build();
 		}
 
 		TaskList.Row unknown()
 		{
-			return new TaskList.Row(name, "", "10", false, false, true, null, null);
+			return unknown(TaskList.GoalKind.EXPERIENCE);
+		}
+
+		TaskList.Row unknown(TaskList.GoalKind goal)
+		{
+			return row(goal).build();
 		}
 
 		TaskList.Row finished()
 		{
-			return new TaskList.Row(name, "", "10", true, false, true, null, null);
+			return row(TaskList.GoalKind.EXPERIENCE).done(true).build();
 		}
 
 		TaskList.Row repeatable(double fraction)
 		{
-			return new TaskList.Row(name, "", "x1", false, true, false, new TaskList.Bar(fraction, "1", "2"), null);
+			return row(null).trailing("x1").repeatable(true).bar(new TaskList.Bar(fraction, "1", "2")).build();
 		}
 
 		TaskList.Row noGoal()
 		{
-			return new TaskList.Row(name, "", "10", false, false, false, null, null);
+			return row(null).build();
+		}
+
+		private TaskList.Row.RowBuilder row(TaskList.GoalKind goal)
+		{
+			return TaskList.Row.builder().name(name).trailing("10").goal(goal);
 		}
 	}
 }

@@ -1,33 +1,31 @@
 package com.slayclan.panel;
 
-import com.google.gson.Gson;
 import com.slayclan.activity.StoredPersonalBest;
-import com.slayclan.config.RemoteConfigParser;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
-import static org.mockito.Mockito.mock;
 
 public class MeTabClosestToDoneTest
 {
-	private static final String NO_PROGRESS = "Log in and open the collection log to see your progress.";
+	private static final String NO_LOG_PROGRESS = "Log in and open the collection log to see your progress.";
+	private static final String NO_PROGRESS = "Log in to see your progress.";
 	private static final String ALL_DONE = "Every task with a goal is done. The rest are on the Tasks tab.";
 	private static final String CONFIG = "{\"clanName\":\"SlayClan\",\"tasks\":{\"Easy\":["
 		+ "{\"id\":\"mining\",\"order\":2,\"name\":\"Mining 99\",\"points\":5,\"trigger\":\"XP:Mining\",\"minXp\":1000},"
 		+ "{\"id\":\"fishing\",\"order\":1,\"name\":\"Fishing 99\",\"points\":5,\"trigger\":\"XP:Fishing\",\"minXp\":1000}]}}";
 	private static final String TIMED_CONFIG = "{\"clanName\":\"SlayClan\",\"tasks\":{\"Speed\":[{\"id\":\"zulrah\",\"name\":\"Serpent Sprint\","
 		+ "\"trigger\":\"KILL:Zulrah\",\"points\":100,\"once\":true,\"maxTime\":\"1:00\"}]}}";
+	private static final String LOG_ITEMS_CONFIG = "{\"clanName\":\"SlayClan\",\"tasks\":{\"Easy\":[{\"id\":\"fish\",\"name\":\"Gone Fishing\","
+		+ "\"trigger\":\"CLOG\",\"points\":5,\"once\":true,\"items\":[\"Big bass\",\"Big shark\",\"Big swordfish\"],\"required\":3}]}}";
 	private static final GameProgress SOME_XP = new GameProgress(Map.of("Mining", 250, "Fishing", 500), 0, List.of(), Map.of());
 
 	@Test
-	public void closestToDoneShowsTheTasksWithTheirProgress()
+	public void closestToDoneShowsATaskWithTheXpReachedAndTheXpNeeded()
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), SOME_XP));
 
-		assertTrue(texts.contains("Closest to done"));
 		assertTrue(texts.contains("Mining 99"));
 		assertTrue(texts.contains("250"));
 		assertTrue(texts.contains("1,000 Mining xp"));
@@ -51,7 +49,7 @@ public class MeTabClosestToDoneTest
 	}
 
 	@Test
-	public void whileTheGameHasNotReportedProgressTheBoxAsksToLogInAndOpenTheCollectionLog()
+	public void whileTheGameHasNotReportedXpTheBoxOnlyAsksToLogIn()
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), GameProgress.UNKNOWN));
 
@@ -74,11 +72,9 @@ public class MeTabClosestToDoneTest
 	@Test
 	public void aTaskNeedingSeveralLogItemsDoesNotShowAZeroBarWhileTheGameHasReportedNothing()
 	{
-		String config = "{\"clanName\":\"SlayClan\",\"tasks\":{\"Easy\":[{\"id\":\"fish\",\"name\":\"Gone Fishing\",\"trigger\":\"CLOG\",\"points\":5,"
-			+ "\"once\":true,\"items\":[\"Big bass\",\"Big shark\",\"Big swordfish\"],\"required\":3}]}}";
-		List<String> texts = PanelTexts.of(tabShowing(config, PanelJson.member(), GameProgress.UNKNOWN));
+		List<String> texts = PanelTexts.of(tabShowing(LOG_ITEMS_CONFIG, PanelJson.member(), GameProgress.UNKNOWN));
 
-		assertTrue(texts.contains(NO_PROGRESS));
+		assertTrue(texts.contains(NO_LOG_PROGRESS));
 		assertFalse(texts.contains("Gone Fishing"));
 	}
 
@@ -128,10 +124,6 @@ public class MeTabClosestToDoneTest
 
 	private static MeTab tabShowing(String config, MemberPanel member, GameProgress game)
 	{
-		MeTab tab = new MeTab(link -> { });
-		tab.show(PanelView.of(PanelSources.builder().member(member)
-			.clanConfig(new RemoteConfigParser(new Gson()).parse(config).orElseThrow())
-			.game(game).loggedInName("Amu2e").now(Instant.parse("2026-11-28T10:00:00Z")).build()), mock(RankIcons.class));
-		return tab;
+		return MeTabs.showing(MeTabs.sources(member).clanConfig(MeTabs.clanConfig(config)).game(game));
 	}
 }

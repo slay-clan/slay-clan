@@ -60,16 +60,12 @@ public class RankUpConfigParserTest
 	@Test
 	public void aLinkThatDoesNotLeadToDiscordOverHttpsIsDropped()
 	{
-		assertNull(panel("\"rankUpUrl\":\"http://discord.com/channels/1/2\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"https://discord.com.evil.example/channels/1/2\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"https://discord.com@evil.example/channels/1/2\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"https://evil.example/discord.com\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"https://cdn.discord.com/x\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"discord://channels/1/2\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"not a link\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"https://discord.com:8443/x\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"https://u:p@discord.com/x\"").getRankUpUrl());
-		assertNull(panel("\"rankUpUrl\":\"https://u@discord.com/x\"").getRankUpUrl());
+		for (String link : new String[]{"http://discord.com/channels/1/2", "https://discord.com.evil.example/channels/1/2",
+			"https://discord.com@evil.example/channels/1/2", "https://evil.example/discord.com", "https://cdn.discord.com/x",
+			"discord://channels/1/2", "not a link", "https://discord.com:8443/x", "https://u:p@discord.com/x", "https://u@discord.com/x"})
+		{
+			assertNull(link, panel("\"rankUpUrl\":\"" + link + "\"").getRankUpUrl());
+		}
 	}
 
 	@Test

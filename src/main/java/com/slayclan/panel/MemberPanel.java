@@ -71,7 +71,13 @@ public class MemberPanel
 	{
 		private String tier;
 		private String task;
-		private int count;
+		private Integer count;
+
+		/** The bot only lists a task it approved, so one without a count was done once. */
+		int timesApproved()
+		{
+			return count == null ? 1 : count;
+		}
 	}
 
 	@Data

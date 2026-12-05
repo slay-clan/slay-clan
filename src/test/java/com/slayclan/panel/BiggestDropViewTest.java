@@ -63,4 +63,24 @@ public class BiggestDropViewTest
 		assertFalse(view.isEmpty());
 		assertEquals("Unknown item", view.getItem());
 	}
+
+	@Test
+	public void aDropWithoutAShareShowsOnlyTheWholeValue()
+	{
+		assertEquals("45m", BiggestDropView.of(PanelJson.withBiggestDrop(WHOLE_DROP.replace("\"share\":45000000", "\"share\":0"))).getValue());
+	}
+
+	@Test
+	public void aShareAboveTheWholeValueIsLeftOut()
+	{
+		assertEquals("45m", BiggestDropView.of(PanelJson.withBiggestDrop(WHOLE_DROP.replace("\"share\":45000000", "\"share\":50000000"))).getValue());
+	}
+
+	@Test
+	public void aDropWorthLessThanAHundredThousandShowsItsWholeValue()
+	{
+		String smallDrop = "{\"item\":\"Dragon spear\",\"value\":85000,\"share\":85000,\"date\":\"2026-11-28\"}";
+
+		assertEquals("85,000", BiggestDropView.of(PanelJson.withBiggestDrop(smallDrop)).getValue());
+	}
 }
