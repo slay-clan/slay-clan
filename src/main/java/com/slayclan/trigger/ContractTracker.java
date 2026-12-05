@@ -1,48 +1,52 @@
 package com.slayclan.trigger;
 
-import java.util.HashSet;
+import com.slayclan.task.Names;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Yama contracts are handed to Yama inside his instance and consumed when the fight starts. A contract that
- * disappears and is followed by a Yama kill counts as fulfilled, unless the player died or left the instance in
- * between. The Judge of Yama phase moves the player within the same instance, so it does not reset anything.
+ * Yama contracts are handed to Yama inside his instance and consumed when the fight starts. The game's own
+ * "Contract of X, fulfilled." line is the primary signal. As a fallback, a contract that disappears and is
+ * followed by a Yama kill counts as fulfilled, unless the player died or left the instance in between. The
+ * Judge of Yama phase moves the player within the same instance, so it does not reset anything.
  * Contracts are never refunded on death, only some are dropped again after a win.
  */
 @Slf4j
 public class ContractTracker
 {
-	// 15 minutes, a safety net for contracts that leave the inventory without being used
-	static final int MAX_FIGHT_TICKS = 1500;
+	// 60 minutes, a safety net for contracts that leave the inventory without being used
+	static final int MAX_FIGHT_TICKS = 6000;
 	private static final int INSTANCE_ENTRY_TICKS = 5;
 	private static final String CONTRACT_PREFIX = "Contract of ";
 	private static final String YAMA_KILL = Triggers.kill("Yama");
 
-	private Set<String> heldContracts;
+	private Map<String, Integer> heldContracts;
 	private String consumedContract;
 	private int consumedTick;
+	private String reportedByFallback;
 
-	public void onInventory(Set<String> itemNames, int tick)
+	public void onInventory(Map<String, Integer> itemCounts, int tick)
 	{
-		Set<String> contracts = new HashSet<>();
-		for (String name : itemNames)
+		Map<String, Integer> contracts = new HashMap<>();
+		itemCounts.forEach((name, count) ->
 		{
 			if (name.startsWith(CONTRACT_PREFIX))
 			{
-				contracts.add(name);
+				contracts.put(name, count);
 			}
-		}
+		});
 		if (heldContracts != null)
 		{
-			for (String held : heldContracts)
+			for (Map.Entry<String, Integer> held : heldContracts.entrySet())
 			{
-				if (!contracts.contains(held))
+				if (contracts.getOrDefault(held.getKey(), 0) < held.getValue())
 				{
-					log.info("{} left the inventory, counting the next Yama kill within {} ticks", held, MAX_FIGHT_TICKS);
-					consumedContract = held;
+					log.info("{} left the inventory, counting the next Yama kill within {} ticks", held.getKey(), MAX_FIGHT_TICKS);
+					consumedContract = held.getKey();
 					consumedTick = tick;
+					reportedByFallback = null;
 				}
 			}
 		}
@@ -72,13 +76,35 @@ public class ContractTracker
 
 	public Optional<String> onKill(String killTrigger, int tick)
 	{
-		if (consumedContract == null || !YAMA_KILL.equals(killTrigger) || tick - consumedTick > MAX_FIGHT_TICKS)
+		if (noFreshYamaContractConsumed(killTrigger, tick))
 		{
 			return Optional.empty();
 		}
 		String contract = consumedContract;
 		consumedContract = null;
 		log.info("{} fulfilled", contract);
-		return Optional.of(Triggers.contract(contract));
+		reportedByFallback = Triggers.contract(contract);
+		return Optional.of(reportedByFallback);
+	}
+
+	/**
+	 * Reports a contract the game confirmed, once per consumed contract: if the Yama kill already reported it,
+	 * the confirmation that arrives after it is swallowed. Any confirmation settles the fight, also one naming
+	 * another contract than the one seen leaving the inventory, so the kill never posts a second contract.
+	 */
+	public Optional<String> onFulfilled(String contractTrigger)
+	{
+		if (Names.matches(reportedByFallback, contractTrigger))
+		{
+			reportedByFallback = null;
+			return Optional.empty();
+		}
+		consumedContract = null;
+		return Optional.of(contractTrigger);
+	}
+
+	private boolean noFreshYamaContractConsumed(String killTrigger, int tick)
+	{
+		return consumedContract == null || !YAMA_KILL.equals(killTrigger) || tick - consumedTick > MAX_FIGHT_TICKS;
 	}
 }
