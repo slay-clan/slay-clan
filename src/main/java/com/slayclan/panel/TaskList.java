@@ -132,7 +132,7 @@ public final class TaskList
 
 	private static int timesDone(TaskDefinition task, List<MemberPanel.DoneTask> done)
 	{
-		return done.stream().filter(approved -> isSameTask(approved, task)).mapToInt(MemberPanel.DoneTask::getCount).sum();
+		return done.stream().filter(approved -> isSameTask(approved, task)).mapToInt(MemberPanel.DoneTask::timesApproved).sum();
 	}
 
 	private static boolean isSameTask(MemberPanel.DoneTask approved, TaskDefinition task)

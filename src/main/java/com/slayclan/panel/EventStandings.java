@@ -56,7 +56,12 @@ final class EventStandings
 	{
 		boolean mine = isTheMembers(place);
 		String name = PanelText.trimmed(place.getName()) + (mine ? ownMark() : "");
-		return new EventCard.Row(String.valueOf(place.getRank()), medal(place.getRank()), name, Numbers.compact(place.getGained()), mine, false);
+		return row(place.getRank(), name, Numbers.compact(place.getGained()), mine);
+	}
+
+	private static EventCard.Row row(int rank, String name, String score, boolean own)
+	{
+		return EventCard.Row.builder().place(String.valueOf(rank)).medal(medal(rank)).name(name).score(score).own(own).build();
 	}
 
 	private boolean isTheMembers(PanelEvent.Place place)
@@ -87,13 +92,13 @@ final class EventStandings
 		PanelEvent.OwnPlace own = event.getOwn();
 		if (!team)
 		{
-			return Optional.of(new EventCard.Row(String.valueOf(own.getRank()), medal(own.getRank()), OWN_ROW_NAME, Numbers.compact(own.getGained()), true, false));
+			return Optional.of(row(own.getRank(), OWN_ROW_NAME, Numbers.compact(own.getGained()), true));
 		}
 		if (!isInAPlacedTeam())
 		{
 			return Optional.empty();
 		}
-		return Optional.of(new EventCard.Row(String.valueOf(own.getTeamRank()), medal(own.getTeamRank()), own.getTeam() + ownMark(), "", true, false));
+		return Optional.of(row(own.getTeamRank(), own.getTeam() + ownMark(), "", true));
 	}
 
 	private boolean isInAPlacedTeam()
