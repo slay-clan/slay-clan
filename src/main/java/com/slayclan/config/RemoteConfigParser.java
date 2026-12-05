@@ -314,7 +314,7 @@ public class RemoteConfigParser
 	// The id is claimed last, so an entry left out for another reason never takes it
 	private static boolean isUsablePieceDrop(TaskDefinition pieceDrop, Set<String> taken)
 	{
-		return namesItems(pieceDrop) && saysHowItScores(pieceDrop) && claimsAUsableUnusedId(pieceDrop, taken);
+		return namesItems(pieceDrop) && saysHowItScores(pieceDrop) && claimIdIfUsable(pieceDrop, taken);
 	}
 
 	private static boolean saysHowItScores(TaskDefinition pieceDrop)
