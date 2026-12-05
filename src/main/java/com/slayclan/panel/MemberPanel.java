@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 /**
  * The member's own numbers as the clan bot answers them on /api/v1/me. Field names are the bot's contract. Every
@@ -25,6 +26,7 @@ public class MemberPanel
 	private List<RecentDecision> recentDecisions;
 	private BiggestDrop biggestDrop;
 	/** Whether the answer carried the biggestDrop key at all; Gson cannot tell a null value from a missing key. */
+	@EqualsAndHashCode.Include
 	private transient boolean biggestDropSent;
 	private List<PanelEvent> events;
 
