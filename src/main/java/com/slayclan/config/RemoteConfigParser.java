@@ -79,6 +79,7 @@ public class RemoteConfigParser
 		RemoteConfig config = new RemoteConfig();
 		config.setClanName(clanName);
 		config.setTasks(written.stream().filter(RemoteConfigParser::isDetectedByPlugin).collect(Collectors.toList()));
+		logTasksOnlyListed(written);
 		config.setListedOnlyTasks(everyTask.stream().filter(task -> !isDetectedByPlugin(task)).collect(Collectors.toList()));
 		config.setTiers(tiers(everyTask));
 		config.setAllTasks(inListOrder(everyTask, config.getTiers()));
@@ -97,6 +98,14 @@ public class RemoteConfigParser
 	private static boolean isDetectedByPlugin(TaskDefinition task)
 	{
 		return !task.isHandledByBot() && Triggers.isDetectable(task.getTrigger());
+	}
+
+	private static void logTasksOnlyListed(List<TaskDefinition> written)
+	{
+		written.stream()
+			.filter(task -> !isDetectedByPlugin(task))
+			.forEach(task -> log.debug("Clan config: task '{}' is only listed, it is handled by the bot or this plugin version cannot detect trigger '{}'",
+				task.getId(), task.getTrigger()));
 	}
 
 	/**
@@ -133,7 +142,7 @@ public class RemoteConfigParser
 	 */
 	private List<String> strings(JsonElement element)
 	{
-		if (element == null || element.isJsonNull())
+		if (isMissing(element))
 		{
 			return List.of();
 		}
@@ -150,7 +159,7 @@ public class RemoteConfigParser
 	 */
 	private List<TaskDefinition> tasks(JsonElement element, boolean onlyListed)
 	{
-		if (element == null || element.isJsonNull())
+		if (isMissing(element))
 		{
 			return null;
 		}
@@ -284,7 +293,7 @@ public class RemoteConfigParser
 		List<TaskDefinition> handedOutByBot = new ArrayList<>();
 		for (TaskDefinition task : parsed)
 		{
-			if (!claimsAUsableUnusedId(task, taken))
+			if (!claimIdIfUsable(task, taken))
 			{
 				log.debug("Clan config: bot task '{}' left out, its id is missing, contains ':' or is already used",
 					task.getName());
@@ -296,11 +305,15 @@ public class RemoteConfigParser
 		return handedOutByBot;
 	}
 
-	/** The same id rules as for detected tasks, see {@link #hasUniqueIds}. */
-	private static boolean claimsAUsableUnusedId(TaskDefinition task, Set<String> taken)
+	/** Adds the task's id to taken and says whether it could; the same id rules as {@link #hasUniqueIds}. */
+	private static boolean claimIdIfUsable(TaskDefinition task, Set<String> taken)
 	{
-		String id = task.getId();
-		return !isBlank(id) && !id.contains(":") && taken.add(id.trim());
+		return isUsableId(task.getId()) && taken.add(task.getId().trim());
+	}
+
+	private static boolean isUsableId(String id)
+	{
+		return !isBlank(id) && !id.contains(":");
 	}
 
 	private static List<String> tiers(List<TaskDefinition> tasks)
@@ -342,7 +355,7 @@ public class RemoteConfigParser
 	/** Ranks are only shown, so an entry that cannot be read is left out instead of rejecting the config. */
 	private static List<ClanRankDefinition> ranks(JsonElement element)
 	{
-		if (element == null || !element.isJsonArray())
+		if (!(element instanceof JsonArray))
 		{
 			return List.of();
 		}
@@ -456,7 +469,12 @@ public class RemoteConfigParser
 	private static String string(JsonObject root, String key)
 	{
 		JsonElement value = root.get(key);
-		return value == null || !value.isJsonPrimitive() ? null : value.getAsString();
+		return value instanceof JsonPrimitive ? value.getAsString() : null;
+	}
+
+	private static boolean isMissing(JsonElement element)
+	{
+		return element == null || element.isJsonNull();
 	}
 
 	private static boolean isBlank(String value)
