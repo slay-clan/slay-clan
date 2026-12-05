@@ -55,7 +55,7 @@ public class StaffDecisionsTest
 	@Test
 	public void aBotThatSendsNoDecisionsGivesNoListRatherThanAnEmptyOne()
 	{
-		assertNull(StaffDecisions.of(PanelJson.member().getRecentDecisions()));
+		assertNull(StaffDecisions.sentBy(PanelJson.member()));
 	}
 
 	@Test

@@ -3,6 +3,7 @@ package com.slayclan.panel;
 import com.google.gson.Gson;
 import java.util.List;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -92,6 +93,12 @@ public class PanelReplyParserTest
 	public void aBotAnswerWithoutBiggestDropLeavesTheBoxOut()
 	{
 		assertNull(BiggestDropView.of(PanelJson.member()));
+	}
+
+	@Test
+	public void twoBotAnswersThatDifferOnlyInCarryingTheClanRankingAreDifferentAnswers()
+	{
+		assertNotEquals(PanelJson.withClanRanking("null"), PanelJson.member());
 	}
 
 	private MemberPanel loaded(String body)

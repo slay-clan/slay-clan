@@ -168,7 +168,7 @@ public class SidePanel
 		}
 		else if (SlayClanConfig.SHOW_CLAN_RANKING_KEY.equals(event.getKey()))
 		{
-			SwingUtilities.invokeLater(this::draw);
+			SwingUtilities.invokeLater(this::drawIfOpen);
 		}
 		else if (KEYS_THAT_CHANGE_WHO_IS_ASKED.contains(event.getKey()))
 		{
@@ -293,6 +293,11 @@ public class SidePanel
 	private void redrawForNotSent()
 	{
 		notSentRedrawQueued.set(false);
+		drawIfOpen();
+	}
+
+	private void drawIfOpen()
+	{
 		if (open)
 		{
 			draw();
