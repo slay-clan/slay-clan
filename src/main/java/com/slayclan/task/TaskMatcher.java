@@ -34,7 +34,7 @@ public class TaskMatcher
 
 	private static boolean matchesTrigger(String taskTrigger, String trigger)
 	{
-		return taskTrigger != null && Triggers.alternatives(taskTrigger).stream()
+		return Triggers.alternatives(taskTrigger).stream()
 			.anyMatch(alternative -> Names.matches(alternative, trigger));
 	}
 }

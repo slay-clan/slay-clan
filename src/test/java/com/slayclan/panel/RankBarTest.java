@@ -17,9 +17,7 @@ public class RankBarTest
 
 		assertEquals("Legend", bar.getNextRank());
 		assertEquals((9807 - 7500) / 2500.0, bar.getFraction(), 0.0001);
-		assertEquals("7,500", bar.getFrom());
-		assertEquals("10,000", bar.getNeed());
-		assertEquals("193", bar.getPointsToGo());
+		assertEquals("7,500 to 10,000, 193 to go", labels(bar));
 	}
 
 	@Test
@@ -94,15 +92,18 @@ public class RankBarTest
 
 		assertTrue(bar.isReady());
 		assertEquals(1.0, bar.getFraction(), 0);
-		assertEquals("", bar.getPointsToGo());
-		assertEquals("7,500", bar.getFrom());
-		assertEquals("10,000", bar.getNeed());
+		assertEquals("7,500 to 10,000,  to go", labels(bar));
 	}
 
 	@Test
 	public void aMemberStillClimbingIsNotReady()
 	{
 		assertFalse(RankBar.of(PanelJson.member()).orElseThrow().isReady());
+	}
+
+	private static String labels(RankBar bar)
+	{
+		return bar.getFrom() + " to " + bar.getNeed() + ", " + bar.getPointsToGo() + " to go";
 	}
 
 	private static MemberPanel withCurrentRankPoints(String points)

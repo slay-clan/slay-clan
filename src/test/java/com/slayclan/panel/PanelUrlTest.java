@@ -19,6 +19,11 @@ public class PanelUrlTest
 	public void noAddressIsGivenForABotUrlThatWouldSendTheTokenUnprotected()
 	{
 		assertEquals(Optional.empty(), PanelUrl.of("http://bot.example/api/v1/posts"));
+	}
+
+	@Test
+	public void noAddressIsGivenWithoutAUsableBotUrl()
+	{
 		assertEquals(Optional.empty(), PanelUrl.of("not a url"));
 		assertEquals(Optional.empty(), PanelUrl.of(""));
 		assertEquals(Optional.empty(), PanelUrl.of(null));

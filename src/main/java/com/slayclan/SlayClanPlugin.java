@@ -244,7 +244,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final GameDataTaskEvaluator gameDataTaskEvaluator = new GameDataTaskEvaluator(taskMatcher, timedTaskFilter);
 	private final ClanMembershipChecker membershipChecker = new ClanMembershipChecker();
 	private final MessageFormatter messageFormatter = new MessageFormatter();
-	private final LootRouter lootRouter = new LootRouter();
+	private final LootRouter lootRouter = new LootRouter(this::gePriceOfItemNamed);
 	private final CollectionLogDetector collectionLogDetector = new CollectionLogDetector();
 	private final ClogTaskEvaluator clogTaskEvaluator = new ClogTaskEvaluator();
 	private final CombatAchievementDetector combatAchievementDetector = new CombatAchievementDetector();
@@ -344,8 +344,16 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh = null;
 		}
 		sidePanel.shutDown();
-		clogUnlockPairing.flush();
-		botClient.cancelRetries();
+		// The pairing belongs to the client thread, and its last posts must go out before the retries stop. The clan
+		// config is cleared below before that thread runs, so those posts go with the config from now.
+		ClogUnlockPairing<ClogLineArrival> stoppedPairing = clogUnlockPairing;
+		RemoteConfig configAtStop = remoteConfigService.current();
+		clientThread.invoke(() ->
+		{
+			BotTarget lastTarget = targetFor(configAtStop);
+			stoppedPairing.flush((unlock, arrival) -> reportCollectionLogItem(lastTarget, unlock, arrival));
+			botClient.cancelRetries();
+		});
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);
 		pendingCompletions.clear();
@@ -606,7 +614,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			handleDelve(delveLevel.getAsInt());
 			recognized = true;
 		}
-		boolean contractFulfilled = handleContractLines(message, tick);
+		boolean contractFulfilled = handleContractLines(message);
 		int killCount = killCountDetector.count(message).orElse(0);
 		Optional<String> killTrigger = killCountDetector.detect(message).filter(this::notSwitchedOff);
 		killTrigger.ifPresent(trigger ->
@@ -639,7 +647,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 	}
 
-	private boolean handleContractLines(String message, int tick)
+	private boolean handleContractLines(String message)
 	{
 		if (Text.removeTags(message).startsWith(DEATH_MESSAGE))
 		{
@@ -647,7 +655,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		Optional<String> fulfilledContract = contractFulfilledDetector.detect(message);
 		fulfilledContract
-			.flatMap(contract -> contractTracker.onFulfilled(contract, tick))
+			.flatMap(contractTracker::onFulfilled)
 			.filter(this::notSwitchedOff)
 			.ifPresent(this::handlePersonalTrigger);
 		return fulfilledContract.isPresent();
@@ -969,7 +977,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	 */
 	private BotTarget target()
 	{
-		RemoteConfig remoteConfig = remoteConfigService.current();
+		return targetFor(remoteConfigService.current());
+	}
+
+	private BotTarget targetFor(RemoteConfig remoteConfig)
+	{
 		if (remoteConfig == null || !canPost())
 		{
 			return null;
@@ -990,7 +1002,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private void reportCollectionLogItem(ClogUnlock unlock, ClogLineArrival arrival)
 	{
-		BotTarget target = target();
+		reportCollectionLogItem(target(), unlock, arrival);
+	}
+
+	private void reportCollectionLogItem(BotTarget target, ClogUnlock unlock, ClogLineArrival arrival)
+	{
 		if (target == null)
 		{
 			return;
@@ -1583,9 +1599,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			return;
 		}
 
-		if (!lootRouter.valuesDrops(remoteConfig))
+		if (!lootRouter.hasDropTask(remoteConfig))
 		{
-			logNoDropTaskOnce();
+			logNoDropTaskOnce(remoteConfig);
 		}
 		if (!lootRouter.judgesLoot(remoteConfig))
 		{
@@ -1594,7 +1610,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 
 		List<PricedItem> pricedItems = items.stream().map(this::price).collect(Collectors.toList());
-		LootRouting routing = lootRouter.route(remoteConfig, source, pricedItems, this::notYetPosted, this::gePriceOfItemNamed);
+		LootRouting routing = lootRouter.route(remoteConfig, source, pricedItems, this::notYetPosted);
 		List<DropJudgement> judgements = routing.getJudgements();
 		List<ValuableDrop> drops = judgements.stream()
 			.flatMap(judgement -> judgement.getDrops().stream())
@@ -1661,12 +1677,13 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			String.format(Locale.ROOT, "%,d", skipped.getValue()), skipped.getReason());
 	}
 
-	private void logNoDropTaskOnce()
+	private void logNoDropTaskOnce(RemoteConfig remoteConfig)
 	{
 		if (!noDropTaskLogged)
 		{
 			noDropTaskLogged = true;
-			log.info("No DROP task in the clan config, so valuable drops are not posted");
+			log.info("No DROP task in the clan config, so {}",
+				remoteConfig.getPieceDrops().isEmpty() ? "valuable drops are not posted" : "only piece drops are posted");
 		}
 	}
 
