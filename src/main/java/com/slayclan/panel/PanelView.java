@@ -36,6 +36,8 @@ public class PanelView
 	Map<String, TaskList.Tier> tiers;
 	List<EventCard> events;
 	List<WaitingPosts.YourPost> yourPosts;
+	/** Null when the bot sends no decisions. */
+	List<StaffDecisions.Line> recentDecisions;
 	boolean complete;
 
 	/**
@@ -64,6 +66,7 @@ public class PanelView
 			parts.built("events", List.of(), () -> EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow())),
 			parts.built("your posts", List.of(),
 				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
+			parts.built("recent decisions", null, () -> StaffDecisions.of(panel.getRecentDecisions())),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 
