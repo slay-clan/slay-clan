@@ -41,6 +41,7 @@ public class RemoteConfigParser
 		}
 		catch (JsonParseException | IllegalStateException | UnsupportedOperationException e)
 		{
+			log.info("Clan config rejected: it is not JSON the plugin can read ({})", e.getMessage());
 			return Optional.empty();
 		}
 		catch (RuntimeException e)
@@ -136,7 +137,7 @@ public class RemoteConfigParser
 
 	private static boolean isTooBroad(String containerPattern)
 	{
-		return Names.wildcardPrefix(containerPattern).map(prefix -> prefix.length() < MIN_WILDCARD_PREFIX).orElse(false);
+		return Names.wildcardPrefix(containerPattern).map(prefix -> Names.normalize(prefix).length() < MIN_WILDCARD_PREFIX).orElse(false);
 	}
 
 	/**

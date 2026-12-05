@@ -2326,6 +2326,19 @@ public class SlayClanPluginFlowTest
 		assertNoDropPosted();
 	}
 
+	@Test
+	public void wieldingSomethingElseWhileOpeningTheCoffinDoesNotPostTheRingTakenOffAsItsReward()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers(GRAND_COFFIN);
+		worn(new Item(RING_OF_ENDURANCE, 1));
+
+		openGrandCoffin();
+		worn(new Item(-1, 0));
+		ringEntersTheInventory();
+
+		assertNoDropPosted();
+	}
+
 	private void valuableRingKnownAndInventoryEmptyWithRewardContainers(String... containers)
 	{
 		tasks(dropsFrom500k());
@@ -2402,6 +2415,14 @@ public class SlayClanPluginFlowTest
 		when(entry.getTarget()).thenReturn("<col=ffff>" + name);
 		when(entry.getOption()).thenReturn("Open");
 		plugin.onMenuOptionClicked(new MenuOptionClicked(entry));
+	}
+
+	private void worn(Item... items)
+	{
+		ItemContainer worn = mock(ItemContainer.class);
+		when(worn.getItems()).thenReturn(items);
+		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.WORN, worn));
 	}
 
 	private void inventory(Item... items)

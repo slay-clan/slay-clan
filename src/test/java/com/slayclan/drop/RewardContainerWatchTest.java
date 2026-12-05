@@ -13,6 +13,7 @@ public class RewardContainerWatchTest
 	private static final int RING = 24844;
 	private static final int COINS = 995;
 	private static final int SHARK = 385;
+	private static final int DRAGON_PICKAXE = 11920;
 
 	private final RewardContainerWatch watch = new RewardContainerWatch();
 
@@ -95,6 +96,36 @@ public class RewardContainerWatchTest
 		watch.clear();
 
 		assertEquals(Optional.empty(), watch.inventoryChanged(inventory(item(RING, 1)), 101));
+	}
+
+	@Test
+	public void aWeaponSwappedOutOfTheEquipmentIsReportedAsTakenOff()
+	{
+		watch.takenOff(worn(item(DRAGON_PICKAXE, 1)));
+
+		assertEquals(List.of(DRAGON_PICKAXE), watch.takenOff(worn(item(RING, 1))));
+	}
+
+	@Test
+	public void equippingIntoAnEmptySlotTakesNothingOff()
+	{
+		watch.takenOff(worn(empty()));
+
+		assertEquals(List.of(), watch.takenOff(worn(item(RING, 1))));
+	}
+
+	@Test
+	public void theFirstEquipmentSeenAfterAWorldHopTakesNothingOff()
+	{
+		watch.takenOff(worn(item(DRAGON_PICKAXE, 1)));
+		watch.clear();
+
+		assertEquals(List.of(), watch.takenOff(worn(item(RING, 1))));
+	}
+
+	private static Item[] worn(Item... items)
+	{
+		return items;
 	}
 
 	private static Item[] inventory(Item... items)

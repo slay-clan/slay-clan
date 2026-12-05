@@ -484,6 +484,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		if (event.getContainerId() == InventoryID.WORN)
 		{
 			thresholdCheckPending = true;
+			List<Integer> takenOff = rewardContainerWatch.takenOff(event.getItemContainer().getItems());
+			if (!takenOff.isEmpty())
+			{
+				untrackedDrops.takenOff(takenOff.stream().map(this::itemName).collect(Collectors.toList()), client.getTickCount());
+			}
 		}
 		if (event.getContainerId() == InventoryID.INV)
 		{

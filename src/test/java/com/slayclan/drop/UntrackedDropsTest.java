@@ -159,6 +159,42 @@ public class UntrackedDropsTest
 	}
 
 	@Test
+	public void aWeaponTakenOffInTheTickTheContainerRewardArrivesIsNoDrop()
+	{
+		coffinGave(DRAGON_PICKAXE, 100);
+		drops.takenOff(List.of("Dragon pickaxe"), 100);
+
+		assertEquals(List.of(), drops.due(200));
+	}
+
+	@Test
+	public void aWeaponTakenOffJustBeforeTheContainerRewardArrivesIsNoDrop()
+	{
+		drops.takenOff(List.of("Dragon pickaxe"), 100);
+		coffinGave(DRAGON_PICKAXE, 100);
+
+		assertEquals(List.of(), drops.due(200));
+	}
+
+	@Test
+	public void aWeaponTakenOffLongBeforeTheContainerGivesTheSameItemLeavesTheRewardToBePosted()
+	{
+		drops.takenOff(List.of("Dragon pickaxe"), 100);
+		coffinGave(DRAGON_PICKAXE, 1000);
+
+		assertEquals(1, drops.due(1100).size());
+	}
+
+	@Test
+	public void aWeaponTakenOffLeavesTheNewCollectionLogItemOfThatNameToBePosted()
+	{
+		drops.collectionLogItem(DRAGON_PICKAXE, 100);
+		drops.takenOff(List.of("Dragon pickaxe"), 100);
+
+		assertEquals(1, drops.due(200).size());
+	}
+
+	@Test
 	public void nothingThatWasWaitingIsPostedAfterAWorldHop()
 	{
 		drops.collectionLogItem(RING_OF_ENDURANCE, 100);

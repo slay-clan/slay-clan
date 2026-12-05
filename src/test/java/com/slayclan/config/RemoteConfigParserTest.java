@@ -66,7 +66,7 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
-	public void readsTheRewardContainersStaffListedInTheClanConfig()
+	public void objectsStaffListedAsRewardContainersAreWatchedByFullNameOrWildcard()
 	{
 		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"rewardContainers\":[\"Grand Hallowed Coffin\",\"Reward Chest*\"],\"tasks\"");
 
@@ -128,14 +128,33 @@ public class RemoteConfigParserTest
 	@Test
 	public void rewardContainerPatternsThatWouldMatchAlmostAnyObjectAreIgnored()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"rewardContainers\":[\"*\",\"Ch*\",\"Cra*\",\"Coff*\"],\"tasks\"");
-
-		RemoteConfig config = parser.parse(json).orElseThrow();
+		RemoteConfig config = parser.parse(withRewardContainers("\"*\",\"Ch*\",\"Cra*\"")).orElseThrow();
 
 		assertFalse(config.isRewardContainer("Chest"));
 		assertFalse(config.isRewardContainer("Crate"));
 		assertFalse(config.isRewardContainer("Herb patch"));
+	}
+
+	@Test
+	public void aRewardContainerWildcardWithFourLettersBeforeItIsWatched()
+	{
+		RemoteConfig config = parser.parse(withRewardContainers("\"Coff*\"")).orElseThrow();
+
 		assertTrue(config.isRewardContainer("Coffin"));
+	}
+
+	@Test
+	public void aRewardContainerWildcardPaddedWithSpacesOrApostrophesToFourCharactersIsIgnored()
+	{
+		RemoteConfig config = parser.parse(withRewardContainers("\"a   *\",\"C'''*\"")).orElseThrow();
+
+		assertFalse(config.isRewardContainer("Ash pile"));
+		assertFalse(config.isRewardContainer("Crate"));
+	}
+
+	private static String withRewardContainers(String patterns)
+	{
+		return TestConfigs.VALID_JSON.replace("\"tasks\"", "\"rewardContainers\":[" + patterns + "],\"tasks\"");
 	}
 
 	@Test

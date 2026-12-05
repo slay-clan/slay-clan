@@ -14,7 +14,7 @@ public final class InventoryChangingClicks
 {
 	private static final Set<MenuAction> HARMLESS_ACTIONS = EnumSet.of(MenuAction.WALK, MenuAction.SET_HEADING,
 		MenuAction.CANCEL, MenuAction.EXAMINE_OBJECT, MenuAction.EXAMINE_NPC, MenuAction.EXAMINE_ITEM_GROUND,
-		MenuAction.EXAMINE_ITEM, MenuAction.EXAMINE_WORLD_ENTITY, MenuAction.RUNELITE_OVERLAY,
+		MenuAction.EXAMINE_WORLD_ENTITY, MenuAction.RUNELITE_OVERLAY,
 		MenuAction.RUNELITE_OVERLAY_CONFIG, MenuAction.RUNELITE_INFOBOX);
 	private static final Set<MenuAction> WIDGET_ACTIONS = EnumSet.of(MenuAction.CC_OP, MenuAction.CC_OP_LOW_PRIORITY,
 		MenuAction.WIDGET_TYPE_1, MenuAction.WIDGET_TYPE_4, MenuAction.WIDGET_TYPE_5);

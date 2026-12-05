@@ -51,8 +51,8 @@ public class UntrackedDrops
 			{
 				continue;
 			}
-			waiting.removeIf(candidate -> candidate.isFromCollectionLog() && candidate.isFor(key));
-			waiting.add(new Candidate(reward.getSource(), item, key, tick, CONTAINER_WAIT_TICKS));
+			waiting.removeIf(candidate -> candidate.isCollectionLogLineFor(key));
+			waiting.add(new Candidate(reward.getSource(), item, tick));
 		}
 	}
 
@@ -63,7 +63,7 @@ public class UntrackedDrops
 		{
 			return;
 		}
-		waiting.add(new Candidate(COLLECTION_LOG_SOURCE, item, key, tick, COLLECTION_LOG_WAIT_TICKS));
+		waiting.add(new Candidate(COLLECTION_LOG_SOURCE, item, tick));
 	}
 
 	// Strictly after the wait, so a Loot Tracker report on its last tick, which may come after the game tick, still wins
@@ -87,6 +87,17 @@ public class UntrackedDrops
 		return bySource.entrySet().stream()
 			.map(entry -> new UntrackedLoot(entry.getKey(), entry.getValue()))
 			.collect(Collectors.toList());
+	}
+
+	// What was worn is no reward, so only a container candidate goes; a new collection log item of that name still posts
+	public void takenOff(Collection<String> itemNames, int tick)
+	{
+		for (String name : itemNames)
+		{
+			ItemKey key = ItemKey.of(name);
+			waiting.removeIf(candidate -> candidate.isContainerRewardFor(key));
+			handledAt.put(key, tick);
+		}
 	}
 
 	public void clear()
@@ -129,9 +140,17 @@ public class UntrackedDrops
 	{
 		String source;
 		NamedItem item;
-		ItemKey key;
 		int since;
-		int waitTicks;
+
+		ItemKey getKey()
+		{
+			return ItemKey.of(item.getName());
+		}
+
+		int getWaitTicks()
+		{
+			return isFromCollectionLog() ? COLLECTION_LOG_WAIT_TICKS : CONTAINER_WAIT_TICKS;
+		}
 
 		boolean isFromCollectionLog()
 		{
@@ -140,7 +159,17 @@ public class UntrackedDrops
 
 		boolean isFor(ItemKey other)
 		{
-			return key.equals(other);
+			return getKey().equals(other);
+		}
+
+		boolean isCollectionLogLineFor(ItemKey other)
+		{
+			return isFromCollectionLog() && isFor(other);
+		}
+
+		boolean isContainerRewardFor(ItemKey other)
+		{
+			return !isFromCollectionLog() && isFor(other);
 		}
 	}
 }

@@ -19,6 +19,7 @@ public class RewardContainerWatch
 	private String container;
 	private int clickedAt;
 	private Map<Integer, Integer> before = Map.of();
+	private Map<Integer, Integer> wornBefore = Map.of();
 
 	public void clicked(String container, Item[] inventory, int tick)
 	{
@@ -53,10 +54,22 @@ public class RewardContainerWatch
 		return container != null && tick - clickedAt <= WATCH_TICKS;
 	}
 
+	// Wielding from the inventory in the same tick as opening a container brings the old weapon back as a gain
+	public List<Integer> takenOff(Item[] worn)
+	{
+		Map<Integer, Integer> now = counts(worn);
+		List<Integer> gone = wornBefore.keySet().stream()
+			.filter(id -> !now.containsKey(id))
+			.collect(Collectors.toList());
+		wornBefore = now;
+		return gone;
+	}
+
 	public void clear()
 	{
 		container = null;
 		before = Map.of();
+		wornBefore = Map.of();
 	}
 
 	private static Map<Integer, Integer> counts(Item[] inventory)
