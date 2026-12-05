@@ -125,6 +125,27 @@ public class ActivityReporterTest
 	}
 
 	@Test
+	public void aNewCollectionLogItemOrCombatAchievementTheBotRecordedLeavesTheSidePanelAlone()
+	{
+		reporter.reportClog(TARGET, new ClogUnlock("Vorki", 21992, ClogUnlock.IdSource.RECEIVED),
+			new ClogLineArrival(new Account("Clanmate", ACCOUNT), Instant.EPOCH, 141));
+		reporter.reportCa(TARGET, new Account("Clanmate", ACCOUNT), "Into the Den of Giants", 398, "Easy");
+
+		assertEquals(0, postsRecorded.get());
+	}
+
+	@Test
+	public void aKeptCollectionLogItemTheBotRecordedOnRetryLeavesTheSidePanelAlone()
+	{
+		PostPayload keptClog = new PostPayload("clog", "0123456789abcdef", "Clanmate", null, "2026-10-10T18:00:00Z",
+			Map.of("Item", "Vorki"), null, null);
+
+		reporter.retry(() -> TARGET, List.of(new PendingPost("2026-10-10T18:00:00Z", keptClog)));
+
+		assertEquals(0, postsRecorded.get());
+	}
+
+	@Test
 	public void keptPostsAreSentOneAtATimeAndDroppedOnceTheBotTookThem()
 	{
 		PendingPost first = new PendingPost("2026-10-10T18:00:00Z", payload("Old post"));

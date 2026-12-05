@@ -185,7 +185,7 @@ class MeTab extends JPanel
 	{
 		boolean needsYou = post.getStage() == WaitingPosts.Stage.NEEDS_YOU;
 		return PanelParts.row(new PanelParts.Dot(dotColor(post.getStage())), postTitle(post),
-			new PanelParts.Pill(post.getState(), needsYou ? PillLook.NEEDS_YOU : PillLook.WAIT));
+			new PanelParts.Pill(post.getPillText(), needsYou ? PillLook.NEEDS_YOU : PillLook.WAIT));
 	}
 
 	private static Color dotColor(WaitingPosts.Stage stage)
