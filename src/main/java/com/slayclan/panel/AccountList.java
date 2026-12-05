@@ -41,13 +41,15 @@ public class AccountList
 		Optional<Entry> currentAlt = entries.stream().filter(AccountList::isTheAltLoggedInOn).findFirst();
 		if (currentAlt.isEmpty())
 		{
-			return new AccountList(main, main, panel.getRank(), panel.getRank(), false, entries);
+			return shown(main, panel.getRank(), false, entries);
 		}
-		if (altRankName == null)
-		{
-			return new AccountList(currentAlt.get().getName(), main, panel.getRank(), panel.getRank(), true, entries);
-		}
-		return new AccountList(currentAlt.get().getName(), main, altRankName, altRankName, true, entries);
+		String rank = altRankName == null ? panel.getRank() : altRankName;
+		return shown(currentAlt.get().getName(), rank, true, entries);
+	}
+
+	private static AccountList shown(String who, String rank, boolean onAlt, List<Entry> entries)
+	{
+		return new AccountList(who, entries.get(0).getName(), rank, rank, onAlt, entries);
 	}
 
 	public String rankUpHeading()

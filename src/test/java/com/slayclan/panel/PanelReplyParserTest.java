@@ -47,7 +47,7 @@ public class PanelReplyParserTest
 	{
 		MemberPanel panel = loaded(PanelJson.MEMBER);
 
-		assertEquals(31, panel.getDoneTasks().get(1).getCount());
+		assertEquals(Integer.valueOf(31), panel.getDoneTasks().get(1).getCount());
 		assertEquals("drop", panel.getWaitingForStaff().get(1).getKind());
 	}
 
