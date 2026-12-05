@@ -1,8 +1,5 @@
 package com.slayclan.panel;
 
-import com.google.gson.Gson;
-import com.slayclan.config.RemoteConfigParser;
-import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -12,7 +9,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
-import static org.mockito.Mockito.mock;
 
 public class MeTabBiggestDropTest
 {
@@ -119,10 +115,6 @@ public class MeTabBiggestDropTest
 
 	private static MeTab tabShowing(MemberPanel member)
 	{
-		MeTab tab = new MeTab(link -> { });
-		tab.show(PanelView.of(PanelSources.builder().member(member)
-			.clanConfig(new RemoteConfigParser(new Gson()).parse("{\"clanName\":\"SlayClan\",\"tasks\":{}}").orElseThrow())
-			.loggedInName("Amu2e").now(Instant.parse("2026-11-28T10:00:00Z")).build()), mock(RankIcons.class));
-		return tab;
+		return MeTabs.showing(MeTabs.sources(member));
 	}
 }

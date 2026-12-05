@@ -1,31 +1,26 @@
 package com.slayclan.panel;
 
-import com.google.gson.Gson;
-import com.slayclan.config.RemoteConfigParser;
-import java.time.Instant;
 import java.util.List;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
-import static org.mockito.Mockito.mock;
 
 public class MeTabClanRankingTest
 {
+	private static final String RANKED = "{\"place\":14,\"of\":182}";
 	private static final String RANKING_LINE = "Clan ranking #14 of 182";
 	private static final String NO_POINTS_LINE = "Clan ranking after your first points.";
 
 	@Test
 	public void theRankCardShowsThePlaceInTheClan()
 	{
-		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withClanRanking("{\"place\":14,\"of\":182}"), true));
-
-		assertTrue(texts.contains(RANKING_LINE));
+		assertTrue(PanelTexts.of(tabShowing(PanelJson.withClanRanking(RANKED))).contains(RANKING_LINE));
 	}
 
 	@Test
 	public void theRankingRowSitsUnderThePointsAndAboveTheNextRank()
 	{
-		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withClanRanking("{\"place\":14,\"of\":182}"), true));
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withClanRanking(RANKED)));
 
 		assertTrue(texts.indexOf("clan points") < texts.indexOf(RANKING_LINE));
 		assertTrue(texts.indexOf(RANKING_LINE) < texts.indexOf("Next rank"));
@@ -34,34 +29,44 @@ public class MeTabClanRankingTest
 	@Test
 	public void aMemberWithoutPointsSeesWhenTheRankingStarts()
 	{
-		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withClanRanking("null"), true));
-
-		assertTrue(texts.contains(NO_POINTS_LINE));
+		assertTrue(PanelTexts.of(tabShowing(PanelJson.withClanRanking("null"))).contains(NO_POINTS_LINE));
 	}
 
 	@Test
-	public void withABotThatSendsNoRankingNeitherLineShows()
+	public void withABotThatSendsNoRankingNoRankingRowShows()
 	{
-		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), true));
-
-		assertFalse(texts.contains(NO_POINTS_LINE));
-		assertFalse(texts.stream().anyMatch(text -> text != null && text.startsWith("Clan ranking")));
+		assertFalse(showsARankingRow(PanelTexts.of(tabShowing(PanelJson.member()))));
 	}
 
 	@Test
-	public void aMemberWhoHidesTheRankingSeesNoRankingRow()
+	public void aMemberWhoHidesTheRankingSeesNoRankingRowEvenWithPoints()
 	{
-		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withClanRanking("{\"place\":14,\"of\":182}"), false));
-
-		assertFalse(texts.stream().anyMatch(text -> text != null && text.startsWith("Clan ranking")));
+		assertFalse(showsARankingRow(PanelTexts.of(hiddenRankingTabShowing(PanelJson.withClanRanking(RANKED)))));
 	}
 
-	private static MeTab tabShowing(MemberPanel member, boolean showClanRanking)
+	@Test
+	public void aMemberWhoHidesTheRankingSeesNoRankingRowWithoutPointsEither()
 	{
-		MeTab tab = new MeTab(link -> { });
-		tab.show(PanelView.of(PanelSources.builder().member(member).showClanRanking(showClanRanking)
-			.clanConfig(new RemoteConfigParser(new Gson()).parse("{\"clanName\":\"SlayClan\",\"tasks\":{}}").orElseThrow())
-			.loggedInName("Amu2e").now(Instant.parse("2026-11-28T10:00:00Z")).build()), mock(RankIcons.class));
-		return tab;
+		assertFalse(showsARankingRow(PanelTexts.of(hiddenRankingTabShowing(PanelJson.withClanRanking("null")))));
+	}
+
+	private static boolean showsARankingRow(List<String> texts)
+	{
+		return texts.stream().anyMatch(MeTabClanRankingTest::isARankingLine);
+	}
+
+	private static boolean isARankingLine(String text)
+	{
+		return text != null && text.startsWith("Clan ranking");
+	}
+
+	private static MeTab tabShowing(MemberPanel member)
+	{
+		return MeTabs.showing(MeTabs.sources(member));
+	}
+
+	private static MeTab hiddenRankingTabShowing(MemberPanel member)
+	{
+		return MeTabs.showing(MeTabs.sources(member).showClanRanking(false));
 	}
 }

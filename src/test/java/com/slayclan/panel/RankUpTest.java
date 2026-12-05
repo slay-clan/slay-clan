@@ -57,6 +57,13 @@ public class RankUpTest
 		assertTrue(rankUp.isReady());
 		assertEquals("Open #request-to-rankup", rankUp.getButtonLabel());
 		assertEquals(URL, rankUp.getButtonUrl());
+	}
+
+	@Test
+	public void aReadyMemberWithoutAnExtraRequirementSeesNoNote()
+	{
+		RankUp rankUp = RankUp.of(reached(""), WITH_CHANNEL).orElseThrow();
+
 		assertEquals("", rankUp.getBarNote());
 		assertEquals("", rankUp.getReadyNote());
 	}

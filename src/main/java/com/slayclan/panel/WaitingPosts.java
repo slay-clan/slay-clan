@@ -62,7 +62,7 @@ public final class WaitingPosts
 		/** Null when the bot gave no Discord link, so the row opens nothing. */
 		String url;
 		Stage stage;
-		String state;
+		String pillText;
 	}
 
 	/** Posts the bot could not take yet, which the plugin keeps and sends again. */

@@ -2,7 +2,6 @@ package com.slayclan.panel;
 
 import lombok.Value;
 
-/** What one look at the game gave: who is logged in and how far their account is. */
 @Value
 class GameRead
 {

@@ -78,7 +78,7 @@ public class ActivityReporter
 			.thenCompose(png -> botClient.send(target.get(), resent(first, png), png))
 			.thenCompose(reply ->
 			{
-				postAnswered(reply);
+				postAnswered(reply, first.getPayload());
 				if (reply.isDelivered())
 				{
 					pendingPostStore.remove(first);
@@ -203,7 +203,7 @@ public class ActivityReporter
 
 	private void settle(BotReply reply, PostPayload payload, byte[] png)
 	{
-		postAnswered(reply);
+		postAnswered(reply, payload);
 		if (!reply.isDelivered())
 		{
 			log.info("Keeping an undelivered {} post for retry", payload.getKind());
@@ -218,14 +218,19 @@ public class ActivityReporter
 		settleTask(payload.getTaskId(), reply);
 	}
 
-	// Recorded snapshots and progress updates never wait for staff, so they skip this
-	private void postAnswered(BotReply reply)
+	private void postAnswered(BotReply reply, PostPayload payload)
 	{
 		answers.tell(reply);
-		if (reply.isRecorded())
+		if (nowWaitsForStaff(reply, payload))
 		{
 			answers.postRecorded();
 		}
+	}
+
+	// Only a post that waits for staff shows in the side panel, so only that one is fetched again
+	private static boolean nowWaitsForStaff(BotReply reply, PostPayload payload)
+	{
+		return reply.isRecorded() && PostKind.waitsForStaff(payload.getKind());
 	}
 
 	private void settleTask(String taskId, BotReply reply)

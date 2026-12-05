@@ -14,7 +14,6 @@ import java.util.function.Supplier;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
-/** Decides which skipped drops and posts become Not sent rows, and tells the side panel whenever the rows change. */
 @Singleton
 public class NotSentRecorder
 {
