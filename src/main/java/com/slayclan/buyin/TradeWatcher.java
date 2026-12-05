@@ -39,6 +39,11 @@ public class TradeWatcher
 		return accepted != null && tick - shownTick <= TICKS_AFTER_CONFIRM_SCREEN;
 	}
 
+	public static long gpReceived(List<Item> theirOffer, List<Item> ownOffer)
+	{
+		return Math.max(0, gpIn(theirOffer) - gpIn(ownOffer));
+	}
+
 	public static long gpIn(List<Item> offer)
 	{
 		long gp = 0;

@@ -3080,9 +3080,7 @@ public class SlayClanPluginFlowTest
 
 		acceptTradeFrom("Muse", 100_000_000);
 
-		ArgumentCaptor<BuyInTrade> asked = ArgumentCaptor.forClass(BuyInTrade.class);
-		verify(buyIns).tradeCompleted(asked.capture());
-		assertEquals(new CompletedTrade("Muse", 100_000_000), asked.getValue().getTrade());
+		assertEquals(new CompletedTrade("Muse", 100_000_000), askedAbout().getTrade());
 	}
 
 	@Test
@@ -3095,33 +3093,56 @@ public class SlayClanPluginFlowTest
 		verify(buyIns, never()).tradeCompleted(any());
 	}
 
-	private void captainsLogBuyInsFrom(long minimum)
+	@Test
+	public void changeTheCaptainGaveBackIsTakenOffTheGpTheyAreAskedAbout()
 	{
-		remoteConfig.setBuyIns(new BuyInSettings(List.of("Captain"), minimum));
-		titled(ME, 100, "Captain");
-		titled("Muse", 10, "Recruit");
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 100_000_000, 10_000_000);
+
+		assertEquals(90_000_000L, askedAbout().getTrade().getGp());
 	}
 
-	private void titled(String name, int rankNumber, String title)
+	@Test
+	public void aTradeWithAPlayerOutsideTheClanAsksNothing()
 	{
-		ClanRank rank = new ClanRank(rankNumber);
-		ClanMember member = mock(ClanMember.class);
-		when(member.getRank()).thenReturn(rank);
-		when(clan.findMember(name)).thenReturn(member);
-		when(clan.titleForRank(rank)).thenReturn(new ClanTitle(rankNumber, title));
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeFrom("Stranger", 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
 	}
 
-	private void acceptTradeFrom(String partner, int coins)
+	@Test
+	public void gpFromAnotherCaptainIsAskedAboutAsBuyInsTheyMayHaveBeenHolding()
 	{
-		Widget opponent = mock(Widget.class);
-		when(opponent.getText()).thenReturn("Trading with:<br>" + partner);
-		when(client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT)).thenReturn(opponent);
-		ItemContainer offer = mock(ItemContainer.class);
-		when(offer.getItems()).thenReturn(new Item[]{new Item(COINS, coins)});
-		when(client.getItemContainer(InventoryID.TRADEOFFER | 0x8000)).thenReturn(offer);
+		captainsLogBuyInsFrom(1_000_000);
+		titled("Muse", 100, "Captain");
+
+		acceptTradeFrom("Muse", 100_000_000);
+
+		assertTrue(askedAbout().isPartnerHoldsBuyIns());
+	}
+
+	@Test
+	public void aTradeAcceptedWhileEnablePostingIsOffAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+		when(config.enabled()).thenReturn(false);
+
+		acceptTradeFrom("Muse", 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
+	public void whileTheClanHasBuyInsOffTheTradeScreenIsNeverRead()
+	{
+		remoteConfig.setBuyIns(BuyInSettings.OFF);
+
 		ticks(1);
-		when(client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT)).thenReturn(null);
-		plugin.onChatMessage(new ChatMessage(null, ChatMessageType.TRADE, "", "Accepted trade.", null, 0));
+
+		verify(client, never()).getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT);
 	}
 
 	@Test
@@ -3155,6 +3176,53 @@ public class SlayClanPluginFlowTest
 		buyInPosting().send(TARGET, buyIn);
 
 		verify(pendingPostStore, never()).add(eq(buyIn), any(), anyBoolean());
+	}
+
+	private void captainsLogBuyInsFrom(long minimum)
+	{
+		remoteConfig.setBuyIns(new BuyInSettings(List.of("Captain"), minimum));
+		titled(ME, 100, "Captain");
+		titled("Muse", 10, "Recruit");
+	}
+
+	private void titled(String name, int rankNumber, String title)
+	{
+		ClanRank rank = new ClanRank(rankNumber);
+		ClanMember member = mock(ClanMember.class);
+		when(member.getRank()).thenReturn(rank);
+		when(clan.findMember(name)).thenReturn(member);
+		when(clan.titleForRank(rank)).thenReturn(new ClanTitle(rankNumber, title));
+	}
+
+	private void acceptTradeFrom(String partner, int coins)
+	{
+		acceptTradeWithChange(partner, coins, 0);
+	}
+
+	private void acceptTradeWithChange(String partner, int coins, int changeGivenBack)
+	{
+		Widget opponent = mock(Widget.class);
+		when(opponent.getText()).thenReturn("Trading with:<br>" + partner);
+		when(client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT)).thenReturn(opponent);
+		offers(InventoryID.TRADEOFFER | SlayClanPlugin.OTHER_PLAYERS_SIDE, coins);
+		offers(InventoryID.TRADEOFFER, changeGivenBack);
+		ticks(1);
+		when(client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT)).thenReturn(null);
+		plugin.onChatMessage(new ChatMessage(null, ChatMessageType.TRADE, "", "Accepted trade.", null, 0));
+	}
+
+	private void offers(int tradeOfferId, int coins)
+	{
+		ItemContainer offer = mock(ItemContainer.class);
+		when(offer.getItems()).thenReturn(new Item[]{new Item(COINS, coins)});
+		when(client.getItemContainer(tradeOfferId)).thenReturn(offer);
+	}
+
+	private BuyInTrade askedAbout()
+	{
+		ArgumentCaptor<BuyInTrade> asked = ArgumentCaptor.forClass(BuyInTrade.class);
+		verify(buyIns).tradeCompleted(asked.capture());
+		return asked.getValue();
 	}
 
 	private BuyInPosting buyInPosting()

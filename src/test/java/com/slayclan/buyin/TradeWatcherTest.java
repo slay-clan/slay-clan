@@ -56,6 +56,32 @@ public class TradeWatcherTest
 	}
 
 	@Test
+	public void changeTheMemberGaveBackIsTakenOffTheGpTheyReceived()
+	{
+		List<Item> theirs = List.of(new Item(ItemID.COINS, 100_000_000));
+		List<Item> own = List.of(new Item(ItemID.COINS, 10_000_000));
+
+		assertEquals(90_000_000L, TradeWatcher.gpReceived(theirs, own));
+	}
+
+	@Test
+	public void aTradeWhereTheMemberGaveMoreGpThanTheyGotReceivedNoGp()
+	{
+		List<Item> theirs = List.of(new Item(ItemID.COINS, 1_000));
+		List<Item> own = List.of(new Item(ItemID.PLATINUM, 5));
+
+		assertEquals(0L, TradeWatcher.gpReceived(theirs, own));
+	}
+
+	@Test
+	public void aFullStackOfPlatinumTokensCountsBeyondTheLargestStackOfCoins()
+	{
+		List<Item> offer = List.of(new Item(ItemID.PLATINUM, Integer.MAX_VALUE));
+
+		assertEquals(Integer.MAX_VALUE * 1_000L, TradeWatcher.gpIn(offer));
+	}
+
+	@Test
 	public void onlyTheAcceptedTradeLineCountsAsACompletedTrade()
 	{
 		assertEquals(List.of(true, false), List.of(TradeWatcher.isAcceptedLine("Accepted trade."), TradeWatcher.isAcceptedLine("Other player declined trade.")));

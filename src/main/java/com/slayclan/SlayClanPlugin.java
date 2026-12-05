@@ -115,6 +115,7 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.ItemComposition;
+import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.Skill;
@@ -167,7 +168,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	// Gives the config fetch time to finish before judging whether it failed
 	private static final int SETUP_WARNING_DELAY_TICKS = 15;
 	// The game keeps the trade partner's offer in the trade inventory id with this bit set, like RuneLite's TRADEOTHER
-	private static final int OTHER_PLAYERS_SIDE = 0x8000;
+	static final int OTHER_PLAYERS_SIDE = 0x8000;
 	// Loot Tracker reports opened PvP loot keys under this name
 	private static final String PVP_LOOT_CHEST = "Loot Chest";
 	// Loot Tracker names a raid's reward chest after the raid, the same in every mode
@@ -703,14 +704,29 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private void readTradeConfirmScreen()
 	{
+		if (!clanLogsBuyIns())
+		{
+			return;
+		}
 		Widget opponent = client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT);
 		if (!isConfirmScreenShown(opponent))
 		{
 			return;
 		}
-		ItemContainer offer = client.getItemContainer(InventoryID.TRADEOFFER | OTHER_PLAYERS_SIDE);
-		long gp = offer == null ? 0 : TradeWatcher.gpIn(Arrays.asList(offer.getItems()));
+		long gp = TradeWatcher.gpReceived(tradeOffer(InventoryID.TRADEOFFER | OTHER_PLAYERS_SIDE), tradeOffer(InventoryID.TRADEOFFER));
 		tradeWatcher.confirmScreenShown(opponent.getText(), gp, client.getTickCount());
+	}
+
+	private boolean clanLogsBuyIns()
+	{
+		RemoteConfig remoteConfig = remoteConfigService.current();
+		return remoteConfig != null && remoteConfig.getBuyIns().isOn();
+	}
+
+	private List<Item> tradeOffer(int tradeOfferId)
+	{
+		ItemContainer offer = client.getItemContainer(tradeOfferId);
+		return offer == null ? List.of() : Arrays.asList(offer.getItems());
 	}
 
 	private void askAboutBuyIn(CompletedTrade trade)
