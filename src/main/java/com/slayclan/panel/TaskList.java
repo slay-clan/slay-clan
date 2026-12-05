@@ -15,6 +15,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.function.DoubleFunction;
 import java.util.stream.Collectors;
+import lombok.Builder;
 import lombok.Value;
 
 /**
@@ -40,20 +41,35 @@ public final class TaskList
 	}
 
 	@Value
+	@Builder
 	public static class Row
 	{
 		String name;
-		String description;
+		@Builder.Default
+		String description = "";
 		/** The points, or how many times a repeatable task was done. */
 		String trailing;
 		boolean done;
 		boolean repeatable;
-		/** A one-time task whose goal is a number the plugin can measure, done or not. */
-		boolean measurable;
+		/** Set for a one-time task whose goal is a number the plugin can measure, done or not. */
+		GoalKind goal;
 		/** Null when there is nothing to measure or the task is done. */
 		Bar bar;
 		/** Null for a task without a time limit, and for one without a trigger, which no stored time can belong to. */
 		Best best;
+
+		public boolean isMeasurable()
+		{
+			return goal != null;
+		}
+	}
+
+	public enum GoalKind
+	{
+		EXPERIENCE,
+		LOG_SLOTS,
+		LOG_ITEMS,
+		TIME
 	}
 
 	@Value
@@ -176,13 +192,14 @@ public final class TaskList
 		TaskDefinition task = counted.getTask();
 		String points = Numbers.whole(task.getPoints());
 		String description = PanelText.trimmed(task.getDescription());
+		Row.RowBuilder row = Row.builder().name(PanelText.trimmed(task.getName())).done(counted.isDone()).best(best(task, game).orElse(null));
 		if (counted.isRepeatable())
 		{
-			return new Row(PanelText.trimmed(task.getName()), joined(description, points + " each"),
-				counted.isDone() ? "×" + counted.getTimesDone() : points, counted.isDone(), true, false, null, best(task, game).orElse(null));
+			return row.description(joined(description, points + " each"))
+				.trailing(counted.isDone() ? "×" + counted.getTimesDone() : points).repeatable(true).build();
 		}
-		return new Row(PanelText.trimmed(task.getName()), description, points, counted.isDone(), false,
-			hasAGoalToMeasure(task), counted.isDone() ? null : bar(task, game).orElse(null), best(task, game).orElse(null));
+		return row.description(description).trailing(points).goal(goalKindOf(task).orElse(null))
+			.bar(counted.isDone() ? null : bar(task, game).orElse(null)).build();
 	}
 
 	private static String joined(String description, String each)
@@ -195,16 +212,9 @@ public final class TaskList
 		return TimeParser.parseSeconds(task.getMaxTime()).isPresent();
 	}
 
-	private static boolean hasAGoalToMeasure(TaskDefinition task)
+	private static Optional<GoalKind> goalKindOf(TaskDefinition task)
 	{
-		return goalOf(task).isPresent() || hasTimeLimit(task);
-	}
-
-	private enum GoalKind
-	{
-		EXPERIENCE,
-		LOG_SLOTS,
-		LOG_ITEMS
+		return goalOf(task).map(Goal::getKind).or(() -> hasTimeLimit(task) ? Optional.of(GoalKind.TIME) : Optional.empty());
 	}
 
 	@Value

@@ -230,10 +230,20 @@ public class TaskListTest
 	{
 		TaskList.Row slow = row(tier("Speed", bests(new StoredPersonalBest("zulrah", 80, "1:20"))), "Serpent Sprint");
 
-		assertTrue(slow.isMeasurable());
+		assertEquals(TaskList.GoalKind.TIME, slow.getGoal());
 		assertEquals(0.75, slow.getBest().getFraction(), 0.001);
 		assertEquals("limit 1:00", slow.getBest().getLimitText());
+	}
+
+	@Test
+	public void aSpeedTaskWithAStoredTimeWithinTheLimitIsAllTheWayAlong()
+	{
 		assertEquals(1.0, row(tier("Speed", bests(new StoredPersonalBest("zulrah", 58, "0:58"))), "Serpent Sprint").getBest().getFraction(), 0.001);
+	}
+
+	@Test
+	public void aSpeedTaskWithoutAStoredTimeHasNotStarted()
+	{
 		assertEquals(0.0, row(tier("Speed", GameProgress.UNKNOWN), "Serpent Sprint").getBest().getFraction(), 0.001);
 	}
 
@@ -272,14 +282,24 @@ public class TaskListTest
 	}
 
 	@Test
-	public void onlyOneTimeTasksWithANumberToReachCountAsMeasurable()
+	public void eachOneTimeTaskWithANumberToReachHasTheGoalItIsMeasuredBy()
 	{
 		TaskList.Tier clogging = tier("Clogging", GameProgress.UNKNOWN);
 
-		assertTrue(row(tier("Social", GameProgress.UNKNOWN), "Slayer Veteran").isMeasurable());
-		assertTrue(row(clogging, "Log Enthusiast").isMeasurable());
-		assertTrue(row(clogging, "Gone Fishing").isMeasurable());
+		assertEquals(TaskList.GoalKind.EXPERIENCE, row(tier("Social", GameProgress.UNKNOWN), "Slayer Veteran").getGoal());
+		assertEquals(TaskList.GoalKind.LOG_SLOTS, row(clogging, "Log Enthusiast").getGoal());
+		assertEquals(TaskList.GoalKind.LOG_ITEMS, row(clogging, "Gone Fishing").getGoal());
+	}
+
+	@Test
+	public void aOneTimeTaskWithoutANumberToReachIsNeverListedInClosestToDone()
+	{
 		assertFalse(row(tier("Social", GameProgress.UNKNOWN), "Trial by Fire").isMeasurable());
+	}
+
+	@Test
+	public void aRepeatableTaskIsNeverListedInClosestToDone()
+	{
 		assertFalse(row(tier("Repeatable", GameProgress.UNKNOWN), "Clan Raid").isMeasurable());
 	}
 
