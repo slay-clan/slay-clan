@@ -247,6 +247,7 @@ public class RemoteConfigParserTest
 
 		assertFalse(result.isPresent());
 	}
+
 	@Test
 	public void keepsTheDescriptionAndSheetPositionOfATask()
 	{
@@ -298,23 +299,37 @@ public class RemoteConfigParserTest
 		assertEquals(List.of(0, 0, 0, 6), orders(config.getTasks()));
 	}
 
+	private static final String HALBERD_PIECE_DROPS = TestConfigs.VALID_JSON.replace("\"tasks\"",
+		"\"pieceDrops\":[{\"id\":\"halberd\",\"name\":\"Noxious halberd piece\","
+		+ "\"tier\":\"Repeatable\",\"items\":[\"Noxious point\",\"Noxious blade\",\"Noxious pommel\"],\"sources\":[\"Araxxor\"],"
+		+ "\"valueOf\":\"Noxious halberd\",\"pieces\":3,\"minValue\":1000000,\"valuePerPoint\":1000000}],\"tasks\"");
+
 	@Test
-	public void pieceDropsAreReadFromTheirOwnListWithTheFinishedItemAndHowManyPiecesMakeIt()
+	public void pieceDropsAreReadFromTheirOwnListAndScoredByValue()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":[{\"id\":\"halberd\",\"name\":\"Noxious halberd piece\","
-			+ "\"tier\":\"Repeatable\",\"items\":[\"Noxious point\",\"Noxious blade\",\"Noxious pommel\"],\"sources\":[\"Araxxor\"],"
-			+ "\"valueOf\":\"Noxious halberd\",\"pieces\":3,\"minValue\":1000000,\"valuePerPoint\":1000000}],\"tasks\"");
+		List<TaskDefinition> pieceDrops = parser.parse(HALBERD_PIECE_DROPS).orElseThrow().getPieceDrops();
 
-		RemoteConfig config = parser.parse(json).orElseThrow();
+		assertEquals(List.of("halberd"), ids(pieceDrops));
+		assertTrue(pieceDrops.get(0).scoresPiecesByValue());
+	}
 
-		assertEquals(List.of("halberd"), ids(config.getPieceDrops()));
-		TaskDefinition halberd = config.getPieceDrops().get(0);
+	@Test
+	public void aPieceDropKeepsTheFinishedItemAndHowManyPiecesMakeIt()
+	{
+		TaskDefinition halberd = parser.parse(HALBERD_PIECE_DROPS).orElseThrow().getPieceDrops().get(0);
+
 		assertEquals("Noxious halberd", halberd.getValueOf());
 		assertEquals(3, halberd.getPieces());
+		assertEquals(1_000_000, halberd.getValuePerPoint());
+	}
+
+	@Test
+	public void aPieceDropKeepsItsPiecesAndTheBossesTheyDropFrom()
+	{
+		TaskDefinition halberd = parser.parse(HALBERD_PIECE_DROPS).orElseThrow().getPieceDrops().get(0);
+
 		assertEquals(List.of("Noxious point", "Noxious blade", "Noxious pommel"), halberd.getItems());
 		assertEquals(List.of("Araxxor"), halberd.getSources());
-		assertEquals(1_000_000, halberd.getValuePerPoint());
-		assertTrue(halberd.scoresPiecesByValue());
 	}
 
 	@Test
@@ -444,8 +459,7 @@ public class RemoteConfigParserTest
 	@Test
 	public void aBotTaskWhoseIdContainsAColonIsLeftOutInsteadOfRejectingTheConfig()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"",
-			"\"botTasks\":[{\"id\":\"event:first\"},{\"id\":\"one-of-us\"}],\"tasks\"");
+		String json = validConfigWith("\"botTasks\":[{\"id\":\"event:first\"},{\"id\":\"one-of-us\"}]");
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
@@ -484,8 +498,7 @@ public class RemoteConfigParserTest
 	@Test
 	public void aBotTaskCarryingATriggerThePluginKnowsIsStillNeverDetected()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"",
-			"\"botTasks\":[{\"id\":\"event-raid\",\"trigger\":\"RAID:*\",\"tier\":\"Social\"}],\"tasks\"");
+		String json = validConfigWith("\"botTasks\":[{\"id\":\"event-raid\",\"trigger\":\"RAID:*\",\"tier\":\"Social\"}]");
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
@@ -547,24 +560,39 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
-	public void theExampleConfigListsEveryClanTaskAndRankWhileDetectingTheSameTasksAsBefore() throws Exception
+	public void theExampleConfigDetects53TasksAndListsItsTwelveBotTasksBesideThem() throws Exception
 	{
-		String json = new String(Files.readAllBytes(Paths.get("docs", "example-config.json")), StandardCharsets.UTF_8);
+		RemoteConfig config = exampleConfig();
 
-		RemoteConfig config = parser.parse(json).orElseThrow();
+		assertEquals(53, config.getTasks().size());
+		assertEquals(12, config.getListedOnlyTasks().size());
+		assertTrue(config.getListedOnlyTasks().stream().allMatch(TaskDefinition::isHandledByBot));
+	}
 
-		long handedOutByTheBot = config.getListedOnlyTasks().stream().filter(TaskDefinition::isHandledByBot).count();
-		assertEquals(List.of(53, 12, 12L, 14, 23), List.of(config.getTasks().size(), config.getListedOnlyTasks().size(),
-			handedOutByTheBot, config.tasksInTier("Social").size(), config.getRanks().size()));
+	@Test
+	public void theExampleConfigListsItsTiersInTheClanOrderWithEveryTaskInItsPlace() throws Exception
+	{
+		RemoteConfig config = exampleConfig();
+
 		assertEquals(List.of("Social", "PvM", "Speed-chaser", "Clogging", "Repeatable"), config.getTiers());
-		assertEquals(List.of("one-of-us", "drops", "Serenist"), List.of(config.tasksInTier("Social").get(5).getId(),
-			config.getAllTasks().get(64).getId(), config.rank("Alt Account").orElseThrow().getIcon()));
+		assertEquals(14, config.tasksInTier("Social").size());
+		assertEquals(List.of("one-of-us", "drops"), List.of(config.tasksInTier("Social").get(5).getId(),
+			config.getAllTasks().get(64).getId()));
+	}
+
+	@Test
+	public void theExampleConfigListsEveryClanRankWithItsInGameIcon() throws Exception
+	{
+		RemoteConfig config = exampleConfig();
+
+		assertEquals(23, config.getRanks().size());
+		assertEquals("Serenist", config.rank("Alt Account").orElseThrow().getIcon());
 	}
 
 	@Test
 	public void aBrokenBotTaskListLeavesTheDetectedTasksWorking()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"botTasks\":{\"Social\":\"One of Us\"},\"tasks\"");
+		String json = validConfigWith("\"botTasks\":{\"Social\":\"One of Us\"}");
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
@@ -575,7 +603,7 @@ public class RemoteConfigParserTest
 	@Test
 	public void aTrailingCommaInTheBotTaskListLeavesTheDetectedTasksWorking()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"botTasks\":[{\"id\":\"one-of-us\"},],\"tasks\"");
+		String json = validConfigWith("\"botTasks\":[{\"id\":\"one-of-us\"},]");
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
@@ -594,8 +622,8 @@ public class RemoteConfigParserTest
 	@Test
 	public void aBotTaskWithoutIdOrRepeatingAnIdIsLeftOutInsteadOfRejectingTheConfig()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"botTasks\":["
-			+ "{\"name\":\"No id\"},{\"id\":\"cox\"},{\"id\":\"one-of-us\"},{\"id\":\"one-of-us\"}],\"tasks\"");
+		String json = validConfigWith("\"botTasks\":["
+			+ "{\"name\":\"No id\"},{\"id\":\"cox\"},{\"id\":\"one-of-us\"},{\"id\":\"one-of-us\"}]");
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
@@ -626,10 +654,10 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
-	public void readsTheClanRanksWithTheirInGameIconFromLowestToHighest()
+	public void theClanRanksKeepTheirInGameIconFromLowestToHighest()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"ranks\":["
-			+ "{\"name\":\"Pathfinder\",\"icon\":\"Adventurer\"},{\"name\":\"Alt Account\",\"icon\":\"Serenist\"}],\"tasks\"");
+		String json = validConfigWith("\"ranks\":["
+			+ "{\"name\":\"Pathfinder\",\"icon\":\"Adventurer\"},{\"name\":\"Alt Account\",\"icon\":\"Serenist\"}]");
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
@@ -651,7 +679,7 @@ public class RemoteConfigParserTest
 	@Test
 	public void aBrokenRankListLeavesTheTasksWorking()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"ranks\":{\"Hero\":\"Champion\"},\"tasks\"");
+		String json = validConfigWith("\"ranks\":{\"Hero\":\"Champion\"}");
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
@@ -662,8 +690,8 @@ public class RemoteConfigParserTest
 	@Test
 	public void aRankWithoutNameIsLeftOutAndARankWithoutIconIsKept()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"ranks\":["
-			+ "{\"icon\":\"Serenist\"},\"Hero\",{\"name\":\"Legend\"}],\"tasks\"");
+		String json = validConfigWith("\"ranks\":["
+			+ "{\"icon\":\"Serenist\"},\"Hero\",{\"name\":\"Legend\"}]");
 
 		RemoteConfig config = parser.parse(json).orElseThrow();
 
@@ -678,6 +706,17 @@ public class RemoteConfigParserTest
 		+ "\"Social\":[{\"id\":\"one-of-us\",\"name\":\"One of Us\",\"description\":\"Join your first clan event\",\"points\":50,\"order\":6}],"
 		+ "\"Repeatable\":[{\"id\":\"clan-supporter\",\"name\":\"Clan Supporter\",\"points\":50,\"order\":1}]"
 		+ "}}";
+
+	private static String validConfigWith(String field)
+	{
+		return TestConfigs.VALID_JSON.replace("\"tasks\"", field + ",\"tasks\"");
+	}
+
+	private RemoteConfig exampleConfig() throws Exception
+	{
+		String json = new String(Files.readAllBytes(Paths.get("docs", "example-config.json")), StandardCharsets.UTF_8);
+		return parser.parse(json).orElseThrow();
+	}
 
 	private static List<String> ids(List<TaskDefinition> tasks)
 	{

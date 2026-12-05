@@ -89,25 +89,18 @@ public class ContractTracker
 
 	/**
 	 * Reports a contract the game confirmed, once per consumed contract: if the Yama kill already reported it,
-	 * the confirmation that arrives after it is swallowed.
+	 * the confirmation that arrives after it is swallowed. Any confirmation settles the fight, also one naming
+	 * another contract than the one seen leaving the inventory, so the kill never posts a second contract.
 	 */
-	public Optional<String> onFulfilled(String contractTrigger, int tick)
+	public Optional<String> onFulfilled(String contractTrigger)
 	{
 		if (Names.matches(reportedByFallback, contractTrigger))
 		{
 			reportedByFallback = null;
 			return Optional.empty();
 		}
-		if (isTheConsumedContract(contractTrigger))
-		{
-			consumedContract = null;
-		}
+		consumedContract = null;
 		return Optional.of(contractTrigger);
-	}
-
-	private boolean isTheConsumedContract(String contractTrigger)
-	{
-		return consumedContract != null && Names.matches(Triggers.contract(consumedContract), contractTrigger);
 	}
 
 	private boolean noFreshYamaContractConsumed(String killTrigger, int tick)

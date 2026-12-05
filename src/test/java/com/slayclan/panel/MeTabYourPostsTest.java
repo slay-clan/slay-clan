@@ -39,6 +39,13 @@ public class MeTabYourPostsTest
 
 		assertEquals(List.of("Drop · Tanzanite fang", "Clan Raid (Repeatable)", "PB · Zulrah 0:58"),
 			inShownOrder(texts, "PB · Zulrah 0:58", "Clan Raid (Repeatable)", "Drop · Tanzanite fang"));
+	}
+
+	@Test
+	public void eachOfYourPostsIsMarkedWithWhoItWaitsFor()
+	{
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withAnswersInDiscord(ANSWER), List.of(keptPersonalBest()), link -> { }));
+
 		assertTrue(texts.contains("needs you"));
 		assertTrue(texts.contains("in review"));
 		assertTrue(texts.contains("retry 2 min"));
@@ -105,6 +112,12 @@ public class MeTabYourPostsTest
 
 		assertTrue(PanelTexts.of(tab).contains("Post 5"));
 		assertFalse(PanelTexts.of(tab).contains("Post 6"));
+	}
+
+	@Test
+	public void pressingShowAllShowsEveryPostAndOffersToShowFewer()
+	{
+		MeTab tab = tabShowing(withStaffPosts(sevenStaffPosts()), List.of(), link -> { });
 
 		button(tab, "Show all 7 posts").doClick();
 
