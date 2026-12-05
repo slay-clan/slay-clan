@@ -195,7 +195,7 @@ public class ClanInInstanceTest
 	}
 
 	@Test
-	public void dropAfterReconnectingIntoTheSameInstanceStillSaysAClanMemberWasThere()
+	public void dropAfterTheSameInstanceLoadsAgainStillSaysAClanMemberWasThere()
 	{
 		enterInstance();
 		clanInInstance.onOtherPlayer(true);
@@ -203,6 +203,28 @@ public class ClanInInstanceTest
 		clanInInstance.onInstanceState(true, NOW);
 
 		assertEquals(Optional.of(false), clanInInstance.withoutClanMembers(ME, ME_ALONE));
+	}
+
+	@Test
+	public void dropAfterTheConnectionWasLostInsideTheInstanceLeavesOutWhetherClanMembersWereThere()
+	{
+		enterInstance();
+
+		clanInInstance.onConnectionLost();
+
+		assertEquals(Optional.empty(), clanInInstance.withoutClanMembers(ME, ME_ALONE));
+	}
+
+	@Test
+	public void dropInAnInstanceEnteredRightAfterLeavingOneWhereOnlyTheConnectionWasLostSaysItWasWithoutClanMembers()
+	{
+		enterInstance();
+		clanInInstance.onConnectionLost();
+		clanInInstance.onInstanceState(false, NOW);
+
+		enterInstanceAt(NOW.plus(Duration.ofMinutes(3)));
+
+		assertEquals(Optional.of(true), clanInInstance.withoutClanMembers(ME, ME_ALONE));
 	}
 
 	@Test

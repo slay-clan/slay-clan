@@ -2193,7 +2193,7 @@ public class SlayClanPluginFlowTest
 		tasks(dropsFrom500k());
 		enterInstance();
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2215,8 +2215,7 @@ public class SlayClanPluginFlowTest
 	{
 		tasks(dropsFrom500k());
 		enterInstance();
-		clanMateAround("Raidbuddy");
-		clanMateLeaves("Raidbuddy");
+		clanMateCameAndWent();
 
 		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
 
@@ -2257,7 +2256,7 @@ public class SlayClanPluginFlowTest
 		clanMateLeaves("Raidbuddy");
 		ticks(1);
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2267,16 +2266,11 @@ public class SlayClanPluginFlowTest
 	{
 		tasks(dropsFrom500k());
 		enterInstance();
-		clanMateAround("Raidbuddy");
-		clanMateLeaves("Raidbuddy");
+		clanMateCameAndWent();
 		leaveInstance();
-		when(worldView.isInstance()).thenReturn(true);
-		gameState(GameState.LOGGED_IN);
-		ticks(1);
+		enterInstanceAgain();
 
-		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
-
-		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+		assertNull(withoutClanMembersOnANexDrop());
 	}
 
 	@Test
@@ -2290,7 +2284,7 @@ public class SlayClanPluginFlowTest
 		when(worldView.isInstance()).thenReturn(true);
 		gameState(GameState.LOGGED_IN);
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2327,7 +2321,7 @@ public class SlayClanPluginFlowTest
 		gameState(GameState.LOGIN_SCREEN);
 		login();
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2340,24 +2334,84 @@ public class SlayClanPluginFlowTest
 		gameState(GameState.HOPPING);
 		gameState(GameState.LOGGED_IN);
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
 
 	@Test
-	public void dropAfterReconnectingIntoTheSameInstanceStillSaysAClanMemberWasThere()
+	public void dropAfterReconnectingIntoAnInstanceWhereAClanMemberWasSeenLeavesOutWhetherClanMembersWereThere()
 	{
 		tasks(dropsFrom500k());
 		enterInstance();
-		clanMateAround("Raidbuddy");
-		clanMateLeaves("Raidbuddy");
-		gameState(GameState.CONNECTION_LOST);
-		gameState(GameState.LOGGED_IN);
+		clanMateCameAndWent();
+		reconnect();
 
-		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
+		assertNull(withoutClanMembersOnANexDrop());
+	}
 
-		assertEquals("no", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	@Test
+	public void dropInTheFirstInstanceEnteredAfterTurningThePluginOnOutsideSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		turnThePluginOnWhileLoggedIn(false);
+		enterInstanceAgain();
+
+		assertEquals("yes", withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceThePluginWasTurnedOnInsideLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		turnThePluginOnWhileLoggedIn(true);
+		enterInstanceAgain();
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropAfterReconnectingIntoAnInstanceWhereNobodyWasSeenLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		reconnect();
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceEnteredRightAfterReconnectingInASoloInstanceSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		reconnect();
+		leaveInstance();
+		enterInstanceAgain();
+
+		assertEquals("yes", withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAPlayerWithoutANameAppearedLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		appears(mock(Player.class));
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAPlayerAppearedBeforeTheClanConfigLoadedLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		when(remoteConfigService.current()).thenReturn(null);
+		outsiderAround();
+		when(remoteConfigService.current()).thenReturn(remoteConfig);
+
+		assertNull(withoutClanMembersOnANexDrop());
 	}
 
 	@Test
@@ -2369,7 +2423,7 @@ public class SlayClanPluginFlowTest
 		outsiderAround();
 		when(client.getClanSettings()).thenReturn(clan);
 
-		loot("Artio", "Voidwaker hilt", 30_000_000L);
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
@@ -2387,6 +2441,32 @@ public class SlayClanPluginFlowTest
 		when(worldView.isInstance()).thenReturn(true);
 		gameState(GameState.LOGGED_IN);
 		ticks(1);
+	}
+
+	private void enterInstanceAgain()
+	{
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		ticks(1);
+	}
+
+	private void turnThePluginOnWhileLoggedIn(boolean inInstance)
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(worldView.isInstance()).thenReturn(inInstance);
+		plugin.startUp();
+	}
+
+	private void reconnect()
+	{
+		gameState(GameState.CONNECTION_LOST);
+		gameState(GameState.LOGGED_IN);
+	}
+
+	private void clanMateCameAndWent()
+	{
+		clanMateAround("Raidbuddy");
+		clanMateLeaves("Raidbuddy");
 	}
 
 	private void leaveInstance()

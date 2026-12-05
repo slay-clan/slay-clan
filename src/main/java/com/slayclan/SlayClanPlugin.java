@@ -328,6 +328,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
 		{
+			clientThread.invoke(this::noteWhetherInInstance);
 			scheduleLoginChecks();
 		}
 		else if (client.getGameState() == GameState.LOADING)
@@ -455,12 +456,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				break;
 			case HOPPING:
 				clanInInstance.forget(Instant.now());
-				loginPending = true;
-				onSessionEnd();
+				endSessionUntilLoggedInAgain();
 				break;
 			case CONNECTION_LOST:
-				loginPending = true;
-				onSessionEnd();
+				clanInInstance.onConnectionLost();
+				endSessionUntilLoggedInAgain();
 				break;
 			case LOGIN_SCREEN:
 				clanInInstance.forget(Instant.now());
@@ -468,7 +468,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				notSent.forget();
 				break;
 			case LOGGED_IN:
-				clanInInstance.onInstanceState(client.getTopLevelWorldView().isInstance(), Instant.now());
+				noteWhetherInInstance();
 				if (loginPending)
 				{
 					loginPending = false;
@@ -478,6 +478,17 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			default:
 				break;
 		}
+	}
+
+	private void noteWhetherInInstance()
+	{
+		clanInInstance.onInstanceState(client.getTopLevelWorldView().isInstance(), Instant.now());
+	}
+
+	private void endSessionUntilLoggedInAgain()
+	{
+		loginPending = true;
+		onSessionEnd();
 	}
 
 	private void onSessionEnd()
