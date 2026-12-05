@@ -227,10 +227,15 @@ public class RemoteConfigParser
 	 */
 	private static void dropOnceThatIsNotTrueOrFalse(JsonElement task)
 	{
-		if (isObject(task) && !saysOnceOrNot(task))
+		if (isTaskWithoutATrueOrFalseOnce(task))
 		{
 			task.getAsJsonObject().remove(ONCE);
 		}
+	}
+
+	private static boolean isTaskWithoutATrueOrFalseOnce(JsonElement task)
+	{
+		return isObject(task) && !saysOnceOrNot(task);
 	}
 
 	private static boolean saysOnceOrNot(JsonElement task)
