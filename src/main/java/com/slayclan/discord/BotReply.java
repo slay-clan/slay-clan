@@ -24,9 +24,17 @@ public class BotReply
 
 	public enum Verdict
 	{
-		RECORDED,
-		REFUSED,
-		UNANSWERED
+		RECORDED(true),
+		PB_TOO_SLOW_FOR_THE_BOARD(true),
+		REFUSED(false),
+		UNANSWERED(false);
+
+		private final boolean recorded;
+
+		Verdict(boolean recorded)
+		{
+			this.recorded = recorded;
+		}
 	}
 
 	boolean delivered;
@@ -34,32 +42,30 @@ public class BotReply
 	Blocker blocker;
 	Verdict verdict;
 	String reason;
-	boolean tooSlowForTheBoard;
 
 	public static BotReply recorded(String message)
 	{
-		return new BotReply(true, message, null, Verdict.RECORDED, null, false);
+		return new BotReply(true, message, null, Verdict.RECORDED, null);
 	}
 
-	/** A personal best the bot recorded but kept off the board, because it is under the minimum or not faster. */
-	public static BotReply tooSlowForTheBoard(String message)
+	public static BotReply pbTooSlowForTheBoard(String message)
 	{
-		return new BotReply(true, message, null, Verdict.RECORDED, null, true);
+		return new BotReply(true, message, null, Verdict.PB_TOO_SLOW_FOR_THE_BOARD, null);
 	}
 
 	public static BotReply refused(String message, String reason)
 	{
-		return new BotReply(true, message, null, Verdict.REFUSED, reason, false);
+		return new BotReply(true, message, null, Verdict.REFUSED, reason);
 	}
 
 	public static BotReply undelivered(String message)
 	{
-		return new BotReply(false, message, null, Verdict.UNANSWERED, null, false);
+		return new BotReply(false, message, null, Verdict.UNANSWERED, null);
 	}
 
 	public static BotReply blocked(Blocker blocker, String message)
 	{
-		return new BotReply(false, message, blocker, Verdict.UNANSWERED, null, false);
+		return new BotReply(false, message, blocker, Verdict.UNANSWERED, null);
 	}
 
 	public boolean isBlocked()
@@ -69,7 +75,7 @@ public class BotReply
 
 	public boolean isRecorded()
 	{
-		return verdict == Verdict.RECORDED;
+		return verdict.recorded;
 	}
 
 	public boolean isRefused()
@@ -77,8 +83,8 @@ public class BotReply
 		return verdict == Verdict.REFUSED;
 	}
 
-	public boolean isPbTooSlowForTheBoard(PostKind kind)
+	public boolean isPbTooSlowForTheBoard()
 	{
-		return kind == PostKind.PB && tooSlowForTheBoard;
+		return verdict == Verdict.PB_TOO_SLOW_FOR_THE_BOARD;
 	}
 }

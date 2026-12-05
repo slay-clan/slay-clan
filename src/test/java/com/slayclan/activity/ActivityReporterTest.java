@@ -64,7 +64,7 @@ public class ActivityReporterTest
 		reporter = new ActivityReporter(new ActivityFormatter(new Gson()), botClient, pendingPostStore, keptScreenshots, deliveredSnapshots, new BotAnswers()
 		{
 			@Override
-			public void tell(BotReply reply, PostKind kind)
+			public void tell(BotReply reply)
 			{
 				told.add(reply);
 			}
@@ -90,6 +90,17 @@ public class ActivityReporterTest
 		verify(botClient, times(2)).send(eq(TARGET), any(), isNull());
 		verify(pendingPostStore, never()).remove(first);
 		verify(pendingPostStore).remove(second);
+	}
+
+	@Test
+	public void aKeptPostOfAKindThisVersionDoesNotKnowDoesNotHoldUpThePostsBehindIt()
+	{
+		PendingPost unknown = new PendingPost("2026-10-10T18:00:00Z", payload("Old post").withKind("buy-in"));
+		PendingPost behind = new PendingPost("2026-10-10T18:00:01Z", payload("Older post"));
+
+		reporter.retry(() -> TARGET, List.of(unknown, behind));
+
+		verify(pendingPostStore).remove(behind);
 	}
 
 	@Test

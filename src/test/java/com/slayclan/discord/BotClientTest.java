@@ -2,6 +2,7 @@ package com.slayclan.discord;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.google.gson.TypeAdapter;
 import com.google.gson.TypeAdapterFactory;
 import com.google.gson.reflect.TypeToken;
@@ -276,51 +277,83 @@ public class BotClientTest
 	@Test
 	public void aPbUnderTheBoardMinimumIsOneTheMemberDoesNotSeeByDefault() throws Exception
 	{
-		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.\",\"note\":\"under the minimum.\",\"noteKind\":\"under-minimum\",\"warnings\":[]}"));
+		server.enqueue(recordedWithNote("Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.", "under-minimum"));
 
 		BotReply reply = send(pb, null);
 
 		assertTrue(reply.isRecorded());
-		assertTrue(reply.isPbTooSlowForTheBoard(PostKind.PB));
+		assertTrue(reply.isPbTooSlowForTheBoard());
 		assertEquals("Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.", reply.getMessage());
 	}
 
 	@Test
 	public void aPbNotFasterThanTheTeamsOwnTimeIsOneTheMemberDoesNotSeeByDefault() throws Exception
 	{
-		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Personal best 1:00.00 at Zulrah not sent to the board: not faster.\",\"note\":\"not faster.\",\"noteKind\":\"not-faster\",\"warnings\":[]}"));
+		server.enqueue(recordedWithNote("Personal best 1:00.00 at Zulrah not sent to the board: not faster.", "not-faster"));
 
-		assertTrue(send(pb, null).isPbTooSlowForTheBoard(PostKind.PB));
+		assertTrue(send(pb, null).isPbTooSlowForTheBoard());
+	}
+
+	@Test
+	public void aPbOutsideTheTopThreeIsOneTheMemberDoesNotSeeByDefault() throws Exception
+	{
+		server.enqueue(recordedWithNote("Personal best 1:00.00 at Zulrah not sent to the board: not in your top three.", "outside-top-three"));
+
+		assertTrue(send(pb, null).isPbTooSlowForTheBoard());
+	}
+
+	@Test
+	public void aPbStaffAlreadyRejectedIsOneTheMemberDoesNotSeeByDefault() throws Exception
+	{
+		server.enqueue(recordedWithNote("Personal best 1:00.00 at Zulrah not sent to the board: already rejected.", "already-rejected"));
+
+		assertTrue(send(pb, null).isPbTooSlowForTheBoard());
+	}
+
+	@Test
+	public void aClanTaskAnswerMarkedAlreadyRejectedStillShowsTheMemberWhy() throws Exception
+	{
+		server.enqueue(recordedWithNote("Clan task Any raid (Easy) not sent for review: already rejected.", "already-rejected"));
+
+		assertFalse(send(task, null).isPbTooSlowForTheBoard());
 	}
 
 	@Test
 	public void aPbNotOnTheBoardStillShowsTheMemberWhy() throws Exception
 	{
-		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Personal best 1:00.00 at Obor not sent to the board: Obor is not on the PB board.\",\"note\":\"Obor is not on the PB board.\",\"warnings\":[]}"));
+		server.enqueue(recordedWithNote("Personal best 1:00.00 at Obor not sent to the board: Obor is not on the PB board.", null));
 
 		BotReply reply = send(pb, null);
 
-		assertFalse(reply.isPbTooSlowForTheBoard(PostKind.PB));
+		assertFalse(reply.isPbTooSlowForTheBoard());
 		assertEquals("Personal best 1:00.00 at Obor not sent to the board: Obor is not on the PB board.", reply.getMessage());
 	}
 
 	@Test
 	public void aPbNoteOfAKindThisPluginDoesNotKnowStillShowsTheMemberWhy() throws Exception
 	{
-		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Personal best 1:00.00 at Zulrah not sent to the board: something new.\",\"note\":\"something new.\",\"noteKind\":\"something-new\",\"warnings\":[]}"));
+		server.enqueue(recordedWithNote("Personal best 1:00.00 at Zulrah not sent to the board: something new.", "something-new"));
 
-		assertFalse(send(pb, null).isPbTooSlowForTheBoard(PostKind.PB));
+		assertFalse(send(pb, null).isPbTooSlowForTheBoard());
+	}
+
+	@Test
+	public void aClanTaskAnswerMarkedUnderTheMinimumStillShowsTheMemberWhy() throws Exception
+	{
+		server.enqueue(recordedWithNote("Clan task Any raid (Easy) not sent for review: under the minimum.", "under-minimum"));
+
+		assertFalse(send(task, null).isPbTooSlowForTheBoard());
 	}
 
 	@Test
 	public void aPbTheBotSentToStaffIsNeverHiddenFromTheMember() throws Exception
 	{
-		server.enqueue(json(200, "{\"status\":\"recorded\",\"message\":\"Recorded.\",\"warnings\":[]}"));
+		server.enqueue(recorded());
 
 		BotReply reply = send(pb, null);
 
 		assertTrue(reply.isRecorded());
-		assertFalse(reply.isPbTooSlowForTheBoard(PostKind.PB));
+		assertFalse(reply.isPbTooSlowForTheBoard());
 	}
 
 	@Test
@@ -379,6 +412,15 @@ public class BotClientTest
 	private String localAddress()
 	{
 		return "http://localhost:" + server.getPort() + "/api/v1/posts";
+	}
+
+	private static MockResponse recordedWithNote(String message, String noteKind)
+	{
+		JsonObject answer = new JsonObject();
+		answer.addProperty("status", "recorded");
+		answer.addProperty("message", message);
+		answer.addProperty("noteKind", noteKind);
+		return json(200, answer.toString());
 	}
 
 	private static MockResponse recorded()

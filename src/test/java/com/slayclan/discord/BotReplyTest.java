@@ -9,26 +9,18 @@ public class BotReplyTest
 	@Test
 	public void aPbUnderTheMinimumOrNotFasterIsHiddenFromTheMemberByDefault()
 	{
-		BotReply reply = BotReply.tooSlowForTheBoard("Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.");
+		BotReply reply = BotReply.pbTooSlowForTheBoard("Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.");
 
-		assertTrue(reply.isPbTooSlowForTheBoard(PostKind.PB));
+		assertTrue(reply.isPbTooSlowForTheBoard());
 	}
 
 	@Test
 	public void aPbTooSlowForTheBoardIsNeverSentAgain()
 	{
-		BotReply reply = BotReply.tooSlowForTheBoard("Not sent to the board.");
+		BotReply reply = BotReply.pbTooSlowForTheBoard("Not sent to the board.");
 
 		assertTrue(reply.isDelivered());
 		assertTrue(reply.isRecorded());
-	}
-
-	@Test
-	public void aClanTaskNotSentForReviewIsNeverHiddenFromTheMember()
-	{
-		BotReply reply = BotReply.tooSlowForTheBoard("Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now.");
-
-		assertFalse(reply.isPbTooSlowForTheBoard(PostKind.TASK));
 	}
 
 	@Test
@@ -36,12 +28,12 @@ public class BotReplyTest
 	{
 		BotReply reply = BotReply.refused("Not sent: the screenshot is missing.", "the screenshot is missing.");
 
-		assertFalse(reply.isPbTooSlowForTheBoard(PostKind.PB));
+		assertFalse(reply.isPbTooSlowForTheBoard());
 	}
 
 	@Test
 	public void aPbTheBotRecordedIsNeverHiddenFromTheMember()
 	{
-		assertFalse(BotReply.recorded("Recorded.").isPbTooSlowForTheBoard(PostKind.PB));
+		assertFalse(BotReply.recorded("Recorded.").isPbTooSlowForTheBoard());
 	}
 }

@@ -56,7 +56,7 @@ public class BotClient
 	private static final String TOKEN_REJECTED = "The clan bot did not accept your clan token. Run /plugin token in the clan Discord and paste the new token into the plugin settings.";
 
 	// The bot marks only these notes; any other note, or one from an older bot, is always shown
-	private static final Set<String> TOO_SLOW_FOR_THE_BOARD = Set.of("not-faster", "under-minimum");
+	private static final Set<String> TOO_SLOW_FOR_THE_BOARD = Set.of("not-faster", "under-minimum", "outside-top-three", "already-rejected");
 
 	private final OkHttpClient httpClient;
 	private final Gson gson;
@@ -208,14 +208,19 @@ public class BotClient
 		{
 			return BotReply.refused(answer.getMessage(), answer.getReason());
 		}
-		if (isTooSlowForTheBoard(answer))
+		if (isPbTooSlowForTheBoard(payload, answer))
 		{
-			return BotReply.tooSlowForTheBoard(chatLine(payload, answer));
+			return BotReply.pbTooSlowForTheBoard(chatLine(payload, answer));
 		}
 		return BotReply.recorded(chatLine(payload, answer));
 	}
 
-	private static boolean isTooSlowForTheBoard(Answer answer)
+	private static boolean isPbTooSlowForTheBoard(PostPayload payload, Answer answer)
+	{
+		return PostKind.PB.getName().equals(payload.getKind()) && notedTooSlowForTheBoard(answer);
+	}
+
+	private static boolean notedTooSlowForTheBoard(Answer answer)
 	{
 		String kind = answer == null ? null : answer.getNoteKind();
 		return kind != null && TOO_SLOW_FOR_THE_BOARD.contains(kind);

@@ -101,7 +101,7 @@ public interface SlayClanConfig extends Config
 	@ConfigItem(
 		keyName = SHOW_PB_TOO_SLOW_KEY,
 		name = "Show PBs too slow for the board",
-		description = "Shows a chat line when the clan bot does not post a personal best because it is under the board minimum or not faster than your own time on the board. Other reasons always show",
+		description = "Shows a chat line when the clan bot does not post a personal best because it is under the board minimum, not faster than your own time on the board, outside your top three or a time staff already rejected. Other reasons always show",
 		position = 7
 	)
 	default boolean showPbTooSlow()
