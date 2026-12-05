@@ -16,11 +16,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
+import okhttp3.HttpUrl;
 
 /**
  * Reads the clan config. "tasks" is either a list of tasks or an object whose keys are tier names and whose
@@ -35,6 +37,9 @@ public class RemoteConfigParser
 	private static final String TRIGGER = "trigger";
 	private static final String DESCRIPTION = "description";
 	private static final String ORDER = "order";
+	private static final String ONCE = "once";
+	private static final int HTTPS_PORT = 443;
+	private static final Set<String> DISCORD_HOSTS = Set.of("discord.com", "ptb.discord.com", "canary.discord.com");
 	private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d{1,9}");
 
 	private final Gson gson;
@@ -63,7 +68,7 @@ public class RemoteConfigParser
 			return null;
 		}
 		String clanName = string(root, "clanName");
-		List<TaskDefinition> written = tasks(root.get("tasks"));
+		List<TaskDefinition> written = tasks(root.get("tasks"), false);
 		if (!isUsable(clanName, written))
 		{
 			return null;
@@ -79,6 +84,7 @@ public class RemoteConfigParser
 		config.setTiers(tiers(everyTask));
 		config.setAllTasks(inListOrder(everyTask, config.getTiers()));
 		config.setRanks(ranks(root.get("ranks")));
+		config.setPanel(panelSettings(root.get("panel")));
 		config.setIgnoredContent(strings(root.get("ignoredContent")));
 		config.setPbSeasonStart(string(root, "pbSeasonStart"));
 		return config;
@@ -147,7 +153,11 @@ public class RemoteConfigParser
 		return Arrays.asList(gson.fromJson(element, String[].class));
 	}
 
-	private List<TaskDefinition> tasks(JsonElement element)
+	/**
+	 * @param onlyListed true for the tasks the plugin shows and never posts; a mistake in one of those may cost
+	 * that task a field, never the tasks around it
+	 */
+	private List<TaskDefinition> tasks(JsonElement element, boolean onlyListed)
 	{
 		if (isMissing(element))
 		{
@@ -155,22 +165,27 @@ public class RemoteConfigParser
 		}
 		if (element.isJsonArray())
 		{
-			return tasksIn(element.getAsJsonArray(), null);
+			return tasksIn(element.getAsJsonArray(), null, onlyListed);
 		}
 		List<TaskDefinition> tasks = new ArrayList<>();
 		for (Map.Entry<String, JsonElement> group : element.getAsJsonObject().entrySet())
 		{
-			tasks.addAll(tasksIn(group.getValue().getAsJsonArray(), group.getKey()));
+			tasks.addAll(tasksIn(group.getValue().getAsJsonArray(), group.getKey(), onlyListed));
 		}
 		return tasks;
 	}
 
-	private List<TaskDefinition> tasksIn(JsonArray group, String groupTier)
+	private List<TaskDefinition> tasksIn(JsonArray group, String groupTier, boolean onlyListed)
 	{
 		List<TaskDefinition> tasks = new ArrayList<>();
 		for (JsonElement element : group)
 		{
-			TaskDefinition task = gson.fromJson(withoutFieldsThatCannotBeRead(element), TaskDefinition.class);
+			JsonElement readable = withoutFieldsThatCannotBeRead(element);
+			if (onlyListed)
+			{
+				dropOnceThatIsNotTrueOrFalse(readable);
+			}
+			TaskDefinition task = gson.fromJson(readable, TaskDefinition.class);
 			if (task == null)
 			{
 				// Gson reads a trailing comma as one more, empty entry
@@ -180,6 +195,7 @@ public class RemoteConfigParser
 			{
 				task.setTier(groupTier);
 			}
+			task.setOnceWritten(saysOnceOrNot(element));
 			tasks.add(task);
 		}
 		return tasks;
@@ -214,6 +230,28 @@ public class RemoteConfigParser
 		return task;
 	}
 
+	/**
+	 * On a detected task "once" decides whether it is posted again, so one that cannot be read rejects the config
+	 * like any other broken task. On a listed task it only decides how the panel draws it.
+	 */
+	private static void dropOnceThatIsNotTrueOrFalse(JsonElement task)
+	{
+		if (isTaskWithoutATrueOrFalseOnce(task))
+		{
+			task.getAsJsonObject().remove(ONCE);
+		}
+	}
+
+	private static boolean isTaskWithoutATrueOrFalseOnce(JsonElement task)
+	{
+		return isObject(task) && !saysOnceOrNot(task);
+	}
+
+	private static boolean saysOnceOrNot(JsonElement task)
+	{
+		return isObject(task) && isOfKind(task.getAsJsonObject().get(ONCE), JsonPrimitive::isBoolean);
+	}
+
 	private static boolean hasFieldThatIsNotText(JsonObject fields, String key)
 	{
 		JsonElement value = fields.get(key);
@@ -240,7 +278,7 @@ public class RemoteConfigParser
 		List<TaskDefinition> parsed;
 		try
 		{
-			parsed = tasks(element);
+			parsed = tasks(element, true);
 		}
 		catch (JsonParseException | IllegalStateException | UnsupportedOperationException e)
 		{
@@ -332,9 +370,100 @@ public class RemoteConfigParser
 			ClanRankDefinition rank = new ClanRankDefinition();
 			rank.setName(name.trim());
 			rank.setIcon(string(entry.getAsJsonObject(), "icon"));
+			rank.setAlt(isTrue(entry.getAsJsonObject().get("alt")));
 			ranks.add(rank);
 		}
 		return ranks;
+	}
+
+	private static boolean isTrue(JsonElement value)
+	{
+		return isOfKind(value, JsonPrimitive::isBoolean) && value.getAsBoolean();
+	}
+
+	/**
+	 * The panel names are only used for drawing, so one that is missing or cannot be read falls back to the name
+	 * from before the setting existed instead of rejecting the config.
+	 */
+	private static PanelSettings panelSettings(JsonElement element)
+	{
+		if (!isObject(element))
+		{
+			return PanelSettings.DEFAULTS;
+		}
+		JsonObject written = element.getAsJsonObject();
+		JsonElement manualCategory = written.get("manualCategory");
+		JsonElement oneOffEventKinds = written.get("oneOffEventKinds");
+		JsonElement rankUpChannel = written.get("rankUpChannel");
+		JsonElement rankUpUrl = written.get("rankUpUrl");
+		return new PanelSettings(
+			textOr(manualCategory, PanelSettings.DEFAULTS.getManualCategory()),
+			isList(oneOffEventKinds) ? textEntries(oneOffEventKinds.getAsJsonArray()) : PanelSettings.DEFAULTS.getOneOffEventKinds(),
+			textOr(rankUpChannel, PanelSettings.DEFAULTS.getRankUpChannel()),
+			linkToDiscordOr(rankUpUrl, PanelSettings.DEFAULTS.getRankUpUrl()));
+	}
+
+	private static String textOr(JsonElement value, String fallback)
+	{
+		return isText(value) ? value.getAsString().trim() : fallback;
+	}
+
+	/**
+	 * The panel opens this link in the member's browser, so a config can only send them to Discord itself. The
+	 * link is kept as OkHttp writes it back, never as typed, so what opens is exactly what was checked.
+	 */
+	private static String linkToDiscordOr(JsonElement value, String fallback)
+	{
+		if (value == null)
+		{
+			return fallback;
+		}
+		HttpUrl link = isText(value) ? HttpUrl.parse(value.getAsString().trim()) : null;
+		if (leadsOnlyToDiscord(link))
+		{
+			return link.toString();
+		}
+		log.debug("Clan config: rankUpUrl left out, it is not a plain https link to Discord");
+		return fallback;
+	}
+
+	private static boolean leadsOnlyToDiscord(HttpUrl link)
+	{
+		return link != null && link.isHttps() && link.port() == HTTPS_PORT && DISCORD_HOSTS.contains(link.host())
+			&& link.username().isEmpty() && link.password().isEmpty();
+	}
+
+	private static List<String> textEntries(JsonArray entries)
+	{
+		List<String> texts = new ArrayList<>();
+		for (JsonElement entry : entries)
+		{
+			if (isText(entry))
+			{
+				texts.add(entry.getAsString().trim());
+			}
+		}
+		return List.copyOf(texts);
+	}
+
+	private static boolean isText(JsonElement value)
+	{
+		return isOfKind(value, JsonPrimitive::isString) && !isBlank(value.getAsString());
+	}
+
+	private static boolean isObject(JsonElement value)
+	{
+		return value != null && value.isJsonObject();
+	}
+
+	private static boolean isList(JsonElement value)
+	{
+		return value != null && value.isJsonArray();
+	}
+
+	private static boolean isOfKind(JsonElement value, Predicate<JsonPrimitive> kind)
+	{
+		return value != null && value.isJsonPrimitive() && kind.test(value.getAsJsonPrimitive());
 	}
 
 	private static String string(JsonObject root, String key)

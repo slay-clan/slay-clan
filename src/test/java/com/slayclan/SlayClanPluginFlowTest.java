@@ -19,6 +19,7 @@ import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.PluginVersion;
+import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
 import java.time.Instant;
@@ -138,6 +139,8 @@ public class SlayClanPluginFlowTest
 	private PendingPostStore pendingPostStore;
 	@Mock
 	private KeptScreenshots keptScreenshots;
+	@Mock
+	private SidePanel sidePanel;
 	@Mock
 	private PluginManager pluginManager;
 	@Mock

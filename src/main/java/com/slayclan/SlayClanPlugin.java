@@ -38,6 +38,7 @@ import com.slayclan.drop.DropJudgement;
 import com.slayclan.drop.PricedItem;
 import com.slayclan.drop.SkippedDrop;
 import com.slayclan.drop.ValuableDrop;
+import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
 import com.slayclan.task.ClogTaskEvaluator;
@@ -213,6 +214,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Inject
 	private PluginManager pluginManager;
 
+	@Inject
+	private SidePanel sidePanel;
+
 	private final RaidCompletionDetector raidCompletionDetector = new RaidCompletionDetector();
 	private final RaidTeamSizeDetector raidTeamSizeDetector = new RaidTeamSizeDetector();
 	private final DurationDetector durationDetector = new DurationDetector();
@@ -239,7 +243,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final LootTaskEvaluator lootTaskEvaluator = new LootTaskEvaluator();
 	private final DuplicatePetDetector duplicatePetDetector = new DuplicatePetDetector();
 
-	private ScheduledFuture<?> refreshTask;
+	private volatile ScheduledFuture<?> refreshTask;
 	private ScheduledFuture<?> configChangeRefresh;
 	private final AtomicBoolean retryInProgress = new AtomicBoolean();
 	private boolean loginPending;
@@ -293,6 +297,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		activityReporter = new ActivityReporter(activityFormatter, botClient, pendingPostStore, keptScreenshots, deliveredSnapshots, this, executor);
 		executor.execute(() -> keptScreenshots.prune(Instant.now()));
 		forgetTheRetiredDiscordNameSetting();
+		sidePanel.startUp(this::secondsUntilPendingPostsAreRetried);
 		refreshTask = executor.scheduleAtFixedRate(
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
@@ -303,6 +308,12 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			loginPending = true;
 		}
+	}
+
+	private long secondsUntilPendingPostsAreRetried()
+	{
+		ScheduledFuture<?> nextRound = refreshTask;
+		return nextRound == null ? -1 : nextRound.getDelay(TimeUnit.SECONDS);
 	}
 
 	@Override
@@ -318,6 +329,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh.cancel(false);
 			configChangeRefresh = null;
 		}
+		sidePanel.shutDown();
 		botClient.cancelRetries();
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);

@@ -1,0 +1,200 @@
+package com.slayclan.panel;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.awt.image.BufferedImage;
+import java.util.function.Consumer;
+import javax.swing.Icon;
+
+/**
+ * The design's small signs, drawn instead of typed: RuneLite's fonts have no star, fold arrows, link arrow,
+ * ellipsis or check mark, and what a missing sign falls back to differs per computer.
+ */
+final class PanelIcons
+{
+	private PanelIcons()
+	{
+	}
+
+	static Icon star(Color color)
+	{
+		return new Drawn(10, color, painter ->
+		{
+			Path2D star = new Path2D.Double();
+			for (int point = 0; point < 10; point++)
+			{
+				double radius = point % 2 == 0 ? 5 : 2.1;
+				double angle = Math.PI * point / 5 - Math.PI / 2;
+				double x = 5 + radius * Math.cos(angle);
+				double y = 5.4 + radius * Math.sin(angle);
+				if (point == 0)
+				{
+					star.moveTo(x, y);
+				}
+				else
+				{
+					star.lineTo(x, y);
+				}
+			}
+			star.closePath();
+			painter.fill(star);
+		});
+	}
+
+	static Icon fold(boolean open, Color color)
+	{
+		return new Drawn(9, color, painter ->
+		{
+			Path2D arrow = new Path2D.Double();
+			arrow.moveTo(1, open ? 6.5 : 2.5);
+			arrow.lineTo(8, open ? 6.5 : 2.5);
+			arrow.lineTo(4.5, open ? 2.5 : 6.5);
+			arrow.closePath();
+			painter.fill(arrow);
+		});
+	}
+
+	static Icon opensInBrowser(Color color)
+	{
+		return new Drawn(9, color, painter ->
+		{
+			painter.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			Path2D arrow = new Path2D.Double();
+			arrow.moveTo(1.5, 7.5);
+			arrow.lineTo(7.5, 1.5);
+			arrow.moveTo(3.5, 1.5);
+			arrow.lineTo(7.5, 1.5);
+			arrow.lineTo(7.5, 5.5);
+			painter.draw(arrow);
+		});
+	}
+
+	static Icon placesLeftOut(Color color)
+	{
+		return new Drawn(13, color, painter ->
+		{
+			for (int dot = 0; dot < 3; dot++)
+			{
+				painter.fillOval(1 + dot * 4, 5, 2, 2);
+			}
+		});
+	}
+
+	static Icon check(Color color)
+	{
+		return new Drawn(10, color, PanelIcons::drawCheck);
+	}
+
+	static Icon readyTick(Color circle, Color mark)
+	{
+		return new Drawn(16, circle, painter ->
+		{
+			painter.fillOval(0, 0, 16, 16);
+			painter.setColor(mark);
+			painter.translate(3, 3);
+			drawCheck(painter);
+		});
+	}
+
+	static Icon refresh(Color color)
+	{
+		return new Drawn(13, color, painter ->
+		{
+			painter.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			painter.draw(new Arc2D.Double(2, 2, 9, 9, 40, 280, Arc2D.OPEN));
+			Path2D head = new Path2D.Double();
+			head.moveTo(11, 1.5);
+			head.lineTo(11, 4.5);
+			head.lineTo(8, 4.5);
+			painter.draw(head);
+		});
+	}
+
+	private static final int EYE_SIZE = 16;
+
+	static Icon eye(Color color)
+	{
+		return new Drawn(EYE_SIZE, color, PanelIcons::drawEye);
+	}
+
+	static Icon eyeSlashed(Color color)
+	{
+		return new Drawn(EYE_SIZE, color, painter ->
+		{
+			drawEye(painter);
+			painter.draw(new Line2D.Double(3, 14, 13, 2));
+		});
+	}
+
+	static int widthAtHeight(BufferedImage image, int height)
+	{
+		return Math.max(1, image.getWidth() * height / image.getHeight());
+	}
+
+	private static void drawEye(Graphics2D painter)
+	{
+		painter.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		Path2D outline = new Path2D.Double();
+		outline.moveTo(1, 8);
+		outline.curveTo(3.5, 2, 12.5, 2, 15, 8);
+		outline.curveTo(12.5, 14, 3.5, 14, 1, 8);
+		painter.draw(outline);
+		painter.fill(new Ellipse2D.Double(5.6, 5.6, 4.8, 4.8));
+	}
+
+	private static void drawCheck(Graphics2D painter)
+	{
+		painter.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		Path2D check = new Path2D.Double();
+		check.moveTo(1.5, 5.5);
+		check.lineTo(4, 8);
+		check.lineTo(8.5, 2.5);
+		painter.draw(check);
+	}
+
+	private static class Drawn implements Icon
+	{
+		private final int size;
+		private final Color color;
+		private final Consumer<Graphics2D> drawing;
+
+		Drawn(int size, Color color, Consumer<Graphics2D> drawing)
+		{
+			this.size = size;
+			this.color = color;
+			this.drawing = drawing;
+		}
+
+		@Override
+		public void paintIcon(Component component, Graphics graphics, int x, int y)
+		{
+			Graphics2D painter = (Graphics2D) graphics.create();
+			painter.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			painter.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			painter.translate(x, y);
+			painter.setColor(color);
+			drawing.accept(painter);
+			painter.dispose();
+		}
+
+		@Override
+		public int getIconWidth()
+		{
+			return size;
+		}
+
+		@Override
+		public int getIconHeight()
+		{
+			return size;
+		}
+	}
+}
