@@ -343,6 +343,7 @@ public class RemoteConfigParser
 			}
 		}
 	}
+
 	/**
 	 * On a detected task "once" decides whether it is posted again, so one that cannot be read rejects the config
 	 * like any other broken task. On a listed task it only decides how the panel draws it.

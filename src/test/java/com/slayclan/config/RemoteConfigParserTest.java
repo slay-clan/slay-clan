@@ -298,23 +298,37 @@ public class RemoteConfigParserTest
 		assertEquals(List.of(0, 0, 0, 6), orders(config.getTasks()));
 	}
 
+	private static final String HALBERD_PIECE_DROPS = TestConfigs.VALID_JSON.replace("\"tasks\"",
+		"\"pieceDrops\":[{\"id\":\"halberd\",\"name\":\"Noxious halberd piece\","
+		+ "\"tier\":\"Repeatable\",\"items\":[\"Noxious point\",\"Noxious blade\",\"Noxious pommel\"],\"sources\":[\"Araxxor\"],"
+		+ "\"valueOf\":\"Noxious halberd\",\"pieces\":3,\"minValue\":1000000,\"valuePerPoint\":1000000}],\"tasks\"");
+
 	@Test
-	public void pieceDropsAreReadFromTheirOwnListWithTheFinishedItemAndHowManyPiecesMakeIt()
+	public void pieceDropsAreReadFromTheirOwnListAndScoredByValue()
 	{
-		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pieceDrops\":[{\"id\":\"halberd\",\"name\":\"Noxious halberd piece\","
-			+ "\"tier\":\"Repeatable\",\"items\":[\"Noxious point\",\"Noxious blade\",\"Noxious pommel\"],\"sources\":[\"Araxxor\"],"
-			+ "\"valueOf\":\"Noxious halberd\",\"pieces\":3,\"minValue\":1000000,\"valuePerPoint\":1000000}],\"tasks\"");
+		List<TaskDefinition> pieceDrops = parser.parse(HALBERD_PIECE_DROPS).orElseThrow().getPieceDrops();
 
-		RemoteConfig config = parser.parse(json).orElseThrow();
+		assertEquals(List.of("halberd"), ids(pieceDrops));
+		assertTrue(pieceDrops.get(0).scoresPiecesByValue());
+	}
 
-		assertEquals(List.of("halberd"), ids(config.getPieceDrops()));
-		TaskDefinition halberd = config.getPieceDrops().get(0);
+	@Test
+	public void aPieceDropKeepsTheFinishedItemAndHowManyPiecesMakeIt()
+	{
+		TaskDefinition halberd = parser.parse(HALBERD_PIECE_DROPS).orElseThrow().getPieceDrops().get(0);
+
 		assertEquals("Noxious halberd", halberd.getValueOf());
 		assertEquals(3, halberd.getPieces());
+		assertEquals(1_000_000, halberd.getValuePerPoint());
+	}
+
+	@Test
+	public void aPieceDropKeepsItsPiecesAndTheBossesTheyDropFrom()
+	{
+		TaskDefinition halberd = parser.parse(HALBERD_PIECE_DROPS).orElseThrow().getPieceDrops().get(0);
+
 		assertEquals(List.of("Noxious point", "Noxious blade", "Noxious pommel"), halberd.getItems());
 		assertEquals(List.of("Araxxor"), halberd.getSources());
-		assertEquals(1_000_000, halberd.getValuePerPoint());
-		assertTrue(halberd.scoresPiecesByValue());
 	}
 
 	@Test
