@@ -6,6 +6,7 @@ import com.slayclan.drop.ValuableDrop;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -129,8 +130,7 @@ public class MessageFormatterTest
 	@Test
 	public void dropFromAWholeClanTeamNamesTheTeamAndSaysItWasAClanTeam()
 	{
-		PostPayload post = formatter.buildDrop("Clanmate", twistedBow(), "Chambers of Xeric",
-			new ClanTeam(List.of("Clanmate", "Raidbuddy"), true), COMPLETED_AT);
+		PostPayload post = teamDrop("Chambers of Xeric", new ClanTeam(List.of("Clanmate", "Raidbuddy"), true), Optional.empty());
 
 		assertEquals("Clanmate, Raidbuddy", post.getFields().get("Party"));
 		assertEquals("yes", post.getFields().get("Clan team"));
@@ -140,7 +140,7 @@ public class MessageFormatterTest
 	@Test
 	public void dropFromAMemberAloneStillNamesTheMember()
 	{
-		PostPayload post = formatter.buildDrop("Clanmate", twistedBow(), "Zulrah", new ClanTeam(List.of("Clanmate"), true), COMPLETED_AT);
+		PostPayload post = teamDrop("Zulrah", new ClanTeam(List.of("Clanmate"), true), Optional.empty());
 
 		assertEquals("Clanmate", post.getFields().get("Party"));
 		assertEquals("yes", post.getFields().get("Clan team"));
@@ -149,10 +149,38 @@ public class MessageFormatterTest
 	@Test
 	public void dropFromATeamWithoutKnownClanMembersSaysItWasNoClanTeamAndNamesNobody()
 	{
-		PostPayload post = formatter.buildDrop("Clanmate", twistedBow(), "Theatre of Blood", new ClanTeam(List.of(), false), COMPLETED_AT);
+		PostPayload post = teamDrop("Theatre of Blood", new ClanTeam(List.of(), false), Optional.empty());
 
 		assertFalse(post.getFields().containsKey("Party"));
 		assertEquals("no", post.getFields().get("Clan team"));
+	}
+
+	@Test
+	public void dropFromAnInstanceWithoutClanMembersSaysSo()
+	{
+		assertEquals("yes", dropWithoutClanMembers(Optional.of(true)).get("Without clan members"));
+	}
+
+	@Test
+	public void dropFromAnInstanceWithAClanMemberSaysOneWasThere()
+	{
+		assertEquals("no", dropWithoutClanMembers(Optional.of(false)).get("Without clan members"));
+	}
+
+	@Test
+	public void dropWhereTheClanMembersAroundCannotBeToldLeavesItOut()
+	{
+		assertFalse(dropWithoutClanMembers(Optional.empty()).containsKey("Without clan members"));
+	}
+
+	private Map<String, String> dropWithoutClanMembers(Optional<Boolean> withoutClanMembers)
+	{
+		return teamDrop("Artio", new ClanTeam(List.of("Clanmate"), true), withoutClanMembers).getFields();
+	}
+
+	private PostPayload teamDrop(String source, ClanTeam team, Optional<Boolean> withoutClanMembers)
+	{
+		return formatter.buildDrop("Clanmate", twistedBow(), new DropOrigin(source, team, withoutClanMembers), COMPLETED_AT);
 	}
 
 	private static ValuableDrop twistedBow()
