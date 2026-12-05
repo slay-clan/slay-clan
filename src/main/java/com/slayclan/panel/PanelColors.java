@@ -32,6 +32,8 @@ final class PanelColors
 	static final Color WAIT_YELLOW = new Color(0xE0B341);
 	static final Color WAIT_SOFT = new Color(0x26E0B341, true);
 	static final Color REVIEW_BLUE = new Color(0x8FB8FF);
+	static final Color NEEDS_RED = new Color(0xF06A5F);
+	static final Color NEEDS_SOFT = new Color(0x26F06A5F, true);
 
 	static final Color RANK_GOLD = new Color(0xF0C96A);
 	static final Color MEDAL_SILVER = new Color(0xC7CBD1);
