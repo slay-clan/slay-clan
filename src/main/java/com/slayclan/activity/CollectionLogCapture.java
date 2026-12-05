@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BooleanSupplier;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
@@ -40,6 +41,7 @@ public class CollectionLogCapture
 	private boolean capturing;
 	private int capturesThisLogin;
 	private CollectionLogSlots slotTable;
+	private boolean slotTableUnreadable;
 	private final List<OwnedItem> items = new ArrayList<>();
 	private int captureStartTick = -1;
 	private int lastTransmitTick = -1;
@@ -56,7 +58,20 @@ public class CollectionLogCapture
 		captureAllowed = true;
 		capturesThisLogin = 0;
 		slotTable = null;
+		slotTableUnreadable = false;
 		reset();
+	}
+
+	/**
+	 * The id the full log lists the item under, which differs from the item's own id for look-alikes the game counts
+	 * as one slot. Empty for an item that is no entry of the log, obtained or not, and while the cache cannot be read,
+	 * since then no id can be confirmed.
+	 */
+	public OptionalInt logIdOf(int itemId)
+	{
+		CollectionLogSlots slots = slotTable();
+		Integer slot = slots.isKnown() ? slots.slotOf(itemId) : null;
+		return slot == null ? OptionalInt.empty() : OptionalInt.of(slot);
 	}
 
 	/**
@@ -185,10 +200,16 @@ public class CollectionLogCapture
 		return slotTable;
 	}
 
-	// Read again while the cache had no log, which happens when a capture runs before the cache is loaded
 	private boolean slotTableNeedsReading()
 	{
-		return slotTable == null || !slotTable.isKnown();
+		return slotTable == null || cacheMayHaveLoadedSince();
+	}
+
+	// A cache with no log yet is read again, as a capture can run before the cache is loaded. A cache that failed to
+	// read is left alone until the next login, as items arrive often and each try would read and log it again
+	private boolean cacheMayHaveLoadedSince()
+	{
+		return !slotTable.isKnown() && !slotTableUnreadable;
 	}
 
 	// A cache the client cannot read the log from falls back to one slot per id rather than losing the capture
@@ -201,6 +222,7 @@ public class CollectionLogCapture
 		catch (RuntimeException e)
 		{
 			log.info("Collection log slots could not be read from the cache", e);
+			slotTableUnreadable = true;
 			return CollectionLogSlots.unknown();
 		}
 	}

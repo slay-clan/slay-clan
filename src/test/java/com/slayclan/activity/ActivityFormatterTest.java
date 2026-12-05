@@ -22,15 +22,24 @@ public class ActivityFormatterTest
 	private final ActivityFormatter formatter = new ActivityFormatter(gson);
 
 	@Test
-	public void clogEventListsItemIdQuantityAndSlots()
+	public void clogEventListsItemIdWhereTheIdCameFromQuantityAndSlots()
 	{
-		PostPayload post = formatter.clogEvent("Iron Clanmate", "Vorki", 21992, 1, 141, AT);
+		PostPayload post = formatter.clogEvent("Iron Clanmate", new ClogUnlock("Vorki", 21992, ClogUnlock.IdSource.RECEIVED), 141, AT);
 
 		assertEquals("clog", post.getKind());
 		assertEquals("Iron Clanmate", post.getAccount());
 		assertEquals("2026-10-16T20:00:00Z", post.getAt());
-		assertEquals(Map.of("Item", "Vorki", "Item id", "21992", "Quantity", "1", "Log slots", "141"), post.getFields());
+		assertEquals(Map.of("Item", "Vorki", "Item id", "21992", "Item id source", "received", "Quantity", "1", "Log slots", "141"),
+			post.getFields());
 		assertNull(post.getEntries());
+	}
+
+	@Test
+	public void clogEventWithAnIdLookedUpByNameSaysTheIdIsAGuess()
+	{
+		PostPayload post = formatter.clogEvent("Clanmate", new ClogUnlock("Graceful hood", 11850, ClogUnlock.IdSource.NAME), 141, AT);
+
+		assertEquals("name", post.getFields().get("Item id source"));
 	}
 
 	@Test
@@ -169,6 +178,6 @@ public class ActivityFormatterTest
 	{
 		assertFalse(formatter.personalBest("Clanmate", "Zulrah", "0:55", Kind.SINGLE, 1, List.of("Clanmate"), PersonalBestClaim.FASTEST_AT_SCALE, AT)
 			.isReceiptQuiet());
-		assertTrue(formatter.clogEvent("Clanmate", "Vorki", 21992, 1, 141, AT).isReceiptQuiet());
+		assertTrue(formatter.clogEvent("Clanmate", new ClogUnlock("Vorki", 21992, ClogUnlock.IdSource.RECEIVED), 141, AT).isReceiptQuiet());
 	}
 }

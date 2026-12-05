@@ -5,6 +5,8 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.google.gson.Gson;
+import com.slayclan.activity.ClogUnlockPairing;
+import com.slayclan.activity.CollectionLogCacheMock;
 import com.slayclan.activity.CollectionLogCapture;
 import com.slayclan.activity.CombatAchievementReader;
 import com.slayclan.config.RemoteConfig;
@@ -80,6 +82,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -94,6 +97,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
@@ -116,6 +120,13 @@ public class SlayClanPluginFlowTest
 	private static final String ME = "Clanmate";
 	private static final String OUTSIDER = "Stranger";
 	private static final int HORN_OF_BRAN = 32000;
+	private static final int MEDALLION_FRAGMENT_BY_NAME = 32388;
+	private static final int SECOND_MEDALLION_FRAGMENT = 32395;
+	private static final int BRIMHAVEN_GRACEFUL_HOOD = 30000;
+	private static final int COINS = 995;
+	private static final int GRACEFUL_HOOD_OUTSIDE_THE_LOG = 30010;
+	private static final int MOTHERLODE_PROSPECTOR_HELMET = 12013;
+	private static final int VOLCANIC_PROSPECTOR_HELMET = 29472;
 	private static final int NOXIOUS_HALBERD = 29796;
 	private static final byte[] PLAIN_SCREENSHOT = {1};
 
@@ -176,6 +187,12 @@ public class SlayClanPluginFlowTest
 		remoteConfig.setClanName("Slay Clan");
 		when(remoteConfigService.current()).thenReturn(remoteConfig);
 		when(remoteConfigService.refresh(any())).thenReturn(CompletableFuture.completedFuture(null));
+		// Like the real service, no URL clears the config at once
+		when(remoteConfigService.refresh(isNull())).thenAnswer(invocation ->
+		{
+			when(remoteConfigService.current()).thenReturn(null);
+			return CompletableFuture.completedFuture(null);
+		});
 		when(config.enabled()).thenReturn(true);
 		when(config.configUrl()).thenReturn("https://example.test/config.json");
 		when(config.botUrl()).thenReturn(API);
@@ -467,7 +484,7 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void postsEveryNewCollectionLogItemToTheActivityWebhook()
+	public void postsANewCollectionLogItemNotSeenArrivingWithTheIdLookedUpByItsName()
 	{
 		tasks();
 		ItemPrice vorki = new ItemPrice();
@@ -476,12 +493,210 @@ public class SlayClanPluginFlowTest
 		when(itemManager.search("Vorki")).thenReturn(List.of(vorki));
 
 		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		ticks(ClogUnlockPairing.WINDOW_TICKS);
+		verify(botClient, never()).send(any(), any(), (byte[]) isNull());
+		ticks(1);
 
-		ArgumentCaptor<PostPayload> payload = ArgumentCaptor.forClass(PostPayload.class);
-		verify(botClient).send(eq(TARGET), payload.capture(), (byte[]) isNull());
-		Map<String, String> fields = payload.getValue().getFields();
+		Map<String, String> fields = postedClogUnlock();
 		assertEquals("Vorki", fields.get("Item"));
 		assertEquals("21992", fields.get("Item id"));
+		assertEquals("name", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemWithTheIdOfTheDropThatArrivesJustAfterTheLine()
+	{
+		tasks();
+		item(MEDALLION_FRAGMENT_BY_NAME, "Medallion fragment");
+		item(SECOND_MEDALLION_FRAGMENT, "Medallion fragment");
+		collectionLogHolds(MEDALLION_FRAGMENT_BY_NAME, SECOND_MEDALLION_FRAGMENT);
+		ItemPrice byName = new ItemPrice();
+		byName.setId(MEDALLION_FRAGMENT_BY_NAME);
+		byName.setName("Medallion fragment");
+		when(itemManager.search("Medallion fragment")).thenReturn(List.of(byName));
+
+		chat("New item added to your collection log: <col=ff0000>Medallion fragment</col>");
+		ticks(1);
+		plugin.onLootReceived(new LootReceived("Moons of Peril", 0, LootRecordType.EVENT,
+			List.of(new ItemStack(SECOND_MEDALLION_FRAGMENT, 1)), 1, null));
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(SECOND_MEDALLION_FRAGMENT), fields.get("Item id"));
+		assertEquals("received", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemReceivedUnderALookAlikeIdWithTheIdTheFullLogListsItUnder()
+	{
+		tasks();
+		item(MOTHERLODE_PROSPECTOR_HELMET, "Prospector helmet");
+		item(VOLCANIC_PROSPECTOR_HELMET, "Prospector helmet");
+		new CollectionLogCacheMock(client, itemManager)
+			.logPages(new int[]{MOTHERLODE_PROSPECTOR_HELMET}, new int[]{VOLCANIC_PROSPECTOR_HELMET});
+		inventory();
+
+		inventory(new Item(VOLCANIC_PROSPECTOR_HELMET, 1));
+		chat("New item added to your collection log: <col=ff0000>Prospector helmet</col>");
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(MOTHERLODE_PROSPECTOR_HELMET), fields.get("Item id"));
+		assertEquals("received", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemBoughtIntoTheInventoryWithTheIdOfTheItemBought()
+	{
+		tasks();
+		item(COINS, "Coins");
+		item(BRIMHAVEN_GRACEFUL_HOOD, "Graceful hood");
+		collectionLogHolds(BRIMHAVEN_GRACEFUL_HOOD);
+		inventory(new Item(COINS, 100));
+
+		inventory(new Item(COINS, 100), new Item(BRIMHAVEN_GRACEFUL_HOOD, 1));
+		chat("New item added to your collection log: <col=ff0000>Graceful hood</col>");
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(BRIMHAVEN_GRACEFUL_HOOD), fields.get("Item id"));
+		assertEquals("received", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemWithTheIdLookedUpByNameWhenOnlyASameNameItemOutsideTheLogIsTakenFromTheBank()
+	{
+		tasks();
+		item(COINS, "Coins");
+		item(BRIMHAVEN_GRACEFUL_HOOD, "Graceful hood");
+		item(GRACEFUL_HOOD_OUTSIDE_THE_LOG, "Graceful hood");
+		collectionLogHolds(BRIMHAVEN_GRACEFUL_HOOD);
+		ItemPrice byName = new ItemPrice();
+		byName.setId(BRIMHAVEN_GRACEFUL_HOOD);
+		byName.setName("Graceful hood");
+		when(itemManager.search("Graceful hood")).thenReturn(List.of(byName));
+		inventory(new Item(COINS, 100));
+
+		chat("New item added to your collection log: <col=ff0000>Graceful hood</col>");
+		inventory(new Item(COINS, 100), new Item(GRACEFUL_HOOD_OUTSIDE_THE_LOG, 1));
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(BRIMHAVEN_GRACEFUL_HOOD), fields.get("Item id"));
+		assertEquals("name", fields.get("Item id source"));
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingWhenThePluginIsSwitchedOffIsPostedBeforeTheRetriesStop()
+	{
+		tasks();
+		ItemPrice vorki = new ItemPrice();
+		vorki.setId(21992);
+		vorki.setName("Vorki");
+		when(itemManager.search("Vorki")).thenReturn(List.of(vorki));
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+
+		plugin.shutDown();
+
+		assertEquals("Vorki", postedClogUnlock().get("Item"));
+		InOrder order = inOrder(botClient);
+		order.verify(botClient).send(eq(TARGET), any(PostPayload.class), (byte[]) isNull());
+		order.verify(botClient).cancelRetries();
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingWhenThePluginIsSwitchedOffIsPostedOnlyOnTheGameThread()
+	{
+		tasks();
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		List<Runnable> gameThread = new ArrayList<>();
+		doAnswer(invocation -> gameThread.add(invocation.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
+
+		plugin.shutDown();
+		boolean postedBeforeTheGameThreadRan = !posted("clog").isEmpty();
+		gameThread.forEach(Runnable::run);
+
+		assertFalse(postedBeforeTheGameThreadRan);
+		assertEquals("Vorki", postedClogUnlock().get("Item"));
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingAtLogoutIsPostedOnceUnderTheAccountOfTheLine()
+	{
+		PostPayload unlock = clogLineWaitingWhileAnotherAccountLogsIn();
+
+		assertEquals(ME, unlock.getAccount());
+		assertEquals("1", unlock.getAccountHash());
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingAtLogoutIsPostedWithTheTimeAndLogSlotsOfTheLine()
+	{
+		PostPayload unlock = clogLineWaitingWhileAnotherAccountLogsIn();
+
+		assertEquals("141", unlock.getFields().get("Log slots"));
+		assertFalse(Instant.parse(unlock.getAt()).isAfter(clogLineArrivedBy));
+	}
+
+	private Instant clogLineArrivedBy;
+
+	private PostPayload clogLineWaitingWhileAnotherAccountLogsIn()
+	{
+		tasks();
+		when(client.getVarpValue(VarPlayerID.COLLECTION_COUNT)).thenReturn(141);
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		clogLineArrivedBy = Instant.now();
+		waitUntilTheClockPasses(clogLineArrivedBy);
+
+		gameState(GameState.LOGIN_SCREEN);
+		when(localPlayer.getName()).thenReturn("Other account");
+		when(client.getAccountHash()).thenReturn(2L);
+		when(client.getVarpValue(VarPlayerID.COLLECTION_COUNT)).thenReturn(900);
+		login();
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
+
+		List<PostPayload> unlocks = posted("clog");
+		assertEquals(1, unlocks.size());
+		return unlocks.get(0);
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingWhenTheMemberHopsIsPostedAtOnceAndOnlyOnce()
+	{
+		tasks();
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+
+		gameState(GameState.HOPPING);
+		assertEquals(1, posted("clog").size());
+
+		login();
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
+		assertEquals(1, posted("clog").size());
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingWhenTheConnectionDropsIsPostedAtOnce()
+	{
+		tasks();
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+
+		gameState(GameState.CONNECTION_LOST);
+
+		assertEquals(1, posted("clog").size());
+	}
+
+	@Test
+	public void itemInTheFirstInventorySeenAfterAHopIsNotTakenAsTheNewCollectionLogItem()
+	{
+		tasks();
+		item(COINS, "Coins");
+		item(BRIMHAVEN_GRACEFUL_HOOD, "Graceful hood");
+		inventory(new Item(COINS, 100));
+		gameState(GameState.HOPPING);
+		login();
+
+		inventory(new Item(COINS, 100), new Item(BRIMHAVEN_GRACEFUL_HOOD, 1));
+		chat("New item added to your collection log: <col=ff0000>Graceful hood</col>");
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
+
+		assertEquals("name", postedClogUnlock().get("Item id source"));
 	}
 
 	@Test
@@ -992,8 +1207,8 @@ public class SlayClanPluginFlowTest
 	{
 		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
 
-		inventory("Contract of Divine Severance", "Shark");
-		inventory("Shark");
+		inventoryHolding("Contract of Divine Severance", "Shark");
+		inventoryHolding("Shark");
 		chat("Your Yama success count is: <col=ff0000>12</col>.");
 		ticks(2);
 
@@ -1019,8 +1234,8 @@ public class SlayClanPluginFlowTest
 		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
 		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
 
-		inventory("Contract of Divine Severance", "Shark");
-		inventory("Shark");
+		inventoryHolding("Contract of Divine Severance", "Shark");
+		inventoryHolding("Shark");
 		chat("Your Yama success count is: <col=ff0000>12</col>.");
 		ticks(2);
 
@@ -1345,6 +1560,7 @@ public class SlayClanPluginFlowTest
 		login();
 		ticks(6);
 		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
 
 		verify(client, times(1)).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
 			contains("Token not accepted."), isNull());
@@ -1697,10 +1913,46 @@ public class SlayClanPluginFlowTest
 		}
 	}
 
-	private void inventory(String... itemNames)
+	private void collectionLogHolds(int... itemIds)
+	{
+		new CollectionLogCacheMock(client, itemManager).logPages(itemIds);
+	}
+
+	private void item(int id, String name)
+	{
+		ItemComposition composition = mock(ItemComposition.class);
+		when(composition.getName()).thenReturn(name);
+		when(itemManager.getItemComposition(id)).thenReturn(composition);
+		when(itemManager.canonicalize(id)).thenReturn(id);
+	}
+
+	private void inventory(Item... items)
+	{
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.getItems()).thenReturn(items);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
+
+	private void inventoryHolding(String... itemNames)
 	{
 		ItemContainer inventory = containerHolding(2000, itemNames);
 		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
+	private static void waitUntilTheClockPasses(Instant moment)
+	{
+		while (!Instant.now().isAfter(moment))
+		{
+			Thread.onSpinWait();
+		}
+	}
+
+	private Map<String, String> postedClogUnlock()
+	{
+		List<PostPayload> unlocks = posted("clog");
+		assertEquals(1, unlocks.size());
+		return unlocks.get(0).getFields();
 	}
 
 	private void inventoryStack(String itemName, int quantity)
