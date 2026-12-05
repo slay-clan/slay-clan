@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
+import static com.slayclan.drop.DropTasks.countingSingleStackables;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -21,7 +22,7 @@ public class LootRouterTest
 		"Ultor ring", 150_000_000L).getOrDefault(name, 0L);
 	private static final Predicate<TaskDefinition> EVERY_TASK_OPEN = task -> true;
 
-	private final LootRouter router = new LootRouter();
+	private final LootRouter router = new LootRouter(GE_PRICES);
 
 	@Test
 	public void aGistWithoutPieceDropsPostsTheSameDropsAndLootTasksAsBefore()
@@ -86,7 +87,7 @@ public class LootRouterTest
 	{
 		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
 
-		LootRouting routing = route(config(List.of(singleStackablesCount()), List.of()), List.of(oneShard, oneShard));
+		LootRouting routing = route(config(List.of(countingSingleStackables(dropTask())), List.of()), List.of(oneShard, oneShard));
 
 		assertEquals(List.of(new DropJudgement(List.of(), List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE)))),
 			routing.getJudgements());
@@ -118,7 +119,7 @@ public class LootRouterTest
 	@Test
 	public void aRepeatableLootTaskIsPostedOncePerStackOfItsStackableItem()
 	{
-		RemoteConfig config = config(List.of(singleStackablesCount(), lootTask("shard", "Venator shard")), List.of());
+		RemoteConfig config = config(List.of(countingSingleStackables(dropTask()), lootTask("shard", "Venator shard")), List.of());
 		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
 
 		LootRouting routing = route(config, List.of(oneShard, oneShard));
@@ -129,7 +130,7 @@ public class LootRouterTest
 	@Test
 	public void aFixedPointsPieceEntryIsPostedOncePerStackOfItsStackablePiece()
 	{
-		RemoteConfig config = config(List.of(singleStackablesCount()), List.of(fixed("vestige", 40, "Ultor vestige")));
+		RemoteConfig config = config(List.of(countingSingleStackables(dropTask())), List.of(fixed("vestige", 40, "Ultor vestige")));
 		PricedItem onePiece = new PricedItem("Ultor vestige", 1, 0, true);
 
 		LootRouting routing = route(config, List.of(onePiece, onePiece));
@@ -140,7 +141,7 @@ public class LootRouterTest
 	@Test
 	public void twoStacksOfAStackablePieceAreLeftOutAsPlainStackablesWhenItsEntryCountsNoStackables()
 	{
-		RemoteConfig config = config(List.of(singleStackablesCount()), List.of(valued("halberd", "Noxious halberd", 3, "Noxious point")));
+		RemoteConfig config = config(List.of(countingSingleStackables(dropTask())), List.of(valued("halberd", "Noxious halberd", 3, "Noxious point")));
 		PricedItem onePiece = new PricedItem("Noxious point", 1, 0, true);
 		SkippedDrop leftOut = new SkippedDrop("Noxious point", 10_000_000, NotSentReason.STACKABLE);
 
@@ -190,7 +191,7 @@ public class LootRouterTest
 		pet.setOnce(true);
 
 		LootRouting routing = router.route(config(List.of(pet), List.of()), "Zulrah", List.of(priced("Pet snakeling", 0)),
-			task -> false, GE_PRICES);
+			task -> false);
 
 		assertTrue(routing.getLootMatches().isEmpty());
 	}
@@ -209,9 +210,15 @@ public class LootRouterTest
 		assertFalse(router.valuesDrops(config(List.of(lootTask("pet", "Pet snakeling")), List.of())));
 	}
 
+	@Test
+	public void aGistWithOnlyPieceDropsHasNoDropTask()
+	{
+		assertFalse(router.hasDropTask(config(List.of(), List.of(valued("halberd", "Noxious halberd", 3, "Noxious point")))));
+	}
+
 	private LootRouting route(RemoteConfig config, List<PricedItem> items)
 	{
-		return router.route(config, "Araxxor", items, EVERY_TASK_OPEN, GE_PRICES);
+		return router.route(config, "Araxxor", items, EVERY_TASK_OPEN);
 	}
 
 	private static List<ValuableDrop> drops(LootRouting routing)
@@ -252,13 +259,6 @@ public class LootRouterTest
 		task.setTrigger("DROP");
 		task.setMinValue(1_000_000);
 		task.setValuePerPoint(1_000_000);
-		return task;
-	}
-
-	private static TaskDefinition singleStackablesCount()
-	{
-		TaskDefinition task = dropTask();
-		task.setSingleStackableCounts(true);
 		return task;
 	}
 

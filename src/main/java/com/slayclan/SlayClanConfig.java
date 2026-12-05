@@ -114,7 +114,7 @@ public interface SlayClanConfig extends Config
 	@ConfigItem(
 		keyName = SHOW_CLAN_RANKING_KEY,
 		name = "Show clan ranking",
-		description = "Show your place in the clan by points on the side panel",
+		description = "Show your place in the clan by points on the side panel. Turning it off only hides the row from you, the clan ranking itself is unchanged",
 		position = 8
 	)
 	default boolean showClanRanking()

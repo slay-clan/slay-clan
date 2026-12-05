@@ -19,6 +19,7 @@ public final class EventCards
 {
 	private static final String TEAM_TYPE = "team";
 	private static final String WISE_OLD_MAN = "Wise Old Man";
+	private static final String WISE_OLD_MAN_SITE = "wiseoldman.net";
 
 	private final MemberPanel panel;
 	private final List<ClanRankDefinition> ranks;
@@ -48,7 +49,12 @@ public final class EventCards
 	private EventCard notRunning(PanelEvent event)
 	{
 		String label = kindOf(event).toUpperCase(Locale.ROOT);
-		return new EventCard(label, "", iconTitle(event), "No active " + label, false, "", List.of(), null, "", "", links(event));
+		return EventCard.builder()
+			.label(label)
+			.iconTitle(iconTitle(event))
+			.pill("No active " + label)
+			.links(links(event))
+			.build();
 	}
 
 	private EventCard running(PanelEvent event)
@@ -56,18 +62,19 @@ public final class EventCards
 		String title = PanelText.trimmed(event.getTitle());
 		boolean labelled = hasALabel(event);
 		boolean loaded = event.isResultsLoaded();
-		return new EventCard(
-			labelled ? kindOf(event).toUpperCase(Locale.ROOT) : title,
-			labelled ? Initialism.of(kindOf(event)).takenOutOf(Words.in(title)).orElse(title) : "",
-			iconTitle(event),
-			TimeLeft.until(event.getEndsAt(), now),
-			true,
-			isTeamEvent(event) ? "Team event" + PanelText.SEPARATOR + "team standings" : "",
-			loaded ? EventStandings.of(event, panel) : List.of(),
-			showsTheMembersOwnGain(event) ? minimum(event) : null,
-			dropBonus(event),
-			loaded ? "" : "Standings are loading",
-			links(event));
+		return EventCard.builder()
+			.label(labelled ? kindOf(event).toUpperCase(Locale.ROOT) : title)
+			.name(labelled ? Initialism.of(kindOf(event)).takenOutOf(Words.in(title)).orElse(title) : "")
+			.iconTitle(iconTitle(event))
+			.pill(TimeLeft.until(event.getEndsAt(), now))
+			.running(true)
+			.subtitle(isTeamEvent(event) ? "Team event" + PanelText.SEPARATOR + "team standings" : "")
+			.rows(loaded ? EventStandings.of(event, panel) : List.of())
+			.minimum(showsTheMembersOwnGain(event) ? minimum(event) : null)
+			.dropBonus(dropBonus(event))
+			.note(loaded ? "" : "Standings are loading")
+			.links(links(event))
+			.build();
 	}
 
 	private static String kindOf(PanelEvent event)
@@ -143,10 +150,17 @@ public final class EventCards
 		{
 			return List.of();
 		}
-		Optional<EventCard.Link> wiseOldMan = browsable(links.getWiseOldMan()).map(page -> new EventCard.Link(WISE_OLD_MAN, page.toString()));
-		Optional<EventCard.Link> website = browsable(links.getWebsite())
-			.map(page -> new EventCard.Link(page.host().replaceFirst("^www\\.", ""), page.toString()));
-		return Stream.of(wiseOldMan, website).flatMap(Optional::stream).collect(Collectors.toList());
+		return Stream.of(links.getWiseOldMan(), links.getWebsite())
+			.map(EventCards::browsable)
+			.flatMap(Optional::stream)
+			.map(page -> new EventCard.Link(siteName(page), page.toString()))
+			.collect(Collectors.toList());
+	}
+
+	private static String siteName(HttpUrl page)
+	{
+		String site = page.host().replaceFirst("^www\\.", "");
+		return WISE_OLD_MAN_SITE.equals(site) ? WISE_OLD_MAN : site;
 	}
 
 	// The link opens in the member's browser, so nothing but a web page over TLS is ever offered

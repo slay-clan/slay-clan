@@ -12,18 +12,22 @@ public class LootRouting
 {
 	List<DropJudgement> judgements;
 	List<LootMatch> lootMatches;
+	List<ValuableDrop> drops;
+	/** Items worth the minimum that no DROP task posts, once each even when several tasks left them out. */
+	List<SkippedDrop> leftOut;
 
-	public List<ValuableDrop> drops()
+	public LootRouting(List<DropJudgement> judgements, List<LootMatch> lootMatches)
 	{
-		return judgements.stream()
+		this.judgements = judgements;
+		this.lootMatches = lootMatches;
+		this.drops = judgements.stream()
 			.flatMap(judgement -> judgement.getDrops().stream())
 			.collect(Collectors.toList());
+		this.leftOut = notPostedByAnyTask(judgements, Set.copyOf(itemNames(drops)));
 	}
 
-	/** Items worth the minimum that no DROP task posts, once each even when several tasks left them out. */
-	public List<SkippedDrop> leftOut()
+	private static List<SkippedDrop> notPostedByAnyTask(List<DropJudgement> judgements, Set<String> postedItems)
 	{
-		Set<String> postedItems = Set.copyOf(dropItems());
 		return judgements.stream()
 			.flatMap(judgement -> judgement.getSkipped().stream())
 			.filter(skipped -> !postedItems.contains(skipped.getItemName()))
@@ -31,14 +35,19 @@ public class LootRouting
 			.collect(Collectors.toList());
 	}
 
+	private static List<String> itemNames(List<ValuableDrop> drops)
+	{
+		return drops.stream().map(ValuableDrop::getItemName).collect(Collectors.toList());
+	}
+
 	public List<NotSentPost> leftOutAsNotSent()
 	{
-		return leftOut().stream().map(SkippedDrop::asNotSent).collect(Collectors.toList());
+		return leftOut.stream().map(SkippedDrop::asNotSent).collect(Collectors.toList());
 	}
 
 	public List<String> dropItems()
 	{
-		return drops().stream().map(ValuableDrop::getItemName).collect(Collectors.toList());
+		return itemNames(drops);
 	}
 
 	public List<LootTaskMatch> lootTasksAsNotSent()

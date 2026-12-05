@@ -75,11 +75,11 @@ public class PanelView
 			parts.built("events", List.of(), () -> EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow())),
 			parts.built("your posts", List.of(),
 				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
-			parts.built("recent decisions", null, () -> StaffDecisions.of(panel.getRecentDecisions())),
+			parts.built("recent decisions", null, () -> StaffDecisions.sentBy(panel)),
 			sources.getNotSent(),
 			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
 			parts.built("biggest drop", null, () -> BiggestDropView.of(panel)),
-			parts.built("clan ranking", null, () -> ClanRankingView.of(panel, sources.isShowClanRanking())),
+			parts.built("clan ranking", null, () -> sources.isShowClanRanking() ? ClanRankingView.of(panel) : null),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 

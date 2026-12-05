@@ -26,7 +26,8 @@ class MeTab extends JPanel
 	private static final String OPENS_THE_FORM = ", opens the post in Discord where you answer it";
 	private static final String NOBODY_REVIEWED = "Staff have not reviewed any of your posts yet.";
 	private static final String EVERYTHING_WENT_OUT = "Every drop and post the plugin saw went out.";
-	private static final String NO_PROGRESS_KNOWN = "Log in and open the collection log to see your progress.";
+	private static final String NO_PROGRESS_KNOWN = "Log in to see your progress.";
+	private static final String NO_LOG_PROGRESS_KNOWN = "Log in and open the collection log to see your progress.";
 	private static final String NO_GOALS = "No tasks with a goal yet.";
 	private static final String NO_STORED_TIME = "Finish a timed task to see it here.";
 	private static final String ONLY_TIMES_WITHIN_LIMIT = "Your stored times are already within the limits. A timed task is done once staff approve a posted run.";
@@ -297,6 +298,8 @@ class MeTab extends JPanel
 				return ALL_GOALS_DONE;
 			case NO_STORED_TIME:
 				return NO_STORED_TIME;
+			case NO_LOG_PROGRESS_KNOWN:
+				return NO_LOG_PROGRESS_KNOWN;
 			case ONLY_TIMES_WITHIN_LIMIT:
 				return ONLY_TIMES_WITHIN_LIMIT;
 			default:
@@ -326,7 +329,7 @@ class MeTab extends JPanel
 	{
 		boolean needsYou = post.getStage() == WaitingPosts.Stage.NEEDS_YOU;
 		return PanelParts.row(new PanelParts.Dot(dotColor(post.getStage())), postTitle(post),
-			new PanelParts.Pill(post.getState(), needsYou ? PillLook.NEEDS_YOU : PillLook.WAIT));
+			new PanelParts.Pill(post.getPillText(), needsYou ? PillLook.NEEDS_YOU : PillLook.WAIT));
 	}
 
 	private static Color dotColor(WaitingPosts.Stage stage)
