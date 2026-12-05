@@ -114,7 +114,7 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
-	public void dropTaskWithSingleStackableCountsOnCountsASingleStackable()
+	public void singleStackableSwitchSetInTheClanConfigLetsASingleStackableDropCount()
 	{
 		String json = "{\"clanName\":\"SlayClan\","
 			+ "\"tasks\":[{\"id\":\"drops\",\"name\":\"Valuable drop\",\"trigger\":\"DROP\",\"tier\":\"Repeatable\","
@@ -124,7 +124,7 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
-	public void dropTaskWithoutTheSingleStackableKeyKeepsSingleStackablesOut()
+	public void clanConfigWithoutTheSingleStackableSwitchLeavesSingleStackableDropsUncounted()
 	{
 		String json = "{\"clanName\":\"SlayClan\","
 			+ "\"tasks\":[{\"id\":\"drops\",\"name\":\"Valuable drop\",\"trigger\":\"DROP\",\"tier\":\"Repeatable\","

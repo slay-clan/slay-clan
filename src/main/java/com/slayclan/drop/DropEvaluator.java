@@ -48,10 +48,10 @@ public class DropEvaluator
 	private static List<PricedItem> withStackablesMerged(List<PricedItem> reported)
 	{
 		List<PricedItem> merged = new ArrayList<>();
-		Map<String, Integer> stackableAt = new HashMap<>();
+		Map<List<Object>, Integer> stackableAt = new HashMap<>();
 		for (PricedItem item : reported)
 		{
-			Integer at = item.isStackable() ? stackableAt.get(item.getName()) : null;
+			Integer at = item.isStackable() ? stackableAt.get(sameItemKey(item)) : null;
 			if (at != null)
 			{
 				merged.set(at, merged.get(at).withMore(item.getQuantity()));
@@ -59,11 +59,17 @@ public class DropEvaluator
 			}
 			if (item.isStackable())
 			{
-				stackableAt.put(item.getName(), merged.size());
+				stackableAt.put(sameItemKey(item), merged.size());
 			}
 			merged.add(item);
 		}
 		return merged;
+	}
+
+	// PricedItem carries no item id, and items sharing a name usually differ in price
+	private static List<Object> sameItemKey(PricedItem item)
+	{
+		return List.of(item.getName(), item.getUnitPrice());
 	}
 
 	private static Optional<NotSentReason> reasonNotCounted(PricedItem item, TaskDefinition dropTask)

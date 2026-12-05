@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
+import static com.slayclan.drop.DropTasks.countingSingleStackables;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -86,7 +87,7 @@ public class LootRouterTest
 	{
 		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
 
-		LootRouting routing = route(config(List.of(singleStackablesCount()), List.of()), List.of(oneShard, oneShard));
+		LootRouting routing = route(config(List.of(countingSingleStackables(dropTask())), List.of()), List.of(oneShard, oneShard));
 
 		assertEquals(List.of(new DropJudgement(List.of(), List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE)))),
 			routing.getJudgements());
@@ -118,7 +119,7 @@ public class LootRouterTest
 	@Test
 	public void aRepeatableLootTaskIsPostedOncePerStackOfItsStackableItem()
 	{
-		RemoteConfig config = config(List.of(singleStackablesCount(), lootTask("shard", "Venator shard")), List.of());
+		RemoteConfig config = config(List.of(countingSingleStackables(dropTask()), lootTask("shard", "Venator shard")), List.of());
 		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
 
 		LootRouting routing = route(config, List.of(oneShard, oneShard));
@@ -129,7 +130,7 @@ public class LootRouterTest
 	@Test
 	public void aFixedPointsPieceEntryIsPostedOncePerStackOfItsStackablePiece()
 	{
-		RemoteConfig config = config(List.of(singleStackablesCount()), List.of(fixed("vestige", 40, "Ultor vestige")));
+		RemoteConfig config = config(List.of(countingSingleStackables(dropTask())), List.of(fixed("vestige", 40, "Ultor vestige")));
 		PricedItem onePiece = new PricedItem("Ultor vestige", 1, 0, true);
 
 		LootRouting routing = route(config, List.of(onePiece, onePiece));
@@ -140,7 +141,7 @@ public class LootRouterTest
 	@Test
 	public void twoStacksOfAStackablePieceAreLeftOutAsPlainStackablesWhenItsEntryCountsNoStackables()
 	{
-		RemoteConfig config = config(List.of(singleStackablesCount()), List.of(valued("halberd", "Noxious halberd", 3, "Noxious point")));
+		RemoteConfig config = config(List.of(countingSingleStackables(dropTask())), List.of(valued("halberd", "Noxious halberd", 3, "Noxious point")));
 		PricedItem onePiece = new PricedItem("Noxious point", 1, 0, true);
 		SkippedDrop leftOut = new SkippedDrop("Noxious point", 10_000_000, NotSentReason.STACKABLE);
 
@@ -252,13 +253,6 @@ public class LootRouterTest
 		task.setTrigger("DROP");
 		task.setMinValue(1_000_000);
 		task.setValuePerPoint(1_000_000);
-		return task;
-	}
-
-	private static TaskDefinition singleStackablesCount()
-	{
-		TaskDefinition task = dropTask();
-		task.setSingleStackableCounts(true);
 		return task;
 	}
 

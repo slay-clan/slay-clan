@@ -3,6 +3,7 @@ package com.slayclan.drop;
 import com.slayclan.config.TaskDefinition;
 import com.slayclan.notsent.NotSentReason;
 import java.util.List;
+import static com.slayclan.drop.DropTasks.countingSingleStackables;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -84,7 +85,7 @@ public class DropEvaluatorTest
 	@Test
 	public void singleVenatorShardIsPostedWhenTheClanCountsSingleStackables()
 	{
-		List<ValuableDrop> drops = drops(List.of(stack("Venator shard", 1, 14_882_505)), singleStackablesCount());
+		List<ValuableDrop> drops = drops(List.of(stack("Venator shard", 1, 14_882_505)), countingSingleStackables(dropTask()));
 
 		assertEquals(List.of(new ValuableDrop("Venator shard", 1, 14_882_505, 1488)), drops);
 	}
@@ -92,7 +93,7 @@ public class DropEvaluatorTest
 	@Test
 	public void singleStackableWorthExactlyTheMinimumIsPostedWhenTheClanCountsSingleStackables()
 	{
-		assertEquals(1, drops(List.of(stack("Venator shard", 1, 10_000)), singleStackablesCount()).size());
+		assertEquals(1, drops(List.of(stack("Venator shard", 1, 10_000)), countingSingleStackables(dropTask())).size());
 	}
 
 	@Test
@@ -107,7 +108,7 @@ public class DropEvaluatorTest
 	@Test
 	public void pileOfStackablesIsNotPostedAndShowsAsMoreThanOneWhenTheClanCountsSingleStackables()
 	{
-		DropJudgement judgement = evaluator.evaluate(List.of(stack("Venator shard", 2, 14_882_505)), singleStackablesCount());
+		DropJudgement judgement = evaluator.evaluate(List.of(stack("Venator shard", 2, 14_882_505)), countingSingleStackables(dropTask()));
 
 		assertTrue(judgement.getDrops().isEmpty());
 		assertEquals(List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE)), judgement.getSkipped());
@@ -118,15 +119,23 @@ public class DropEvaluatorTest
 	{
 		PricedItem oneShard = stack("Venator shard", 1, 14_882_505);
 
-		DropJudgement judgement = evaluator.evaluate(List.of(oneShard, oneShard), singleStackablesCount());
+		DropJudgement judgement = evaluator.evaluate(List.of(oneShard, oneShard), countingSingleStackables(dropTask()));
 
 		assertEquals(new DropJudgement(List.of(), List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE))), judgement);
 	}
 
 	@Test
+	public void twoSingleStackablesSharingANameButNotAPriceArePostedAsTwoDropsWhenTheClanCountsSingleStackables()
+	{
+		List<PricedItem> differentItemsOfOneName = List.of(stack("Mysterious shard", 1, 14_882_505), stack("Mysterious shard", 1, 2_000_000));
+
+		assertEquals(2, drops(differentItemsOfOneName, countingSingleStackables(dropTask())).size());
+	}
+
+	@Test
 	public void pileLeftOutWhileSingleStackablesCountIsLoggedAsOnlyASingleOneCounting()
 	{
-		DropJudgement judgement = evaluator.evaluate(List.of(stack("Venator shard", 2, 14_882_505)), singleStackablesCount());
+		DropJudgement judgement = evaluator.evaluate(List.of(stack("Venator shard", 2, 14_882_505)), countingSingleStackables(dropTask()));
 
 		assertEquals("only a single stackable item counts", judgement.getSkipped().get(0).logReason());
 	}
@@ -134,7 +143,7 @@ public class DropEvaluatorTest
 	@Test
 	public void pileIsPostedAsAWholeStackWhenTheClanCountsEveryStackable()
 	{
-		TaskDefinition task = singleStackablesCount();
+		TaskDefinition task = countingSingleStackables(dropTask());
 		task.setIncludeStackable(true);
 
 		List<ValuableDrop> drops = drops(List.of(stack("Zulrah's scales", 500, 150)), task);
@@ -145,7 +154,7 @@ public class DropEvaluatorTest
 	@Test
 	public void singleStackableBelowTheMinimumIsNeitherPostedNorShownAsNotSent()
 	{
-		DropJudgement judgement = evaluator.evaluate(List.of(stack("Zulrah's scales", 1, 9_999)), singleStackablesCount());
+		DropJudgement judgement = evaluator.evaluate(List.of(stack("Zulrah's scales", 1, 9_999)), countingSingleStackables(dropTask()));
 
 		assertEquals(new DropJudgement(List.of(), List.of()), judgement);
 	}
@@ -264,12 +273,6 @@ public class DropEvaluatorTest
 		return new PricedItem(name, quantity, unitPrice, true);
 	}
 
-	private static TaskDefinition singleStackablesCount()
-	{
-		TaskDefinition task = dropTask();
-		task.setSingleStackableCounts(true);
-		return task;
-	}
 
 	private static TaskDefinition dropTask()
 	{
