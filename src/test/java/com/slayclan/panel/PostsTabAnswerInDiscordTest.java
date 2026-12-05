@@ -9,8 +9,11 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
+import javax.swing.JToolTip;
+import javax.swing.plaf.basic.BasicHTML;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -56,6 +59,21 @@ public class PostsTabAnswerInDiscordTest
 
 		assertEquals("Drop · Tanzanite fang, opens the post in Discord where you answer it",
 			button(tab, "Drop · Tanzanite fang").getToolTipText());
+	}
+
+	@Test
+	public void aLinkedAnswerWhoseTitleLooksLikeHtmlIsShownAsPlainTextInTheTooltip()
+	{
+		// A bingo answer is shown under its bare title, so only it can start with an html tag; a drop starts "Drop · "
+		String title = "<html><img src='http://example.com/x.png'>Fang";
+		PostsTab tab = tabShowing("[{\"kind\":\"bingo\",\"title\":" + new Gson().toJson(title) + ",\"url\":\"" + FORM_URL + "\"}]",
+			link -> { });
+		AbstractButton link = button(tab, title);
+
+		JToolTip tip = link.createToolTip();
+		tip.setTipText(link.getToolTipText());
+
+		assertNull(tip.getClientProperty(BasicHTML.propertyKey));
 	}
 
 	@Test

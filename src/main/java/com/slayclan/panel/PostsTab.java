@@ -46,7 +46,7 @@ class PostsTab extends JPanel
 		repaint();
 	}
 
-	// Both groups wait, so both carry the yellow wait pill; the dot tells who they wait for
+	// Posts waiting in the plugin and for staff both carry the yellow wait pill; the dot tells who they wait for
 	private static JPanel group(String title, List<String> posts, String state, Color dot)
 	{
 		JPanel box = groupBox(title, posts.size());
@@ -75,7 +75,7 @@ class PostsTab extends JPanel
 		{
 			return withFullTitle(answer.getLabel());
 		}
-		JComponent link = PanelParts.textButton(answer.getLabel(), PanelColors.TEXT, () -> openLink.accept(answer.getUrl()));
+		JComponent link = PanelParts.plainTipTextButton(answer.getLabel(), PanelColors.TEXT, () -> openLink.accept(answer.getUrl()));
 		// The tab is rebuilt with every reply from the bot, like the chips, and a focused link that disappears made the list jump
 		link.setFocusable(false);
 		link.setBorder(null);
