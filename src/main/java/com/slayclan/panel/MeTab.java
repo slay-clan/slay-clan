@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -292,10 +293,29 @@ class MeTab extends JPanel
 		JLabel item = PanelParts.small(drop.getItem(), PanelColors.TEXT);
 		item.setToolTipText(drop.getItem());
 		JPanel lines = PanelParts.stack(2);
-		lines.add(PanelParts.row(null, item, PanelParts.small(drop.getDate(), PanelColors.MUTED)));
-		lines.add(PanelParts.small(drop.getValue(), PanelColors.MUTED));
+		lines.add(PanelParts.row(null, item, PanelParts.small(drop.getValue(), PanelColors.MUTED)));
+		lines.add(sourceAndDateLine(drop));
 		box.add(lines);
 		return box;
+	}
+
+	static JComponent sourceAndDateLine(BiggestDropView drop)
+	{
+		if (drop.getSource().isEmpty())
+		{
+			return PanelParts.small(drop.getDate(), PanelColors.MUTED);
+		}
+		JLabel source = PanelParts.small(drop.getSource(), PanelColors.MUTED);
+		source.setToolTipText(drop.getSource());
+		// BoxLayout takes width only from what may shrink, so the source is cut short and the date stays whole
+		source.setMinimumSize(new Dimension(0, source.getPreferredSize().height));
+		JPanel line = new JPanel();
+		line.setLayout(new BoxLayout(line, BoxLayout.X_AXIS));
+		line.setOpaque(false);
+		line.add(source);
+		line.add(PanelParts.small(drop.dateAfterSource(), PanelColors.MUTED));
+		line.add(Box.createHorizontalGlue());
+		return line;
 	}
 
 	private static String emptyLine(ClosestToDone.Empty empty)

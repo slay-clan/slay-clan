@@ -4,18 +4,23 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
+import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Value;
 
 @Value
+@Builder(access = AccessLevel.PRIVATE)
 class BiggestDropView
 {
 	private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
 	private static final String UNKNOWN_ITEM = "Unknown item";
-	private static final BiggestDropView NONE = new BiggestDropView(true, null, null, null);
+	private static final BiggestDropView NONE = builder().none(true).build();
 
 	boolean none;
 	String item;
 	String value;
+	/** Empty when an older bot sent none or the drop was saved before the bot kept it. */
+	String source;
 	String date;
 
 	/** Null when the bot is too old to send the drop, so the panel does not claim there was none. */
@@ -30,7 +35,12 @@ class BiggestDropView
 		{
 			return NONE;
 		}
-		return new BiggestDropView(false, itemText(PanelText.trimmed(drop.getItem())), valueText(drop), dateText(PanelText.trimmed(drop.getDate())));
+		return builder()
+			.item(itemText(PanelText.trimmed(drop.getItem())))
+			.value(valueText(drop))
+			.source(PanelText.trimmed(drop.getSource()))
+			.date(dateText(PanelText.trimmed(drop.getDate())))
+			.build();
 	}
 
 	boolean isEmpty()
@@ -52,6 +62,11 @@ class BiggestDropView
 	private static boolean isSplit(MemberPanel.BiggestDrop drop)
 	{
 		return drop.getShare() > 0 && drop.getShare() < drop.getValue();
+	}
+
+	String dateAfterSource()
+	{
+		return PanelText.SEPARATOR + date;
 	}
 
 	private static String dateText(String date)
