@@ -4,7 +4,7 @@ What changed in the Slay Clan plugin for members and staff, newest first. Entrie
 
 ## Unreleased
 
-Everything below is on main and ships with the next Plugin Hub update. The bot changes it relies on deploy first.
+Everything below is on main and ships with the next Plugin Hub update. The bot changes it relies on deploy first. Posts made with it show plugin version 1.6.0.
 
 ### Added
 
@@ -13,6 +13,7 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 - Posts one-time tasks you did before installing the plugin when the game remembers the work, such as combat achievements and raid and boss personal bests (#11)
 - Loot tasks can be clan only, which needs a full clan team at a raid chest or an instanced boss, and drops from there tell the bot which clan members were in the team (#12)
 - Posts send the plugin version and short problem codes so staff can see what went wrong, and you get a red chat line when a screenshot fails (#15)
+- A valuable drop that is not posted leaves a line in the RuneLite log saying why (#12)
 
 ### Changed
 
@@ -32,13 +33,12 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 
 - A post the bot refused is no longer treated as delivered, so refused snapshots are sent again and a refused one-time task can post again, for example when a new member is not yet in the clan sheet (#10)
 - Tombs of Amascut clan only tasks post nothing when fewer team members can be read than the game's party slots hold (#12)
-- A valuable drop that is not posted leaves a line in the RuneLite log saying why (#12)
 - Tasks judged at login wait until the welcome screen is closed so the screenshot shows you in the game (#12)
 - A mistyped PB season date in the clan config no longer breaks posting
 
 ## 2026-11-16 (8ae27cb)
 
-Plugin Hub release (runelite/plugin-hub#19662). Covers everything on main up to commit 8ae27cb.
+Plugin Hub release (runelite/plugin-hub#19662). Covers everything on main up to commit 8ae27cb. Posts from this release carry no plugin version.
 
 ### Added
 
