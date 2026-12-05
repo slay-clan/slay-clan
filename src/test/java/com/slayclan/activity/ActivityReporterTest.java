@@ -43,6 +43,7 @@ public class ActivityReporterTest
 	private static final BotTarget TARGET = new BotTarget("https://bot.example/api/v1/posts", "sc_test");
 	private static final long ACCOUNT = 42L;
 	private static final byte[] SCREENSHOT = {1, 2, 3};
+	private static final Instant CLOG_LINE_ARRIVED = Instant.parse("2026-10-10T18:00:00Z");
 
 	@Rule
 	public TemporaryFolder screenshotFolder = new TemporaryFolder();
@@ -168,19 +169,31 @@ public class ActivityReporterTest
 	}
 
 	@Test
-	public void sendsANewCollectionLogItemWithoutScreenshotUnderTheAccountAndTimeOfTheChatLine()
+	public void sendsANewCollectionLogItemWithoutScreenshotUnderTheAccountOfTheChatLine()
 	{
-		Instant lineArrived = Instant.parse("2026-10-10T18:00:00Z");
-		reporter.reportClog(TARGET, new ClogUnlock("Vorki", 21992, ClogUnlock.IdSource.RECEIVED),
-			new ClogLineArrival(new Account("Clanmate", 42L), lineArrived, 141));
+		PostPayload payload = sentClogUnlock();
 
+		assertEquals("Vorki", payload.getFields().get("Item"));
+		assertEquals("Clanmate", payload.getAccount());
+		assertEquals("42", payload.getAccountHash());
+	}
+
+	@Test
+	public void sendsANewCollectionLogItemWithTheTimeAndLogSlotsOfTheChatLine()
+	{
+		PostPayload payload = sentClogUnlock();
+
+		assertEquals(CLOG_LINE_ARRIVED.toString(), payload.getAt());
+		assertEquals("141", payload.getFields().get("Log slots"));
+	}
+
+	private PostPayload sentClogUnlock()
+	{
+		reporter.reportClog(TARGET, new ClogUnlock("Vorki", 21992, ClogUnlock.IdSource.RECEIVED),
+			new ClogLineArrival(new Account("Clanmate", 42L), CLOG_LINE_ARRIVED, 141));
 		ArgumentCaptor<PostPayload> payload = ArgumentCaptor.forClass(PostPayload.class);
 		verify(botClient).send(eq(TARGET), payload.capture(), isNull());
-		assertEquals("Vorki", payload.getValue().getFields().get("Item"));
-		assertEquals("Clanmate", payload.getValue().getAccount());
-		assertEquals("42", payload.getValue().getAccountHash());
-		assertEquals(lineArrived.toString(), payload.getValue().getAt());
-		assertEquals("141", payload.getValue().getFields().get("Log slots"));
+		return payload.getValue();
 	}
 
 	@Test

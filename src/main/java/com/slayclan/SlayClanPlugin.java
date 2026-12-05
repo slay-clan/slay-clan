@@ -344,8 +344,16 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh = null;
 		}
 		sidePanel.shutDown();
-		clogUnlockPairing.flush();
-		botClient.cancelRetries();
+		// The pairing belongs to the client thread, and its last posts must go out before the retries stop. The clan
+		// config is cleared below before that thread runs, so those posts go with the config from now.
+		ClogUnlockPairing<ClogLineArrival> stoppedPairing = clogUnlockPairing;
+		RemoteConfig configAtStop = remoteConfigService.current();
+		clientThread.invoke(() ->
+		{
+			BotTarget lastTarget = targetFor(configAtStop);
+			stoppedPairing.flush((unlock, arrival) -> reportCollectionLogItem(lastTarget, unlock, arrival));
+			botClient.cancelRetries();
+		});
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);
 		pendingCompletions.clear();
@@ -969,7 +977,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	 */
 	private BotTarget target()
 	{
-		RemoteConfig remoteConfig = remoteConfigService.current();
+		return targetFor(remoteConfigService.current());
+	}
+
+	private BotTarget targetFor(RemoteConfig remoteConfig)
+	{
 		if (remoteConfig == null || !canPost())
 		{
 			return null;
@@ -990,7 +1002,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private void reportCollectionLogItem(ClogUnlock unlock, ClogLineArrival arrival)
 	{
-		BotTarget target = target();
+		reportCollectionLogItem(target(), unlock, arrival);
+	}
+
+	private void reportCollectionLogItem(BotTarget target, ClogUnlock unlock, ClogLineArrival arrival)
+	{
 		if (target == null)
 		{
 			return;
