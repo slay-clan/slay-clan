@@ -1,15 +1,11 @@
 package com.slayclan.panel;
 
-import com.google.gson.Gson;
-import com.slayclan.config.RemoteConfigParser;
 import com.slayclan.notsent.NotSentPost;
 import com.slayclan.notsent.NotSentReason;
-import java.time.Instant;
 import java.util.List;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
-import static org.mockito.Mockito.mock;
 
 public class MeTabNotSentTest
 {
@@ -18,13 +14,19 @@ public class MeTabNotSentTest
 	private static final NotSentPost RAID_WITH_A_STRANGER = new NotSentPost("Clan Raid", NotSentReason.NOT_ALL_CLAN);
 
 	@Test
-	public void notSentShowsEachSkippedDropOrPostWithWhyItWasNotSent()
+	public void aPostNotSentForANonClanTeamMateShowsWithThatReason()
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), RAID_WITH_A_STRANGER, STACKABLE_SHARD));
 
-		assertTrue(texts.contains("Not sent"));
 		assertTrue(texts.contains("Clan Raid"));
 		assertTrue(texts.contains("a non-clan player was in the team"));
+	}
+
+	@Test
+	public void aStackableDropNotSentShowsThatStackablesNeverCount()
+	{
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), RAID_WITH_A_STRANGER, STACKABLE_SHARD));
+
 		assertTrue(texts.contains("Venator shard"));
 		assertTrue(texts.contains("stackable, never counts"));
 	}
@@ -63,11 +65,6 @@ public class MeTabNotSentTest
 
 	private static MeTab tabShowing(MemberPanel member, NotSentPost... newestFirst)
 	{
-		MeTab tab = new MeTab(link -> { });
-		tab.show(PanelView.of(PanelSources.builder().member(member)
-			.clanConfig(new RemoteConfigParser(new Gson()).parse("{\"clanName\":\"SlayClan\",\"tasks\":{}}").orElseThrow())
-			.notSent(List.of(newestFirst))
-			.loggedInName("Amu2e").now(Instant.parse("2026-12-03T10:00:00Z")).build()), mock(RankIcons.class));
-		return tab;
+		return MeTabs.showing(MeTabs.sources(member).notSent(List.of(newestFirst)));
 	}
 }

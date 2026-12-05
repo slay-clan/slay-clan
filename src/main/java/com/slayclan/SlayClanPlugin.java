@@ -1634,17 +1634,16 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 		List<PricedItem> pricedItems = items.stream().map(this::price).collect(Collectors.toList());
 		LootRouting routing = lootRouter.route(remoteConfig, source, pricedItems, this::notYetPosted, this::gePriceOfItemNamed);
-		List<ValuableDrop> drops = routing.drops();
-		routing.leftOut().forEach(skipped -> logValuableDropNotPosted(skipped.getItemName(), skipped.getValue(), skipped.logReason()));
+		List<ValuableDrop> drops = routing.getDrops();
+		routing.getLeftOut().forEach(skipped -> logValuableDropNotPosted(skipped.getItemName(), skipped.getValue(), skipped.logReason()));
 		List<LootMatch> lootMatches = routing.getLootMatches();
-		Optional<String> clanPostingBlocker = clanPostingBlocker(remoteConfig);
-		PostingBlock postingBlock = postingBlock(remoteConfig);
-		notSent.skippedDrops(postingBlock, routing.leftOutAsNotSent());
-		if (clanPostingBlocker.isPresent())
+		PostingCheck posting = postingCheck(remoteConfig);
+		notSent.skippedDrops(posting.getBlock(), routing.leftOutAsNotSent());
+		if (posting.getClanBlocker().isPresent())
 		{
-			logBlockedDropOncePerLogin(drops, clanPostingBlocker.get());
-			log.debug("Ignoring loot from {}: {}", source, clanPostingBlocker.get());
-			notSent.wrongWorldLoot(postingBlock, routing.dropItems(), routing.lootTasksAsNotSent());
+			logBlockedDropOncePerLogin(drops, posting.getClanBlocker().get());
+			log.debug("Ignoring loot from {}: {}", source, posting.getClanBlocker().get());
+			notSent.wrongWorldLoot(posting.getBlock(), routing.dropItems(), routing.lootTasksAsNotSent());
 			return;
 		}
 
@@ -1816,12 +1815,31 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private Optional<String> clanPostingBlocker(RemoteConfig remoteConfig)
 	{
-		List<String> blockers = postingBlockers();
+		return clanPostingBlocker(postingBlockers(), clanSideBlocker(remoteConfig));
+	}
+
+	private Optional<String> clanPostingBlocker(List<String> blockers, Optional<String> clanSideBlocker)
+	{
 		if (!canPost(blockers))
 		{
 			return Optional.of("posting blocked (" + String.join(", ", blockers) + ")");
 		}
-		return clanSideBlocker(remoteConfig);
+		return clanSideBlocker;
+	}
+
+	private PostingCheck postingCheck(RemoteConfig remoteConfig)
+	{
+		List<String> blockers = postingBlockers();
+		Optional<String> clanSideBlocker = clanSideBlocker(remoteConfig);
+		return new PostingCheck(clanPostingBlocker(blockers, clanSideBlocker), PostingBlock.of(blockers, clanSideBlocker.isPresent()));
+	}
+
+	@Value
+	private static class PostingCheck
+	{
+		/** Why nothing can be posted for the clan right now, as the log names it. */
+		Optional<String> clanBlocker;
+		PostingBlock block;
 	}
 
 	private Optional<String> clanSideBlocker(RemoteConfig remoteConfig)
