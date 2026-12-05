@@ -24,9 +24,17 @@ public class BotReply
 
 	public enum Verdict
 	{
-		RECORDED,
-		REFUSED,
-		UNANSWERED
+		RECORDED(true),
+		PB_TOO_SLOW_FOR_THE_BOARD(true),
+		REFUSED(false),
+		UNANSWERED(false);
+
+		private final boolean recorded;
+
+		Verdict(boolean recorded)
+		{
+			this.recorded = recorded;
+		}
 	}
 
 	boolean delivered;
@@ -38,6 +46,11 @@ public class BotReply
 	public static BotReply recorded(String message)
 	{
 		return new BotReply(true, message, null, Verdict.RECORDED, null);
+	}
+
+	public static BotReply pbTooSlowForTheBoard(String message)
+	{
+		return new BotReply(true, message, null, Verdict.PB_TOO_SLOW_FOR_THE_BOARD, null);
 	}
 
 	public static BotReply refused(String message, String reason)
@@ -62,11 +75,16 @@ public class BotReply
 
 	public boolean isRecorded()
 	{
-		return verdict == Verdict.RECORDED;
+		return verdict.recorded;
 	}
 
 	public boolean isRefused()
 	{
 		return verdict == Verdict.REFUSED;
+	}
+
+	public boolean isPbTooSlowForTheBoard()
+	{
+		return verdict == Verdict.PB_TOO_SLOW_FOR_THE_BOARD;
 	}
 }

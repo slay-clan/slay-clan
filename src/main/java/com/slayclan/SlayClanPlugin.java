@@ -1923,11 +1923,26 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Override
 	public void tell(BotReply reply)
 	{
-		if (reply.getMessage() == null || blockerAlreadySaid(reply))
+		if (pbTooSlowAndHidden(reply))
+		{
+			log.debug("Clan bot answer kept out of the chat by the too slow PB setting: {}", reply.getMessage());
+			return;
+		}
+		if (staysOutOfTheChat(reply))
 		{
 			return;
 		}
 		clientThread.invoke(() -> warnInChat("Slay Clan: " + reply.getMessage()));
+	}
+
+	private boolean staysOutOfTheChat(BotReply reply)
+	{
+		return reply.getMessage() == null || blockerAlreadySaid(reply);
+	}
+
+	private boolean pbTooSlowAndHidden(BotReply reply)
+	{
+		return reply.isPbTooSlowForTheBoard() && !config.showPbTooSlow();
 	}
 
 	private boolean blockerAlreadySaid(BotReply reply)

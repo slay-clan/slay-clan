@@ -93,6 +93,17 @@ public class ActivityReporterTest
 	}
 
 	@Test
+	public void aKeptPostOfAKindThisVersionDoesNotKnowDoesNotHoldUpThePostsBehindIt()
+	{
+		PendingPost unknown = new PendingPost("2026-10-10T18:00:00Z", payload("Old post").withKind("buy-in"));
+		PendingPost behind = new PendingPost("2026-10-10T18:00:01Z", payload("Older post"));
+
+		reporter.retry(() -> TARGET, List.of(unknown, behind));
+
+		verify(pendingPostStore).remove(behind);
+	}
+
+	@Test
 	public void aBotUrlChangedDuringTheRetryRoundIsUsedForTheRemainingPosts()
 	{
 		PendingPost first = new PendingPost("2026-10-10T18:00:00Z", payload("Old post"));
