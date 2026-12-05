@@ -112,11 +112,6 @@ public class BotClient
 		return scheduledRetries.size();
 	}
 
-	int writeTimeoutMillis()
-	{
-		return httpClient.writeTimeoutMillis();
-	}
-
 	private RequestBody buildBody(PostPayload payload, byte[] png)
 	{
 		MultipartBody.Builder builder = new MultipartBody.Builder()

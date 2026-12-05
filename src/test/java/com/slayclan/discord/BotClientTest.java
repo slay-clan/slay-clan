@@ -6,6 +6,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import okhttp3.OkHttpClient;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -257,9 +258,22 @@ public class BotClientTest
 	}
 
 	@Test
-	public void aSlowScreenshotUploadIsNotCutOffBeforeAMinute()
+	public void aScreenshotUploadMayTakeAFullMinuteBeforeItIsCutOff() throws Exception
 	{
-		assertEquals(60_000, client.writeTimeoutMillis());
+		AtomicInteger uploadTimeout = new AtomicInteger();
+		OkHttpClient watched = new OkHttpClient.Builder()
+			.addInterceptor(chain ->
+			{
+				uploadTimeout.set(chain.writeTimeoutMillis());
+				return chain.proceed(chain.request());
+			})
+			.build();
+		client = new BotClient(watched, new Gson(), executor);
+		server.enqueue(recorded());
+
+		send(task, new byte[]{1, 2, 3});
+
+		assertEquals(60_000, uploadTimeout.get());
 	}
 
 	@Test
