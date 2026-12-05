@@ -42,6 +42,8 @@ public class PanelView
 	/** Newest first. */
 	List<NotSentPost> notSent;
 	ClosestToDone closestToDone;
+	/** Null when the bot is too old to send the drop. */
+	BiggestDropView biggestDrop;
 	boolean complete;
 
 	/**
@@ -74,6 +76,7 @@ public class PanelView
 			parts.built("recent decisions", null, () -> StaffDecisions.of(panel.getRecentDecisions())),
 			sources.getNotSent(),
 			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
+			parts.built("biggest drop", null, () -> BiggestDropView.of(panel)),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 
