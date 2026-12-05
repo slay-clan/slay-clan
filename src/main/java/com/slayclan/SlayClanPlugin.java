@@ -579,7 +579,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			handleDelve(delveLevel.getAsInt());
 			recognized = true;
 		}
-		boolean contractFulfilled = handleContractLines(message, tick);
+		boolean contractFulfilled = handleContractLines(message);
 		int killCount = killCountDetector.count(message).orElse(0);
 		Optional<String> killTrigger = killCountDetector.detect(message).filter(this::notSwitchedOff);
 		killTrigger.ifPresent(trigger ->
@@ -612,7 +612,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 	}
 
-	private boolean handleContractLines(String message, int tick)
+	private boolean handleContractLines(String message)
 	{
 		if (Text.removeTags(message).startsWith(DEATH_MESSAGE))
 		{
@@ -620,7 +620,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		Optional<String> fulfilledContract = contractFulfilledDetector.detect(message);
 		fulfilledContract
-			.flatMap(contract -> contractTracker.onFulfilled(contract, tick))
+			.flatMap(contractTracker::onFulfilled)
 			.filter(this::notSwitchedOff)
 			.ifPresent(this::handlePersonalTrigger);
 		return fulfilledContract.isPresent();

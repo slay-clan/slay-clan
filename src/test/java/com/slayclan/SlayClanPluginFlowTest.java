@@ -1000,6 +1000,19 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void postsAYamaContractTakenFromANotedStackWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventoryStack("Contract of Divine Severance", 2);
+		inventoryStack("Contract of Divine Severance", 1);
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
 	public void postsNothingWhenYamaIsKilledAfterUsingAContractTheClanHasSwitchedOff()
 	{
 		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
@@ -1686,6 +1699,13 @@ public class SlayClanPluginFlowTest
 	private void inventory(String... itemNames)
 	{
 		ItemContainer inventory = containerHolding(2000, itemNames);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
+	private void inventoryStack(String itemName, int quantity)
+	{
+		ItemContainer inventory = containerHolding(2000, itemName);
+		when(inventory.getItems()).thenReturn(new Item[]{new Item(2000, quantity)});
 		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
 	}
 
