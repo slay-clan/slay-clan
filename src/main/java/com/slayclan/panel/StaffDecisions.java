@@ -1,5 +1,6 @@
 package com.slayclan.panel;
 
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.List;
@@ -50,7 +51,9 @@ final class StaffDecisions
 	// A share of a split drop can be 2.5, which a whole number would hide
 	private static String points(double points)
 	{
-		return new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US)).format(points);
+		DecimalFormat format = new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.US));
+		format.setRoundingMode(RoundingMode.HALF_UP);
+		return format.format(points);
 	}
 
 	@Value
