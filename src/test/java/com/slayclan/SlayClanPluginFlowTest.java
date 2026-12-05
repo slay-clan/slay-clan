@@ -116,6 +116,7 @@ public class SlayClanPluginFlowTest
 	private static final String ME = "Clanmate";
 	private static final String OUTSIDER = "Stranger";
 	private static final int HORN_OF_BRAN = 32000;
+	private static final int NOXIOUS_HALBERD = 29796;
 	private static final byte[] PLAIN_SCREENSHOT = {1};
 
 	@Mock
@@ -2123,6 +2124,46 @@ public class SlayClanPluginFlowTest
 		assertEquals(1, pluginLog.list.stream()
 			.filter(event -> event.getFormattedMessage().equals("No DROP task in the clan config, so valuable drops are not posted"))
 			.count());
+	}
+
+	@Test
+	public void lootWithOnlyPieceDropsInTheClanConfigSaysInTheLogThatOnlyPieceDropsArePosted()
+	{
+		tasks();
+		remoteConfig.setPieceDrops(List.of(noxiousHalberdPieces()));
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(1, pluginLog.list.stream()
+			.filter(event -> event.getFormattedMessage().equals("No DROP task in the clan config, so only piece drops are posted"))
+			.count());
+	}
+
+	@Test
+	public void anUntradeablePieceIsPostedAsADropWorthItsShareOfTheFinishedItemsGePrice()
+	{
+		tasks();
+		remoteConfig.setPieceDrops(List.of(noxiousHalberdPieces()));
+		ItemPrice halberd = new ItemPrice();
+		halberd.setId(NOXIOUS_HALBERD);
+		halberd.setName("Noxious halberd");
+		when(itemManager.search("")).thenReturn(List.of(halberd));
+		when(itemManager.getItemPriceWithSource(NOXIOUS_HALBERD, false)).thenReturn(30_000_000L);
+
+		loot("Araxxor", "Noxious point", 0L);
+
+		assertEquals("10", postedDrop().get("Value in M"));
+	}
+
+	private static TaskDefinition noxiousHalberdPieces()
+	{
+		TaskDefinition pieces = withItems(new TaskDefinition(), "Noxious point", "Noxious blade", "Noxious pommel");
+		pieces.setId("halberd");
+		pieces.setValueOf("Noxious halberd");
+		pieces.setPieces(3);
+		pieces.setMinValue(1_000_000);
+		pieces.setValuePerPoint(1_000_000);
+		return pieces;
 	}
 
 	@Test

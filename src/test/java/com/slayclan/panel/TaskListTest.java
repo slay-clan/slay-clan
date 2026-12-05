@@ -75,6 +75,19 @@ public class TaskListTest
 	}
 
 	@Test
+	public void aTaskTheBotListsAsDoneWithoutSayingHowOftenIsTickedAsDoneOnce()
+	{
+		List<MemberPanel.DoneTask> approved = PanelJson.panel(PanelJson.MEMBER
+			.replace("{\"tier\":\"Social\",\"task\":\"Trial by Fire\",\"count\":1}", "{\"tier\":\"Social\",\"task\":\"Trial by Fire\"}"))
+			.getDoneTasks();
+
+		TaskList.Tier social = TaskList.tier(config, "Social", approved, GameProgress.UNKNOWN);
+
+		assertTrue(row(social, "Trial by Fire").isDone());
+		assertEquals("1 of 4 done · 20 points", social.getSummary());
+	}
+
+	@Test
 	public void aTaskWhoseTriggerThisPluginVersionDoesNotKnowStillShowsTheBotsTick()
 	{
 		List<MemberPanel.DoneTask> approved = PanelJson.panel(PanelJson.MEMBER

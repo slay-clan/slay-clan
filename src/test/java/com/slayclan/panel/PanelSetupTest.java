@@ -37,10 +37,10 @@ public class PanelSetupTest
 	@Test
 	public void aTokenWithCharactersNoTokenHasAsksTheMemberToPasteItAgain()
 	{
-		assertEquals(PanelSetup.UNUSABLE_TOKEN, PanelSetup.of(true, BOT, "sc_tök", true));
-		assertEquals(PanelSetup.UNUSABLE_TOKEN, PanelSetup.of(true, BOT, "sc_to ken", true));
-		assertEquals(PanelSetup.UNUSABLE_TOKEN, PanelSetup.of(true, BOT, "sc_to\nken", true));
-		assertEquals(PanelSetup.UNUSABLE_TOKEN, PanelSetup.of(true, BOT, "sc_to\u0007ken", true));
+		for (String token : new String[]{"sc_tök", "sc_to ken", "sc_to\nken", "sc_to\u0007ken"})
+		{
+			assertEquals(token, PanelSetup.UNUSABLE_TOKEN, PanelSetup.of(true, BOT, token, true));
+		}
 		assertTrue(PanelSetup.UNUSABLE_TOKEN.getMessage().contains("paste"));
 	}
 

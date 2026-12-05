@@ -9,8 +9,10 @@ public class TriggersTest
 	@Test
 	public void everyTriggerTypeThePluginDetectsCountsAsDetectable()
 	{
-		for (String trigger : new String[]{"DROP", "CLOG", "LOOT", "PET_DUPLICATE", "DELVE", "EQUIP", "CLOG_COUNT", "HOLD",
-			"XP:Slayer", "CONTRACT:*", "KILL:Zulrah", "CA:Just To Be Safe", "CA:#123", "RAID:Chambers of Xeric*"})
+		for (String trigger : new String[]{Triggers.DROP, Triggers.CLOG, Triggers.LOOT, Triggers.PET_DUPLICATE,
+			Triggers.DELVE, Triggers.EQUIP, Triggers.CLOG_COUNT, Triggers.HOLD, Triggers.XP_PREFIX + "Slayer",
+			Triggers.contract("*"), Triggers.kill("Zulrah"), Triggers.combatAchievement("Just To Be Safe"),
+			Triggers.combatAchievementId(123), Triggers.raid("Chambers of Xeric*")})
 		{
 			assertTrue(trigger, Triggers.isDetectable(trigger));
 		}
@@ -36,15 +38,25 @@ public class TriggersTest
 		assertTrue(Triggers.isDetectable("KILL*"));
 		assertTrue(Triggers.isDetectable("CLOG*"));
 		assertTrue(Triggers.isDetectable("*"));
+	}
+
+	@Test
+	public void aWildcardThatCoversNoDetectableTriggerIsNotDetectable()
+	{
 		assertFalse(Triggers.isDetectable("VOYAGE*"));
 	}
 
 	@Test
-	public void aTriggerTypeFromANewerPluginOrNoTriggerAtAllIsNotDetectable()
+	public void aTriggerTypeFromANewerPluginIsNotDetectable()
 	{
 		assertFalse(Triggers.isDetectable("VOYAGE:Port Sarim"));
 		assertFalse(Triggers.isDetectable("BOT"));
 		assertFalse(Triggers.isDetectable("CLOGGING"));
+	}
+
+	@Test
+	public void aTaskWithoutATriggerIsNotDetectable()
+	{
 		assertFalse(Triggers.isDetectable(""));
 		assertFalse(Triggers.isDetectable(null));
 	}
