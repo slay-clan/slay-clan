@@ -1,5 +1,6 @@
 package com.slayclan.discord;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -35,5 +36,29 @@ public class BotReplyTest
 	public void aPbTheBotRecordedIsNeverHiddenFromTheMember()
 	{
 		assertFalse(BotReply.recorded("Recorded.").isPbTooSlowForTheBoard());
+	}
+
+	@Test
+	public void aReplyIsNeverKeptOutOfTheChatByThePbAnswersSettingUnlessItAnswersAPb()
+	{
+		assertFalse(BotReply.recorded("Recorded.").isAnswerToPbPost());
+		assertFalse(BotReply.refused("Refused.", null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aRefusalOfAPbKeepsItsMessageAndReasonWhenItCanBeKeptOutOfTheChat()
+	{
+		BotReply reply = BotReply.refused("Not sent.", "the screenshot is missing.").withAnswerToPbPost(true);
+
+		assertTrue(reply.isAnswerToPbPost());
+		assertTrue(reply.isRefused());
+		assertEquals("Not sent.", reply.getMessage());
+		assertEquals("the screenshot is missing.", reply.getReason());
+	}
+
+	@Test
+	public void aPbTooSlowForTheBoardCanBeKeptOutOfTheChatByThePbAnswersSetting()
+	{
+		assertTrue(BotReply.pbTooSlowForTheBoard("Not sent to the board.").isAnswerToPbPost());
 	}
 }

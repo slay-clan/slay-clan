@@ -1923,13 +1923,13 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Override
 	public void tell(BotReply reply)
 	{
-		if (pbTooSlowAndHidden(reply))
-		{
-			log.debug("Clan bot answer kept out of the chat by the too slow PB setting: {}", reply.getMessage());
-			return;
-		}
 		if (staysOutOfTheChat(reply))
 		{
+			return;
+		}
+		if (pbAnswerHidden(reply))
+		{
+			log.debug("Clan bot answer to a PB post kept out of the chat by the PB answers setting: {}", reply.getMessage());
 			return;
 		}
 		clientThread.invoke(() -> warnInChat("Slay Clan: " + reply.getMessage()));
@@ -1940,9 +1940,28 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		return reply.getMessage() == null || blockerAlreadySaid(reply);
 	}
 
-	private boolean pbTooSlowAndHidden(BotReply reply)
+	private boolean pbAnswerHidden(BotReply reply)
 	{
-		return reply.isPbTooSlowForTheBoard() && !config.showPbTooSlow();
+		return reply.isAnswerToPbPost() && !pbAnswerShown(reply);
+	}
+
+	private boolean pbAnswerShown(BotReply reply)
+	{
+		PbAnswersInChat choice = config.pbAnswersInChat();
+		if (choice == null)
+		{
+			choice = PbAnswersInChat.SENT_FOR_REVIEW_ONLY;
+		}
+		switch (choice)
+		{
+			case ALL:
+				return true;
+			case NONE:
+				return false;
+			case SENT_FOR_REVIEW_ONLY:
+			default:
+				return !reply.isPbTooSlowForTheBoard();
+		}
 	}
 
 	private boolean blockerAlreadySaid(BotReply reply)
