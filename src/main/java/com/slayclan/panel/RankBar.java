@@ -1,6 +1,7 @@
 package com.slayclan.panel;
 
 import java.util.Optional;
+import lombok.Builder;
 import lombok.Value;
 
 /**
@@ -8,6 +9,7 @@ import lombok.Value;
  * staff rank and the highest rank have no bar.
  */
 @Value
+@Builder
 public class RankBar
 {
 	String nextRank;
@@ -31,13 +33,14 @@ public class RankBar
 		boolean startKnown = saysWhereTheCurrentRankStarts(next);
 		double start = startKnown ? next.getCurrentRankPoints() : 0;
 		boolean ready = hasReachedThePoints(total, next);
-		return Optional.of(new RankBar(
-			PanelText.trimmed(next.getName()),
-			ready ? 1 : Numbers.fraction(total - start, next.getPoints() - start),
-			Numbers.whole(startKnown ? start : total),
-			Numbers.whole(next.getPoints()),
-			ready ? "" : Numbers.whole(next.getPointsToGo()),
-			ready));
+		return Optional.of(RankBar.builder()
+			.nextRank(PanelText.trimmed(next.getName()))
+			.fraction(ready ? 1 : Numbers.fraction(total - start, next.getPoints() - start))
+			.from(Numbers.whole(startKnown ? start : total))
+			.need(Numbers.whole(next.getPoints()))
+			.pointsToGo(ready ? "" : Numbers.whole(next.getPointsToGo()))
+			.ready(ready)
+			.build());
 	}
 
 	// The total is checked too: an answer that leaves the points to go out reads as 0, which is not a member who got there

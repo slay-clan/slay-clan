@@ -22,7 +22,7 @@ public class LootRouterTest
 		"Ultor ring", 150_000_000L).getOrDefault(name, 0L);
 	private static final Predicate<TaskDefinition> EVERY_TASK_OPEN = task -> true;
 
-	private final LootRouter router = new LootRouter();
+	private final LootRouter router = new LootRouter(GE_PRICES);
 
 	@Test
 	public void aGistWithoutPieceDropsPostsTheSameDropsAndLootTasksAsBefore()
@@ -191,7 +191,7 @@ public class LootRouterTest
 		pet.setOnce(true);
 
 		LootRouting routing = router.route(config(List.of(pet), List.of()), "Zulrah", List.of(priced("Pet snakeling", 0)),
-			task -> false, GE_PRICES);
+			task -> false);
 
 		assertTrue(routing.getLootMatches().isEmpty());
 	}
@@ -210,9 +210,15 @@ public class LootRouterTest
 		assertFalse(router.valuesDrops(config(List.of(lootTask("pet", "Pet snakeling")), List.of())));
 	}
 
+	@Test
+	public void aGistWithOnlyPieceDropsHasNoDropTask()
+	{
+		assertFalse(router.hasDropTask(config(List.of(), List.of(valued("halberd", "Noxious halberd", 3, "Noxious point")))));
+	}
+
 	private LootRouting route(RemoteConfig config, List<PricedItem> items)
 	{
-		return router.route(config, "Araxxor", items, EVERY_TASK_OPEN, GE_PRICES);
+		return router.route(config, "Araxxor", items, EVERY_TASK_OPEN);
 	}
 
 	private static List<ValuableDrop> drops(LootRouting routing)

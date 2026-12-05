@@ -506,6 +506,20 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void hidingTheClanRankingWhileThePanelIsClosedDrawsNothing() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		AtomicInteger gameReads = countGameReads();
+
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_CLAN_RANKING_KEY));
+		settle();
+
+		assertEquals(0, gameReads.get());
+	}
+
+	@Test
 	public void aDrawingThatFailsKeepsTheNumbersThatWereAlreadyOnThePanel() throws Exception
 	{
 		NavigationButton button = started();

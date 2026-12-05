@@ -13,7 +13,7 @@ public class ClanRankingViewTest
 	@Test
 	public void aMemberWithPointsSeesTheirPlaceOutOfTheWholeClan()
 	{
-		ClanRankingView view = ClanRankingView.of(PanelJson.withClanRanking(RANKED), true);
+		ClanRankingView view = ClanRankingView.of(PanelJson.withClanRanking(RANKED));
 
 		assertEquals("Clan ranking #14 of 182", view.getText());
 		assertFalse(view.isNoPointsYet());
@@ -22,7 +22,7 @@ public class ClanRankingViewTest
 	@Test
 	public void aMemberWithoutPointsIsToldTheRankingComesAfterTheFirstPoints()
 	{
-		ClanRankingView view = ClanRankingView.of(PanelJson.withClanRanking("null"), true);
+		ClanRankingView view = ClanRankingView.of(PanelJson.withClanRanking("null"));
 
 		assertEquals("Clan ranking after your first points.", view.getText());
 		assertTrue(view.isNoPointsYet());
@@ -31,30 +31,24 @@ public class ClanRankingViewTest
 	@Test
 	public void withABotThatSendsNoRankingTheRowIsLeftOutInsteadOfClaimingNoPoints()
 	{
-		assertNull(ClanRankingView.of(PanelJson.member(), true));
+		assertNull(ClanRankingView.of(PanelJson.member()));
 	}
 
 	@Test
-	public void aMemberWhoHidesTheRankingSeesNoRowEvenWithPoints()
+	public void aRankingWithoutAPlaceOrAClanSizeLeavesTheRowOut()
 	{
-		assertNull(ClanRankingView.of(PanelJson.withClanRanking(RANKED), false));
-	}
-
-	@Test
-	public void aMemberWhoHidesTheRankingSeesNoRowWithoutPointsEither()
-	{
-		assertNull(ClanRankingView.of(PanelJson.withClanRanking("null"), false));
-	}
-
-	@Test
-	public void aBrokenRankingWithoutPlaceOrSizeLeavesTheRowOut()
-	{
-		assertNull(ClanRankingView.of(PanelJson.withClanRanking("{}"), true));
+		assertNull(ClanRankingView.of(PanelJson.withClanRanking("{}")));
 	}
 
 	@Test
 	public void aRankingWithPlaceZeroLeavesTheRowOut()
 	{
-		assertNull(ClanRankingView.of(PanelJson.withClanRanking("{\"place\":0,\"of\":182}"), true));
+		assertNull(ClanRankingView.of(PanelJson.withClanRanking("{\"place\":0,\"of\":182}")));
+	}
+
+	@Test
+	public void aRankingWithAPlaceBeyondTheClanSizeLeavesTheRowOut()
+	{
+		assertNull(ClanRankingView.of(PanelJson.withClanRanking("{\"place\":183,\"of\":182}")));
 	}
 }

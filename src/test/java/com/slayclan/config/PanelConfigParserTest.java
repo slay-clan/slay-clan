@@ -156,19 +156,31 @@ public class PanelConfigParserTest
 	}
 
 	@Test
-	public void theExampleConfigMarksItsAltRankNamesThePanelWordsAndSaysForEveryBotTaskWhetherItRepeats() throws Exception
+	public void theExampleConfigMarksItsAltRankAndNamesThePanelWords() throws Exception
 	{
-		RemoteConfig config = parser.parse(Files.readString(Path.of("docs/example-config.json"))).orElseThrow();
+		RemoteConfig config = exampleConfig();
 
 		assertEquals(List.of("Alt Account"), altRanks(config));
 		assertEquals("Manual", config.getPanel().getManualCategory());
 		assertEquals(List.of("unique", "none"), config.getPanel().getOneOffEventKinds());
+	}
+
+	@Test
+	public void theExampleConfigSaysForEveryBotTaskWhetherItRepeatsWithOnlyRepeatableTierTasksRepeating() throws Exception
+	{
+		RemoteConfig config = exampleConfig();
+
 		List<TaskDefinition> botTasks = config.getListedOnlyTasks().stream().filter(TaskDefinition::isHandledByBot).collect(Collectors.toList());
 		assertTrue(botTasks.stream().allMatch(TaskDefinition::isOnceWritten));
 		assertEquals(List.of(), botTasks.stream()
 			.filter(task -> task.isOnce() == "Repeatable".equals(task.getTier()))
 			.map(TaskDefinition::getName)
 			.collect(Collectors.toList()));
+	}
+
+	private RemoteConfig exampleConfig() throws Exception
+	{
+		return parser.parse(Files.readString(Path.of("docs/example-config.json"))).orElseThrow();
 	}
 
 	private RemoteConfig withRanks(String ranks)

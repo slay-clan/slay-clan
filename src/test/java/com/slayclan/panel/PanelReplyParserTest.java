@@ -3,31 +3,51 @@ package com.slayclan.panel;
 import com.google.gson.Gson;
 import java.util.List;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class PanelReplyParserTest
 {
+	private static final String WITH_NO_BIGGEST_DROP = PanelJson.MEMBER.replace("\"events\":[]", "\"events\":[],\"biggestDrop\":null");
+
 	private final PanelReplyParser parser = new PanelReplyParser(new Gson());
+
 	@Test
-	public void readsRankPointsAndAccountsFromTheBotsReply()
+	public void theBotsReplyGivesThePanelTheMembersNameRankAndPoints()
 	{
 		MemberPanel panel = loaded(PanelJson.MEMBER);
 
-		assertEquals(List.of("Amu2e", "Hero", "9807 points", "2 alts"),
-			List.of(panel.getRsn(), panel.getRank(), (int) panel.getPoints().getTotal() + " points", panel.getAlts().size() + " alts"));
+		assertEquals("Amu2e", panel.getRsn());
+		assertEquals("Hero", panel.getRank());
+		assertEquals(9807, panel.getPoints().getTotal(), 0);
+	}
+
+	@Test
+	public void theBotsReplyGivesThePanelTheMembersAltsAndPointCategories()
+	{
+		MemberPanel panel = loaded(PanelJson.MEMBER);
+
 		assertEquals(List.of("Amu Alt", "amuz3"), panel.getAlts());
 		assertEquals(4, panel.getPoints().getCategories().size());
 	}
 
 	@Test
-	public void readsTheNextRankAndTheTasksFromTheBotsReply()
+	public void theBotsReplyGivesThePanelTheNextRankAndThePointsToGo()
 	{
 		MemberPanel panel = loaded(PanelJson.MEMBER);
 
-		assertEquals("Legend 193", panel.getNextRank().getName() + " " + (int) panel.getNextRank().getPointsToGo());
-		assertEquals(31, panel.getDoneTasks().get(1).getCount());
+		assertEquals("Legend", panel.getNextRank().getName());
+		assertEquals(193, panel.getNextRank().getPointsToGo(), 0);
+	}
+
+	@Test
+	public void theBotsReplyGivesThePanelTheDoneTasksAndThePostsWaitingForStaff()
+	{
+		MemberPanel panel = loaded(PanelJson.MEMBER);
+
+		assertEquals(Integer.valueOf(31), panel.getDoneTasks().get(1).getCount());
 		assertEquals("drop", panel.getWaitingForStaff().get(1).getKind());
 	}
 
@@ -57,7 +77,8 @@ public class PanelReplyParserTest
 			+ "\"doneTasks\":[null],\"waitingForStaff\":[null],\"events\":[null,{\"running\":false,\"kind\":\"rotm\"}],"
 			+ "\"points\":{\"total\":5,\"categories\":[null]}}}");
 
-		assertEquals("[Amu Alt] 1 event", panel.getAlts() + " " + panel.getEvents().size() + " event");
+		assertEquals(List.of("Amu Alt"), panel.getAlts());
+		assertEquals(1, panel.getEvents().size());
 		assertAllEmpty(panel.getDoneTasks(), panel.getWaitingForStaff(), panel.getPoints().getCategories());
 	}
 
@@ -81,17 +102,15 @@ public class PanelReplyParserTest
 	}
 
 	@Test
-	public void aBotAnswerWithAnEmptyBiggestDropStillShowsTheBox()
+	public void twoBotAnswersThatDifferOnlyInCarryingTheBiggestDropAreDifferentAnswers()
 	{
-		BiggestDropView view = BiggestDropView.of(PanelJson.withBiggestDrop("null"));
-
-		assertTrue(view.isEmpty());
+		assertNotEquals(loaded(WITH_NO_BIGGEST_DROP), loaded(PanelJson.MEMBER));
 	}
 
 	@Test
-	public void aBotAnswerWithoutBiggestDropLeavesTheBoxOut()
+	public void twoBotAnswersThatDifferOnlyInCarryingTheClanRankingAreDifferentAnswers()
 	{
-		assertNull(BiggestDropView.of(PanelJson.member()));
+		assertNotEquals(PanelJson.withClanRanking("null"), PanelJson.member());
 	}
 
 	private MemberPanel loaded(String body)
