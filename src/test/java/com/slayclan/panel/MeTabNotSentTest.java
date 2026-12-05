@@ -32,6 +32,14 @@ public class MeTabNotSentTest
 	}
 
 	@Test
+	public void pileOfAStackableItemShowsAsMoreThanOneOfAStackableItem()
+	{
+		NotSentPost shardPile = new NotSentPost("Venator shard", NotSentReason.STACKABLE_PILE);
+
+		assertTrue(PanelTexts.of(tabShowing(PanelJson.member(), shardPile)).contains("more than one of a stackable item"));
+	}
+
+	@Test
 	public void theNewestSkippedPostIsListedAtTheTop()
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), RAID_WITH_A_STRANGER, STACKABLE_SHARD));

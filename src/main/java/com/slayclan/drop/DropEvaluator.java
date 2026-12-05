@@ -3,7 +3,9 @@ package com.slayclan.drop;
 import com.slayclan.config.TaskDefinition;
 import com.slayclan.notsent.NotSentReason;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -19,7 +21,7 @@ public class DropEvaluator
 		long minValue = Math.max(1, dropTask.getMinValue());
 		List<ValuableDrop> drops = new ArrayList<>();
 		List<SkippedDrop> skipped = new ArrayList<>();
-		for (PricedItem item : items)
+		for (PricedItem item : asJudged(items, dropTask))
 		{
 			Optional<NotSentReason> reasonNotCounted = reasonNotCounted(item, dropTask);
 			toDrops(item)
@@ -31,11 +33,50 @@ public class DropEvaluator
 		return new DropJudgement(drops, skipped);
 	}
 
+	private static List<PricedItem> asJudged(List<PricedItem> items, TaskDefinition dropTask)
+	{
+		return onlySingleStackablesCount(dropTask) ? withStackablesMerged(items) : items;
+	}
+
+	private static boolean onlySingleStackablesCount(TaskDefinition dropTask)
+	{
+		return dropTask.isSingleStackableCounts() && !dropTask.isIncludeStackable();
+	}
+
+	// The Loot Tracker reports one stack per item on the ground, so two drops of the same stackable in one kill arrive
+	// as two stacks and would each look like a single
+	private static List<PricedItem> withStackablesMerged(List<PricedItem> reported)
+	{
+		List<PricedItem> merged = new ArrayList<>();
+		Map<List<Object>, Integer> stackableAt = new HashMap<>();
+		for (PricedItem item : reported)
+		{
+			Integer at = item.isStackable() ? stackableAt.get(sameItemKey(item)) : null;
+			if (at != null)
+			{
+				merged.set(at, merged.get(at).withMore(item.getQuantity()));
+				continue;
+			}
+			if (item.isStackable())
+			{
+				stackableAt.put(sameItemKey(item), merged.size());
+			}
+			merged.add(item);
+		}
+		return merged;
+	}
+
+	// PricedItem carries no item id, and items sharing a name usually differ in price
+	private static List<Object> sameItemKey(PricedItem item)
+	{
+		return List.of(item.getName(), item.getUnitPrice());
+	}
+
 	private static Optional<NotSentReason> reasonNotCounted(PricedItem item, TaskDefinition dropTask)
 	{
 		if (excludedAsStackable(item, dropTask))
 		{
-			return Optional.of(NotSentReason.STACKABLE);
+			return Optional.of(dropTask.isSingleStackableCounts() ? NotSentReason.STACKABLE_PILE : NotSentReason.STACKABLE);
 		}
 		if (dropTask.getValuePerPoint() <= 0)
 		{
@@ -53,7 +94,12 @@ public class DropEvaluator
 
 	private static boolean excludedAsStackable(PricedItem item, TaskDefinition dropTask)
 	{
-		return item.isStackable() && !dropTask.isIncludeStackable();
+		return item.isStackable() && !dropTask.isIncludeStackable() && !countsAsSingleStackable(item, dropTask);
+	}
+
+	private static boolean countsAsSingleStackable(PricedItem item, TaskDefinition dropTask)
+	{
+		return dropTask.isSingleStackableCounts() && item.getQuantity() == 1;
 	}
 
 	private static ValuableDrop withPoints(ValuableDrop drop, long valuePerPoint)
