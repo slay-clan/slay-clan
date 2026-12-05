@@ -17,8 +17,7 @@ public class WaitingPostsTest
 	{
 		MemberPanel panel = PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Tanzanite fang\",\"url\":\"" + FORM_URL + "\"}]");
 
-		assertEquals(List.of(new WaitingPosts.AnswerInDiscord("Drop · Tanzanite fang", FORM_URL)),
-			WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
+		assertEquals(List.of(needsYou("Drop · Tanzanite fang", FORM_URL)), WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
 	}
 
 	@Test
@@ -28,9 +27,7 @@ public class WaitingPostsTest
 			+ "{\"kind\":\"drop\",\"title\":\"Zenyte shard\",\"url\":\"http://discord.com/channels/1/2/3\"},"
 			+ "{\"kind\":\"drop\",\"title\":\"Onyx\"}]");
 
-		assertEquals(List.of(new WaitingPosts.AnswerInDiscord("Drop · Tanzanite fang", null),
-				new WaitingPosts.AnswerInDiscord("Drop · Zenyte shard", null),
-				new WaitingPosts.AnswerInDiscord("Drop · Onyx", null)),
+		assertEquals(List.of(needsYou("Drop · Tanzanite fang", null), needsYou("Drop · Zenyte shard", null), needsYou("Drop · Onyx", null)),
 			WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
 	}
 
@@ -46,6 +43,19 @@ public class WaitingPostsTest
 	public void aBotThatDoesNotSendAnswersInDiscordLeavesTheListEmpty()
 	{
 		assertEquals(List.of(), WaitingPosts.inDiscord(PanelJson.member().getAnswerInDiscord()));
+	}
+
+	@Test
+	public void yourPostsListWhatNeedsYouFirstThenWhatStaffReviewThenWhatThePluginStillSends()
+	{
+		MemberPanel panel = PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Tanzanite fang\",\"url\":\"" + FORM_URL + "\"}]");
+
+		List<WaitingPosts.YourPost> posts = WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(),
+			List.of(post("pb", Map.of("Boss", "Zulrah", "Time", "0:58"))), OptionalLong.of(120));
+
+		assertEquals(List.of(needsYou("Drop · Tanzanite fang", FORM_URL),
+			inReview("Clan Raid (Repeatable)"), inReview("Drop · Dragon warhammer"), inReview("PB · Vardorvis 1:02"),
+			new WaitingPosts.YourPost("PB · Zulrah 0:58", null, WaitingPosts.Stage.IN_PLUGIN, "retry 2 min")), posts);
 	}
 
 	@Test
@@ -99,6 +109,16 @@ public class WaitingPostsTest
 		assertEquals("will retry", WaitingPosts.retryText(OptionalLong.empty()));
 		assertEquals("will retry", WaitingPosts.retryText(OptionalLong.of(0)));
 		assertEquals("will retry", WaitingPosts.retryText(OptionalLong.of(-5)));
+	}
+
+	private static WaitingPosts.YourPost needsYou(String label, String url)
+	{
+		return new WaitingPosts.YourPost(label, url, WaitingPosts.Stage.NEEDS_YOU, "needs you");
+	}
+
+	private static WaitingPosts.YourPost inReview(String label)
+	{
+		return new WaitingPosts.YourPost(label, null, WaitingPosts.Stage.IN_REVIEW, "in review");
 	}
 
 	private static PendingPost post(String kind, Map<String, String> fields)

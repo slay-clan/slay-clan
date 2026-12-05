@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.JComponent;
@@ -19,12 +20,16 @@ class MeTab extends JPanel
 	private static final int STAR_COLUMN = 10;
 	private static final float POINTS_FONT_SIZE = 26f;
 	private static final String READY_LINE = "Your rank changes when staff approve your request.";
+	private static final int POSTS_SHOWN = 5;
+	private static final String NOTHING_WAITING = "Nothing is waiting. New posts show here until staff review them.";
+	private static final String OPENS_THE_FORM = ", opens the post in Discord where you answer it";
 
 	private final Consumer<String> openLink;
 	private PanelView view;
 	private RankIcons icons;
 	private boolean accountsOpen;
 	private boolean allCategoriesShown;
+	private boolean allPostsShown;
 
 	MeTab(Consumer<String> openLink)
 	{
@@ -52,6 +57,7 @@ class MeTab extends JPanel
 		{
 			add(readyBox(view.getRankUp()));
 		}
+		add(yourPostsBox(view.getYourPosts()));
 		add(categoriesBox(view.getCategories()));
 		revalidate();
 		repaint();
@@ -154,6 +160,63 @@ class MeTab extends JPanel
 		return box;
 	}
 
+	private JPanel yourPostsBox(List<WaitingPosts.YourPost> posts)
+	{
+		JPanel box = PanelParts.box();
+		box.add(PanelParts.row(null, PanelParts.small("Your posts", PanelColors.MUTED),
+			posts.isEmpty() ? null : PanelParts.small(String.valueOf(posts.size()), PanelColors.TEXT)));
+		if (posts.isEmpty())
+		{
+			box.add(PanelParts.wrapped(NOTHING_WAITING, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+			return box;
+		}
+		JPanel lines = PanelParts.stack(3);
+		posts.stream().limit(allPostsShown ? posts.size() : POSTS_SHOWN).forEach(post -> lines.add(postRow(post)));
+		box.add(lines);
+		if (posts.size() > POSTS_SHOWN)
+		{
+			box.add(PanelParts.textButton(allPostsShown ? "Show fewer posts" : "Show all " + posts.size() + " posts",
+				PanelColors.ACCENT, this::togglePosts));
+		}
+		return box;
+	}
+
+	private JPanel postRow(WaitingPosts.YourPost post)
+	{
+		boolean needsYou = post.getStage() == WaitingPosts.Stage.NEEDS_YOU;
+		return PanelParts.row(new PanelParts.Dot(dotColor(post.getStage())), postTitle(post),
+			new PanelParts.Pill(post.getPillText(), needsYou ? PillLook.NEEDS_YOU : PillLook.WAIT));
+	}
+
+	private static Color dotColor(WaitingPosts.Stage stage)
+	{
+		switch (stage)
+		{
+			case NEEDS_YOU:
+				return PanelColors.ACCENT;
+			case IN_REVIEW:
+				return PanelColors.REVIEW_BLUE;
+			default:
+				return PanelColors.WAIT_YELLOW;
+		}
+	}
+
+	private JComponent postTitle(WaitingPosts.YourPost post)
+	{
+		if (post.getUrl() == null)
+		{
+			JLabel title = PanelParts.small(post.getLabel(), PanelColors.TEXT);
+			title.setToolTipText(post.getLabel());
+			return title;
+		}
+		JComponent link = PanelParts.plainTipTextButton(post.getLabel(), PanelColors.TEXT, () -> openLink.accept(post.getUrl()));
+		// The tab is rebuilt with every reply from the bot, and a focused link that disappears made the list jump
+		link.setFocusable(false);
+		link.setBorder(null);
+		link.setToolTipText(post.getLabel() + OPENS_THE_FORM);
+		return link;
+	}
+
 	private JPanel categoriesBox(PointCategories categories)
 	{
 		JPanel box = PanelParts.box();
@@ -181,6 +244,12 @@ class MeTab extends JPanel
 	private void toggleAccounts()
 	{
 		accountsOpen = !accountsOpen;
+		rebuild();
+	}
+
+	private void togglePosts()
+	{
+		allPostsShown = !allPostsShown;
 		rebuild();
 	}
 
