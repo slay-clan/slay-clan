@@ -4,13 +4,16 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.slayclan.task.Names;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -20,6 +23,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class RemoteConfigParser
 {
+	private static final int MIN_WILDCARD_PREFIX = 4;
+
 	private final Gson gson;
 
 	public RemoteConfigParser(Gson gson)
@@ -36,6 +41,12 @@ public class RemoteConfigParser
 		}
 		catch (JsonParseException | IllegalStateException | UnsupportedOperationException e)
 		{
+			log.info("Clan config rejected: it is not JSON the plugin can read ({})", e.getMessage());
+			return Optional.empty();
+		}
+		catch (RuntimeException e)
+		{
+			log.warn("Clan config could not be read", e);
 			return Optional.empty();
 		}
 
@@ -91,7 +102,42 @@ public class RemoteConfigParser
 		config.setTasks(tasks(root.get("tasks")));
 		config.setIgnoredContent(strings(root.get("ignoredContent")));
 		config.setPbSeasonStart(string(root, "pbSeasonStart"));
+		config.setRewardContainers(strings(root.get("rewardContainers")).stream()
+			.filter(RemoteConfigParser::namesFewEnoughObjects)
+			.collect(Collectors.toList()));
+		config.setCollectionLogFallback(collectionLogFallback(root.get("collectionLogFallback")));
 		return config;
+	}
+
+	private CollectionLogFallback collectionLogFallback(JsonElement element)
+	{
+		if (!isWrittenAsAnObject(element))
+		{
+			return CollectionLogFallback.skippingNothing();
+		}
+		JsonObject rules = element.getAsJsonObject();
+		return new CollectionLogFallback(strings(rules.get("skipContent")), strings(rules.get("skipItems")));
+	}
+
+	private static boolean isWrittenAsAnObject(JsonElement element)
+	{
+		return element != null && element.isJsonObject();
+	}
+
+	// A pattern like "*" or "Ch*" would turn stalls, crates and farming patches into drop posts
+	private static boolean namesFewEnoughObjects(String containerPattern)
+	{
+		if (isTooBroad(containerPattern))
+		{
+			log.debug("Reward container pattern '{}' ignored: a wildcard needs at least {} letters before it", containerPattern.trim(), MIN_WILDCARD_PREFIX);
+			return false;
+		}
+		return true;
+	}
+
+	private static boolean isTooBroad(String containerPattern)
+	{
+		return Names.wildcardPrefix(containerPattern).map(prefix -> Names.normalize(prefix).length() < MIN_WILDCARD_PREFIX).orElse(false);
 	}
 
 	/**
@@ -108,7 +154,7 @@ public class RemoteConfigParser
 		{
 			return List.of(element.getAsString());
 		}
-		return Arrays.asList(gson.fromJson(element, String[].class));
+		return Arrays.stream(gson.fromJson(element, String[].class)).filter(Objects::nonNull).collect(Collectors.toList());
 	}
 
 	private List<TaskDefinition> tasks(JsonElement element)
