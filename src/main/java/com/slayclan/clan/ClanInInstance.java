@@ -30,6 +30,7 @@ public class ClanInInstance
 	private boolean playersAlreadyInsideUnseen;
 	private boolean clanMemberSeen;
 	private boolean uncheckedPlayerSeen;
+	private boolean connectionLostInside;
 	private Instant leftPossibleClanFightAt;
 
 	/**
@@ -47,6 +48,7 @@ public class ClanInInstance
 		inside = inInstance;
 		clanMemberSeen = false;
 		uncheckedPlayerSeen = false;
+		connectionLostInside = false;
 		whereaboutsKnown = true;
 	}
 
@@ -76,6 +78,12 @@ public class ClanInInstance
 		uncheckedPlayerSeen |= inside;
 	}
 
+	// Players who came and went meanwhile were never seen, but that says nothing about the next instance
+	public void onConnectionLost()
+	{
+		connectionLostInside |= inside;
+	}
+
 	public void forget(Instant now)
 	{
 		rememberLeavingPossibleClanFight(now);
@@ -85,6 +93,7 @@ public class ClanInInstance
 		playersAlreadyInsideUnseen = false;
 		clanMemberSeen = false;
 		uncheckedPlayerSeen = false;
+		connectionLostInside = false;
 	}
 
 	/**
@@ -146,7 +155,7 @@ public class ClanInInstance
 
 	private boolean everyoneInsideWasChecked()
 	{
-		return isWatchedInstance() && !playersAlreadyInsideUnseen && !uncheckedPlayerSeen;
+		return isWatchedInstance() && !playersAlreadyInsideUnseen && !uncheckedPlayerSeen && !connectionLostInside;
 	}
 
 	private boolean isWatchedInstance()

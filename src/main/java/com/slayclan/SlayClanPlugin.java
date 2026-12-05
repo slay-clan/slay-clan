@@ -254,7 +254,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final ClanMembershipChecker membershipChecker = new ClanMembershipChecker();
 	private final ClanInInstance clanInInstance = new ClanInInstance(() -> remoteConfigService.current());
 	private final MessageFormatter messageFormatter = new MessageFormatter();
-	private final LootRouter lootRouter = new LootRouter();
+	private final LootRouter lootRouter = new LootRouter(this::gePriceOfItemNamed);
 	private final CollectionLogDetector collectionLogDetector = new CollectionLogDetector();
 	private final ClogTaskEvaluator clogTaskEvaluator = new ClogTaskEvaluator();
 	private final CombatAchievementDetector combatAchievementDetector = new CombatAchievementDetector();
@@ -328,6 +328,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
 		{
+			clientThread.invoke(this::noteWhetherInInstance);
 			scheduleLoginChecks();
 		}
 		else if (client.getGameState() == GameState.LOADING)
@@ -357,8 +358,16 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		sidePanel.shutDown();
 		notSent.forget();
-		clogUnlockPairing.flush();
-		botClient.cancelRetries();
+		// The pairing belongs to the client thread, and its last posts must go out before the retries stop. The clan
+		// config is cleared below before that thread runs, so those posts go with the config from now.
+		ClogUnlockPairing<ClogLineArrival> stoppedPairing = clogUnlockPairing;
+		RemoteConfig configAtStop = remoteConfigService.current();
+		clientThread.invoke(() ->
+		{
+			BotTarget lastTarget = targetFor(configAtStop);
+			stoppedPairing.flush((unlock, arrival) -> reportCollectionLogItem(lastTarget, unlock, arrival));
+			botClient.cancelRetries();
+		});
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);
 		pendingCompletions.clear();
@@ -455,12 +464,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				break;
 			case HOPPING:
 				clanInInstance.forget(Instant.now());
-				loginPending = true;
-				onSessionEnd();
+				endSessionUntilLoggedInAgain();
 				break;
 			case CONNECTION_LOST:
-				loginPending = true;
-				onSessionEnd();
+				clanInInstance.onConnectionLost();
+				endSessionUntilLoggedInAgain();
 				break;
 			case LOGIN_SCREEN:
 				clanInInstance.forget(Instant.now());
@@ -468,7 +476,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				notSent.forget();
 				break;
 			case LOGGED_IN:
-				clanInInstance.onInstanceState(client.getTopLevelWorldView().isInstance(), Instant.now());
+				noteWhetherInInstance();
 				if (loginPending)
 				{
 					loginPending = false;
@@ -478,6 +486,17 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			default:
 				break;
 		}
+	}
+
+	private void noteWhetherInInstance()
+	{
+		clanInInstance.onInstanceState(client.getTopLevelWorldView().isInstance(), Instant.now());
+	}
+
+	private void endSessionUntilLoggedInAgain()
+	{
+		loginPending = true;
+		onSessionEnd();
 	}
 
 	private void onSessionEnd()
@@ -670,7 +689,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			handleDelve(delveLevel.getAsInt());
 			recognized = true;
 		}
-		boolean contractFulfilled = handleContractLines(message, tick);
+		boolean contractFulfilled = handleContractLines(message);
 		int killCount = killCountDetector.count(message).orElse(0);
 		Optional<String> killTrigger = killCountDetector.detect(message).filter(this::notSwitchedOff);
 		killTrigger.ifPresent(trigger ->
@@ -703,7 +722,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 	}
 
-	private boolean handleContractLines(String message, int tick)
+	private boolean handleContractLines(String message)
 	{
 		if (Text.removeTags(message).startsWith(DEATH_MESSAGE))
 		{
@@ -711,7 +730,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		Optional<String> fulfilledContract = contractFulfilledDetector.detect(message);
 		fulfilledContract
-			.flatMap(contract -> contractTracker.onFulfilled(contract, tick))
+			.flatMap(contractTracker::onFulfilled)
 			.filter(this::notSwitchedOff)
 			.ifPresent(this::handlePersonalTrigger);
 		return fulfilledContract.isPresent();
@@ -1037,7 +1056,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	 */
 	private BotTarget target()
 	{
-		RemoteConfig remoteConfig = remoteConfigService.current();
+		return targetFor(remoteConfigService.current());
+	}
+
+	private BotTarget targetFor(RemoteConfig remoteConfig)
+	{
 		if (remoteConfig == null || !canPost())
 		{
 			return null;
@@ -1058,7 +1081,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private void reportCollectionLogItem(ClogUnlock unlock, ClogLineArrival arrival)
 	{
-		BotTarget target = target();
+		reportCollectionLogItem(target(), unlock, arrival);
+	}
+
+	private void reportCollectionLogItem(BotTarget target, ClogUnlock unlock, ClogLineArrival arrival)
+	{
 		if (target == null)
 		{
 			return;
@@ -1681,9 +1708,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			return;
 		}
 
-		if (!lootRouter.valuesDrops(remoteConfig))
+		if (!lootRouter.hasDropTask(remoteConfig))
 		{
-			logNoDropTaskOnce();
+			logNoDropTaskOnce(remoteConfig);
 		}
 		if (!lootRouter.judgesLoot(remoteConfig))
 		{
@@ -1692,18 +1719,17 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 
 		List<PricedItem> pricedItems = items.stream().map(this::price).collect(Collectors.toList());
-		LootRouting routing = lootRouter.route(remoteConfig, source, pricedItems, this::notYetPosted, this::gePriceOfItemNamed);
-		List<ValuableDrop> drops = routing.drops();
-		routing.leftOut().forEach(skipped -> logValuableDropNotPosted(skipped.getItemName(), skipped.getValue(), skipped.logReason()));
+		LootRouting routing = lootRouter.route(remoteConfig, source, pricedItems, this::notYetPosted);
+		List<ValuableDrop> drops = routing.getDrops();
+		routing.getLeftOut().forEach(skipped -> logValuableDropNotPosted(skipped.getItemName(), skipped.getValue(), skipped.logReason()));
 		List<LootMatch> lootMatches = routing.getLootMatches();
-		Optional<String> clanPostingBlocker = clanPostingBlocker(remoteConfig);
-		PostingBlock postingBlock = postingBlock(remoteConfig);
-		notSent.skippedDrops(postingBlock, routing.leftOutAsNotSent());
-		if (clanPostingBlocker.isPresent())
+		PostingCheck posting = postingCheck(remoteConfig);
+		notSent.skippedDrops(posting.getBlock(), routing.leftOutAsNotSent());
+		if (posting.getClanBlocker().isPresent())
 		{
-			logBlockedDropOncePerLogin(drops, clanPostingBlocker.get());
-			log.debug("Ignoring loot from {}: {}", source, clanPostingBlocker.get());
-			notSent.wrongWorldLoot(postingBlock, routing.dropItems(), routing.lootTasksAsNotSent());
+			logBlockedDropOncePerLogin(drops, posting.getClanBlocker().get());
+			log.debug("Ignoring loot from {}: {}", source, posting.getClanBlocker().get());
+			notSent.wrongWorldLoot(posting.getBlock(), routing.dropItems(), routing.lootTasksAsNotSent());
 			return;
 		}
 
@@ -1755,12 +1781,13 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		log.info("Valuable drop {} ({} gp) not posted: {}", itemName, String.format(Locale.ROOT, "%,d", value), reason);
 	}
 
-	private void logNoDropTaskOnce()
+	private void logNoDropTaskOnce(RemoteConfig remoteConfig)
 	{
 		if (!noDropTaskLogged)
 		{
 			noDropTaskLogged = true;
-			log.info("No DROP task in the clan config, so valuable drops are not posted");
+			log.info("No DROP task in the clan config, so {}",
+				remoteConfig.getPieceDrops().isEmpty() ? "valuable drops are not posted" : "only piece drops are posted");
 		}
 	}
 
@@ -1876,12 +1903,31 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private Optional<String> clanPostingBlocker(RemoteConfig remoteConfig)
 	{
-		List<String> blockers = postingBlockers();
+		return clanPostingBlocker(postingBlockers(), clanSideBlocker(remoteConfig));
+	}
+
+	private Optional<String> clanPostingBlocker(List<String> blockers, Optional<String> clanSideBlocker)
+	{
 		if (!canPost(blockers))
 		{
 			return Optional.of("posting blocked (" + String.join(", ", blockers) + ")");
 		}
-		return clanSideBlocker(remoteConfig);
+		return clanSideBlocker;
+	}
+
+	private PostingCheck postingCheck(RemoteConfig remoteConfig)
+	{
+		List<String> blockers = postingBlockers();
+		Optional<String> clanSideBlocker = clanSideBlocker(remoteConfig);
+		return new PostingCheck(clanPostingBlocker(blockers, clanSideBlocker), PostingBlock.of(blockers, clanSideBlocker.isPresent()));
+	}
+
+	@Value
+	private static class PostingCheck
+	{
+		/** Why nothing can be posted for the clan right now, as the log names it. */
+		Optional<String> clanBlocker;
+		PostingBlock block;
 	}
 
 	private Optional<String> clanSideBlocker(RemoteConfig remoteConfig)

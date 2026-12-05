@@ -98,6 +98,30 @@ public class ClogUnlockPairingTest
 	}
 
 	@Test
+	public void anItemReportedByTheLootAndByTheInventoryIsTakenForOnlyOneOfTwoSameNameUnlocks()
+	{
+		pairing.onReceived(BRIMHAVEN_GRACEFUL_HOOD, 100);
+		pairing.onReceived(BRIMHAVEN_GRACEFUL_HOOD, 100);
+		pairing.onUnlock("Graceful hood", 100, ARRIVAL);
+		pairing.onUnlock("Graceful hood", 101, ARRIVAL);
+		pairing.onTick(102 + ClogUnlockPairing.WINDOW_TICKS);
+
+		assertEquals(List.of(received("Graceful hood", BRIMHAVEN_GRACEFUL_HOOD), guessed("Graceful hood", ROOFTOP_GRACEFUL_HOOD)), posted);
+	}
+
+	@Test
+	public void anItemReportedAgainByTheInventoryAfterItWasTakenIsNotTakenForTheNextSameNameUnlock()
+	{
+		pairing.onUnlock("Graceful hood", 100, ARRIVAL);
+		pairing.onReceived(BRIMHAVEN_GRACEFUL_HOOD, 100);
+		pairing.onReceived(BRIMHAVEN_GRACEFUL_HOOD, 101);
+		pairing.onUnlock("Graceful hood", 101, ARRIVAL);
+		pairing.onTick(102 + ClogUnlockPairing.WINDOW_TICKS);
+
+		assertEquals(List.of(received("Graceful hood", BRIMHAVEN_GRACEFUL_HOOD), guessed("Graceful hood", ROOFTOP_GRACEFUL_HOOD)), posted);
+	}
+
+	@Test
 	public void unlockWithoutAMatchingItemWithinTheWindowIsPostedWithTheIdGuessedFromItsName()
 	{
 		pairing.onUnlock("Graceful hood", 100, ARRIVAL);

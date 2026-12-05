@@ -1,6 +1,9 @@
 package com.slayclan.panel;
 
 import java.awt.Dimension;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javax.swing.JPanel;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
@@ -18,11 +21,7 @@ public class WrappingRowTest
 		row.doLayout();
 
 		assertEquals(new Dimension(200, 46), row.getPreferredSize());
-		assertEquals("0,0", place(0));
-		assertEquals("64,0", place(1));
-		assertEquals("128,0", place(2));
-		assertEquals("0,26", place(3));
-		assertEquals("64,26", place(4));
+		assertEquals(List.of("0,0", "64,0", "128,0", "0,26", "64,26"), places());
 	}
 
 	@Test
@@ -49,8 +48,10 @@ public class WrappingRowTest
 		}
 	}
 
-	private String place(int index)
+	private List<String> places()
 	{
-		return row.getComponent(index).getX() + "," + row.getComponent(index).getY();
+		return IntStream.range(0, row.getComponentCount())
+			.mapToObj(index -> row.getComponent(index).getX() + "," + row.getComponent(index).getY())
+			.collect(Collectors.toList());
 	}
 }

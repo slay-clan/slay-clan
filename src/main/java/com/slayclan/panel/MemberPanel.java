@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 /**
  * The member's own numbers as the clan bot answers them on /api/v1/me. Field names are the bot's contract. Every
@@ -22,12 +23,13 @@ public class MemberPanel
 	private List<DoneTask> doneTasks;
 	private List<WaitingPost> waitingForStaff;
 	private List<AwaitedAnswer> answerInDiscord;
-	/** Newest first; null from a bot too old to send them, so the panel does not claim there are none. */
+	/** Newest first. */
 	private List<RecentDecision> recentDecisions;
 	private BiggestDrop biggestDrop;
 	/** The place in the clan by points; null for a member without points, and also from a bot too old to send it. */
 	private ClanRanking clanRanking;
 	/** The panel keys the answer carried at all; Gson cannot tell a null value from a missing key. */
+	@EqualsAndHashCode.Include
 	private transient Set<String> sentKeys = Set.of();
 	private List<PanelEvent> events;
 
@@ -78,7 +80,13 @@ public class MemberPanel
 	{
 		private String tier;
 		private String task;
-		private int count;
+		private Integer count;
+
+		/** The bot only lists a task it approved, so one without a count was done once. */
+		int timesApproved()
+		{
+			return count == null ? 1 : count;
+		}
 	}
 
 	@Data

@@ -22,6 +22,13 @@ public class StaffDecisionsTest
 	}
 
 	@Test
+	public void aShareEndingInHalfAHundredthShowsRoundedUp()
+	{
+		assertEquals("+2.13", StaffDecisions.of(decisions("[{\"kind\":\"drop\",\"title\":\"Zenyte shard\",\"approved\":true,\"points\":2.125}]"))
+			.get(0).getOutcome());
+	}
+
+	@Test
 	public void anApprovedPostThatGaveNoPointsSaysApproved()
 	{
 		assertEquals("approved", StaffDecisions.of(decisions("[{\"kind\":\"pb\",\"title\":\"Zulrah 0:58\",\"approved\":true,\"points\":0}]"))
@@ -55,7 +62,7 @@ public class StaffDecisionsTest
 	@Test
 	public void aBotThatSendsNoDecisionsGivesNoListRatherThanAnEmptyOne()
 	{
-		assertNull(StaffDecisions.of(PanelJson.member().getRecentDecisions()));
+		assertNull(StaffDecisions.sentBy(PanelJson.member()));
 	}
 
 	@Test
