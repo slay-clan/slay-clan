@@ -18,9 +18,9 @@ public class MeTabBiggestDropTest
 {
 	private static final String NO_DROP = "No drop worth points in the last 30 days.";
 	private static final String SPLIT_DROP = "{\"item\":\"Twisted bow\",\"value\":1100000000,\"share\":275000000,\"date\":\"2026-11-28\",\"source\":\"Chambers of Xeric\"}";
-	private static final List<String> DROP_LINES = List.of("Biggest drop", "Twisted bow", "1.1b, your share 275m", "Chambers of Xeric", " · 28 Nov");
-	private static final String LONG_SOURCE = "Tombs of Amascut: Expert Mode with the whole team of eight";
 	private static final String DATE_AFTER_SOURCE = " · 28 Nov";
+	private static final List<String> DROP_LINES = List.of("Biggest drop", "Twisted bow", "1.1b, your share 275m", "Chambers of Xeric", DATE_AFTER_SOURCE);
+	private static final String LONG_SOURCE = "Tombs of Amascut: Expert Mode with the whole team of eight";
 
 	@Test
 	public void aLongBossNameIsCutShortWhileTheDateAfterItStaysWhole()
@@ -39,30 +39,18 @@ public class MeTabBiggestDropTest
 	@Test
 	public void theDateFollowsAShortBossNameRatherThanTheFarEdge()
 	{
-		JComponent line = laidOutLine(MeTab.sourceAndDateLine(BiggestDropView.of(PanelJson.withBiggestDrop(SPLIT_DROP))));
+		JComponent line = sourceAndDateLineOf(SPLIT_DROP);
 
 		JLabel source = labelOnLine(line, "Chambers of Xeric");
 		assertEquals(source.getX() + source.getWidth(), labelOnLine(line, DATE_AFTER_SOURCE).getX());
 	}
 
-	private static JComponent longSourceLine()
+	@Test
+	public void aDropWithoutItsBossShowsOnlyTheDateUnderTheItem()
 	{
-		String drop = SPLIT_DROP.replace("Chambers of Xeric", LONG_SOURCE);
-		return laidOutLine(MeTab.sourceAndDateLine(BiggestDropView.of(PanelJson.withBiggestDrop(drop))));
-	}
+		JComponent line = sourceAndDateLineOf(SPLIT_DROP.replace(",\"source\":\"Chambers of Xeric\"", ""));
 
-	private static JComponent laidOutLine(JComponent line)
-	{
-		line.setSize(PanelParts.BOX_TEXT_WIDTH, line.getPreferredSize().height);
-		line.doLayout();
-		return line;
-	}
-
-	private static JLabel labelOnLine(JComponent line, String text)
-	{
-		List<JLabel> labels = line instanceof JLabel ? List.of((JLabel) line) : Arrays.stream(line.getComponents())
-			.filter(JLabel.class::isInstance).map(JLabel.class::cast).collect(Collectors.toList());
-		return labels.stream().filter(label -> text.equals(label.getText())).findFirst().orElseThrow(() -> new AssertionError("No label " + text + " on the line"));
+		assertEquals("28 Nov", labelOnLine(line, "28 Nov").getText());
 	}
 
 	@Test
@@ -107,6 +95,26 @@ public class MeTabBiggestDropTest
 
 		assertFalse(texts.contains("Biggest drop"));
 		assertFalse(texts.contains(NO_DROP));
+	}
+
+	private static JComponent longSourceLine()
+	{
+		return sourceAndDateLineOf(SPLIT_DROP.replace("Chambers of Xeric", LONG_SOURCE));
+	}
+
+	private static JComponent sourceAndDateLineOf(String dropJson)
+	{
+		JComponent line = MeTab.sourceAndDateLine(BiggestDropView.of(PanelJson.withBiggestDrop(dropJson)));
+		line.setSize(PanelParts.BOX_TEXT_WIDTH, line.getPreferredSize().height);
+		line.doLayout();
+		return line;
+	}
+
+	private static JLabel labelOnLine(JComponent line, String text)
+	{
+		List<JLabel> labels = line instanceof JLabel ? List.of((JLabel) line) : Arrays.stream(line.getComponents())
+			.filter(JLabel.class::isInstance).map(JLabel.class::cast).collect(Collectors.toList());
+		return labels.stream().filter(label -> text.equals(label.getText())).findFirst().orElseThrow(() -> new AssertionError("No label " + text + " on the line"));
 	}
 
 	private static MeTab tabShowing(MemberPanel member)
