@@ -19,6 +19,7 @@ public interface SlayClanConfig extends Config
 	String HIDE_PLAYER_CHAT_KEY = "hidePlayerChat";
 	String SHOW_SIDE_PANEL_KEY = "showSidePanel";
 	String HIDE_DONE_TASKS_KEY = "hideDoneTasks";
+	String SHOW_CLAN_RANKING_KEY = "showClanRanking";
 
 	@ConfigItem(
 		keyName = ENABLED_KEY,
@@ -106,6 +107,17 @@ public interface SlayClanConfig extends Config
 		position = 7
 	)
 	default boolean showSidePanel()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = SHOW_CLAN_RANKING_KEY,
+		name = "Show clan ranking",
+		description = "Show your place in the clan by points on the side panel. Turning it off only hides the row from you, the clan ranking itself is unchanged",
+		position = 8
+	)
+	default boolean showClanRanking()
 	{
 		return true;
 	}

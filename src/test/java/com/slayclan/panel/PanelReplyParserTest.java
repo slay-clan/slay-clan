@@ -107,6 +107,12 @@ public class PanelReplyParserTest
 		assertNotEquals(loaded(WITH_NO_BIGGEST_DROP), loaded(PanelJson.MEMBER));
 	}
 
+	@Test
+	public void twoBotAnswersThatDifferOnlyInCarryingTheClanRankingAreDifferentAnswers()
+	{
+		assertNotEquals(PanelJson.withClanRanking("null"), PanelJson.member());
+	}
+
 	private MemberPanel loaded(String body)
 	{
 		PanelFetch fetch = parser.parse(body);

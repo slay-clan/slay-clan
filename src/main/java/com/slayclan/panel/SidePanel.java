@@ -166,6 +166,10 @@ public class SidePanel
 		{
 			SwingUtilities.invokeLater(this::followTheShowSetting);
 		}
+		else if (SlayClanConfig.SHOW_CLAN_RANKING_KEY.equals(event.getKey()))
+		{
+			SwingUtilities.invokeLater(this::drawIfOpen);
+		}
 		else if (KEYS_THAT_CHANGE_WHO_IS_ASKED.contains(event.getKey()))
 		{
 			SwingUtilities.invokeLater(this::startOverWithTheNewSettings);
@@ -289,6 +293,11 @@ public class SidePanel
 	private void redrawForNotSent()
 	{
 		notSentRedrawQueued.set(false);
+		drawIfOpen();
+	}
+
+	private void drawIfOpen()
+	{
 		if (open)
 		{
 			draw();
@@ -500,7 +509,8 @@ public class SidePanel
 			PanelSources.PanelSourcesBuilder sources = PanelSources.builder()
 				.member(shown)
 				.clanConfig(clanConfig)
-				.loggedInName(read.getPlayerName());
+				.loggedInName(read.getPlayerName())
+				.showClanRanking(bot.showsClanRanking());
 			bot.offTheGameAndSwingThreads(() -> buildTheView(sources, read, request));
 		}
 		catch (RuntimeException failure)
