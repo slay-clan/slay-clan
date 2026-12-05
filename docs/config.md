@@ -29,7 +29,7 @@ The plugin refreshes the file at login, every 10 minutes and when its settings c
 |---|---|
 | `id` | Unique identifier, required. The whole config is rejected when an id is missing or used twice. One-time tasks are remembered by this id, so do not reuse or rename ids |
 | `name` | Shown in the Discord post |
-| `description` | Optional. What the member has to do, in the clan's own words. Read for the coming side panel and not shown anywhere yet; never sent. A value that is not text is ignored |
+| `description` | Optional. What the member has to do, in the clan's own words. Read for the coming side panel and not shown anywhere yet; never sent. A number or `true`/`false` is read as its text, a list or object is ignored |
 | `order` | Optional. The task's number within its tier on the clan's task list, a whole number; anything else is ignored. Read for the coming side panel, which will list a tier by this number, whichever of `tasks` and `botTasks` a task sits in. Tasks sharing a number, or having none (those come last), keep the order written, `tasks` before `botTasks` |
 | `trigger` | What completes the task, see below |
 | `tier` | Shown in the Discord post. Defaults to the group name |
