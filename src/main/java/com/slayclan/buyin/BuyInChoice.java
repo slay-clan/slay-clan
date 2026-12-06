@@ -9,7 +9,8 @@ public class BuyInChoice
 	public enum Kind
 	{
 		BUY_IN("buy-in"),
-		PASSED_ON("passed-on");
+		PASSED_ON("passed-on"),
+		PAYOUT("payout");
 
 		@Getter
 		private final String name;

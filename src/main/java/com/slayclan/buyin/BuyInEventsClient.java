@@ -20,7 +20,8 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /**
- * Asks the bot which events collect buy-ins right now. A bot that cannot be reached, answers with an error or
+ * Asks the bot which events collect buy-ins right now and which have payouts to make. A bot from before
+ * payouts names neither payout events nor events to pass buy-ins on for, which reads as none. A bot that cannot be reached, answers with an error or
  * is from before buy-ins gives an empty answer, which is not the same as a bot saying that no event is open: a
  * trade kept from earlier must not be dismissed as "no buy-in" only because the bot was away. The token is
  * never logged.
@@ -44,9 +45,9 @@ public class BuyInEventsClient
 		this.gson = gson;
 	}
 
-	public CompletableFuture<Optional<List<BuyInEvent>>> openEvents(BotTarget target)
+	public CompletableFuture<Optional<OpenEvents>> openEvents(BotTarget target)
 	{
-		CompletableFuture<Optional<List<BuyInEvent>>> result = new CompletableFuture<>();
+		CompletableFuture<Optional<OpenEvents>> result = new CompletableFuture<>();
 		Optional<Request> request = requestFor(target);
 		if (request.isEmpty())
 		{
@@ -98,7 +99,7 @@ public class BuyInEventsClient
 		}
 	}
 
-	private Optional<List<BuyInEvent>> read(Response response) throws IOException
+	private Optional<OpenEvents> read(Response response) throws IOException
 	{
 		if (!isAnswerWithBody(response))
 		{
@@ -106,7 +107,7 @@ public class BuyInEventsClient
 			return Optional.empty();
 		}
 		Reply reply = gson.fromJson(response.peekBody(MAX_BODY_BYTES).string(), Reply.class);
-		return Optional.ofNullable(reply).map(Reply::usableEvents);
+		return Optional.ofNullable(reply).map(Reply::openEvents);
 	}
 
 	private static boolean isAnswerWithBody(Response response)
@@ -117,8 +118,15 @@ public class BuyInEventsClient
 	private static final class Reply
 	{
 		private List<Event> events;
+		private List<Event> payoutEvents;
+		private List<Event> passOnEvents;
 
-		private List<BuyInEvent> usableEvents()
+		private OpenEvents openEvents()
+		{
+			return new OpenEvents(usable(events), usable(payoutEvents), usable(passOnEvents));
+		}
+
+		private static List<BuyInEvent> usable(List<Event> events)
 		{
 			List<BuyInEvent> usable = new ArrayList<>();
 			if (events != null)

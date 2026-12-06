@@ -29,6 +29,18 @@ public class BuyInPostsTest
 	}
 
 	@Test
+	public void aPayoutNamesTheClanMemberWhoGotTheGpAndIsSentAsAPayoutOnTheBuyInPost()
+	{
+		BuyInChoice choice = new BuyInChoice(SWEATFEST, BuyInChoice.Kind.PAYOUT, "Sweatfest");
+		UnansweredTrade paidOut = new UnansweredTrade(new BuyInTrade(CompletedTrade.givenTo("Muse", 135_000_000), false, new Account("Xalchs", 7L)), AT);
+
+		PostPayload post = BuyInPosts.payload(paidOut, choice);
+
+		assertEquals(Map.of("Member", "Muse", "Gp", "135000000", "Event", "100", "Kind", "payout"), post.getFields());
+		assertEquals(PostKind.BUY_IN.getName(), post.getKind());
+	}
+
+	@Test
 	public void aBuyInReachesTheBotAsABuyInPost()
 	{
 		assertEquals(PostKind.BUY_IN.getName(), post(BuyInChoice.Kind.BUY_IN).getKind());

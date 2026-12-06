@@ -7,8 +7,10 @@ import com.slayclan.activity.Account;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
@@ -16,15 +18,17 @@ import net.runelite.client.config.ConfigManager;
 
 /**
  * Keeps unanswered trades in the plugin settings of the RuneLite profile, which RuneLite syncs to the member's
- * account. Only what the post and the question need is kept: who gave how much to which account, and when.
+ * account. Only what the post and the question need is kept: who gave whom how much on which account, and when.
  * Neither the clan token nor the events are kept; both are read again when the trade is answered. A trade older
- * than two weeks is forgotten, since its event has long ended.
+ * than two weeks is forgotten, since its event has long ended. Gp the member gave away is kept under its own
+ * key: a plugin version from before payouts reads the first key only and would show it as gp received.
  */
 @Slf4j
 @Singleton
 public class UnansweredTradeStore implements TradeMemory
 {
 	static final String KEY = "unansweredTrades";
+	static final String GIVEN_AWAY_KEY = "unansweredTradesGivenAway";
 	private static final Duration KEPT_FOR = Duration.ofDays(14);
 
 	private final ConfigManager configManager;
@@ -48,23 +52,36 @@ public class UnansweredTradeStore implements TradeMemory
 	public List<UnansweredTrade> restore()
 	{
 		Instant oldestKept = clock.instant().minus(KEPT_FOR);
-		return stored().stream()
-			.filter(KeptTrade::isUsable)
-			.map(KeptTrade::toTrade)
+		return Stream.concat(tradesUnder(KEY, false), tradesUnder(GIVEN_AWAY_KEY, true))
 			.filter(trade -> trade.getAt().isAfter(oldestKept))
+			.sorted(Comparator.comparing(UnansweredTrade::getAt))
 			.collect(Collectors.toList());
 	}
 
 	@Override
 	public void keep(List<UnansweredTrade> trades)
 	{
-		List<KeptTrade> kept = trades.stream().map(KeptTrade::of).collect(Collectors.toList());
-		configManager.setConfiguration(SlayClanConfig.GROUP, KEY, gson.toJson(kept));
+		keepUnder(KEY, trades, false);
+		keepUnder(GIVEN_AWAY_KEY, trades, true);
 	}
 
-	private List<KeptTrade> stored()
+	private void keepUnder(String key, List<UnansweredTrade> trades, boolean givenAway)
 	{
-		String json = configManager.getConfiguration(SlayClanConfig.GROUP, KEY);
+		List<KeptTrade> kept = trades.stream()
+			.filter(trade -> trade.getTrade().getTrade().isGivenAway() == givenAway)
+			.map(KeptTrade::of)
+			.collect(Collectors.toList());
+		configManager.setConfiguration(SlayClanConfig.GROUP, key, gson.toJson(kept));
+	}
+
+	private Stream<UnansweredTrade> tradesUnder(String key, boolean givenAway)
+	{
+		return stored(key).stream().filter(KeptTrade::isUsable).map(kept -> kept.toTrade(givenAway));
+	}
+
+	private List<KeptTrade> stored(String key)
+	{
+		String json = configManager.getConfiguration(SlayClanConfig.GROUP, key);
 		if (json == null)
 		{
 			return List.of();
@@ -109,9 +126,10 @@ public class UnansweredTradeStore implements TradeMemory
 			return kept;
 		}
 
-		private UnansweredTrade toTrade()
+		private UnansweredTrade toTrade(boolean givenAway)
 		{
-			BuyInTrade trade = new BuyInTrade(new CompletedTrade(partner, gp), partnerHoldsBuyIns, new Account(account, accountHash));
+			CompletedTrade completed = givenAway ? CompletedTrade.givenTo(partner, gp) : new CompletedTrade(partner, gp);
+			BuyInTrade trade = new BuyInTrade(completed, partnerHoldsBuyIns, new Account(account, accountHash));
 			return new UnansweredTrade(trade, Instant.ofEpochMilli(atMillis));
 		}
 	}

@@ -27,6 +27,38 @@ public class UnansweredTradesBoxTest
 	}
 
 	@Test
+	public void waitingTradesWhereTheMemberReceivedGpAreAskedAboutAsBuyIns()
+	{
+		JPanel box = UnansweredTradesBox.of(new WaitingTrades(List.of(tradeFrom("Muse")), null), trade ->
+		{
+		});
+
+		assertEquals("Was this a buy-in?", PanelTexts.of(box).get(0));
+	}
+
+	@Test
+	public void gpTheMemberGaveAwayWaitsAsWhoGotItAndIsAskedAboutAsAPayout()
+	{
+		BuyInTrade paidOut = new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account("Xalchs", 7L));
+		JPanel box = UnansweredTradesBox.of(new WaitingTrades(List.of(new UnansweredTrade(paidOut, Instant.EPOCH)), null), trade ->
+		{
+		});
+
+		assertEquals(List.of("Was this a payout?", "You gave Muse 100m"), PanelTexts.of(box).subList(0, 2));
+	}
+
+	@Test
+	public void aBuyInAndAPayoutWaitingTogetherAreAskedAboutAsEither()
+	{
+		BuyInTrade paidOut = new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account("Xalchs", 7L));
+		JPanel box = UnansweredTradesBox.of(new WaitingTrades(List.of(tradeFrom("Woo"), new UnansweredTrade(paidOut, Instant.EPOCH)), null), trade ->
+		{
+		});
+
+		assertEquals("Was this a buy-in or a payout?", PanelTexts.of(box).get(0));
+	}
+
+	@Test
 	public void theReasonAnAnswerWasNotSentIsShownWithTheWaitingTrades()
 	{
 		JPanel box = UnansweredTradesBox.of(new WaitingTrades(List.of(tradeFrom("Muse")), "Not sent: plugin turned off."), trade ->

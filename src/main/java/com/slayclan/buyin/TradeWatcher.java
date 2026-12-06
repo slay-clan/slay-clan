@@ -21,9 +21,10 @@ public class TradeWatcher
 	private CompletedTrade shown;
 	private int shownTick;
 
-	public void confirmScreenShown(String title, long gp, int tick)
+	/** {@code netGp} is the gp the player is about to receive less the gp they are about to give. */
+	public void confirmScreenShown(String title, long netGp, int tick)
 	{
-		shown = new CompletedTrade(partnerIn(title), gp);
+		shown = CompletedTrade.ofNetGp(partnerIn(title), netGp);
 		shownTick = tick;
 	}
 
@@ -39,9 +40,9 @@ public class TradeWatcher
 		return accepted != null && tick - shownTick <= TICKS_AFTER_CONFIRM_SCREEN;
 	}
 
-	public static long gpReceived(List<Item> theirOffer, List<Item> ownOffer)
+	public static long netGp(List<Item> theirOffer, List<Item> ownOffer)
 	{
-		return Math.max(0, gpIn(theirOffer) - gpIn(ownOffer));
+		return gpIn(theirOffer) - gpIn(ownOffer);
 	}
 
 	public static long gpIn(List<Item> offer)

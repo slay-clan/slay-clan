@@ -3279,6 +3279,47 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void aCaptainGivingEnoughGpToAClanMemberIsAskedWhetherItWasAPayout()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		assertEquals(CompletedTrade.givenTo("Muse", 100_000_000), askedAbout().getTrade());
+	}
+
+	@Test
+	public void gpGivenAwayBelowTheBuyInMinimumIsStillAskedAboutAsAPayout()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 0, 999_999);
+
+		assertEquals(CompletedTrade.givenTo("Muse", 999_999), askedAbout().getTrade());
+	}
+
+	@Test
+	public void gpGivenToAPlayerOutsideTheClanAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Stranger", 0, 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
+	public void aMemberBelowTheBuyInRanksGivingGpAwayAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+		titled(ME, 10, "Recruit");
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
 	public void aTradeBelowTheBuyInMinimumAsksNothing()
 	{
 		captainsLogBuyInsFrom(1_000_000);

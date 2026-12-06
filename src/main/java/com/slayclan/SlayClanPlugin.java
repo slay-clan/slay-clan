@@ -733,8 +733,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			return;
 		}
-		long gp = TradeWatcher.gpReceived(tradeOffer(InventoryID.TRADEOFFER | OTHER_PLAYERS_SIDE), tradeOffer(InventoryID.TRADEOFFER));
-		tradeWatcher.confirmScreenShown(opponent.getText(), gp, client.getTickCount());
+		long netGp = TradeWatcher.netGp(tradeOffer(InventoryID.TRADEOFFER | OTHER_PLAYERS_SIDE), tradeOffer(InventoryID.TRADEOFFER));
+		tradeWatcher.confirmScreenShown(opponent.getText(), netGp, client.getTickCount());
 	}
 
 	private boolean clanLogsBuyIns()
@@ -759,7 +759,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		BuyInSettings settings = remoteConfig.getBuyIns();
 		TradeRanks ranks = ClanTitles.of(client.getClanSettings(), account(), trade.getPartner());
-		if (BuyInCheck.asks(settings, ranks, trade.getGp()))
+		if (BuyInCheck.asks(settings, ranks, trade))
 		{
 			buyIns.tradeCompleted(new BuyInTrade(trade, BuyInCheck.partnerHoldsBuyIns(settings, ranks), playingAccount()));
 		}

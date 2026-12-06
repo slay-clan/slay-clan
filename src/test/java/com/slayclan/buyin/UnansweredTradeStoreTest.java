@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import net.runelite.client.config.ConfigManager;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import org.junit.Before;
 import org.junit.Test;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -52,6 +54,45 @@ public class UnansweredTradeStoreTest
 
 		assertEquals("[{\"partner\":\"Muse\",\"gp\":100000000,\"partnerHoldsBuyIns\":true,\"account\":\"Xalchs\",\"accountHash\":7,\"atMillis\":" + NOW.toEpochMilli() + "}]",
 			settings.get(UnansweredTradeStore.KEY));
+	}
+
+	@Test
+	public void gpTheMemberGaveAwayComesBackAsGpGivenAwayAfterARestart()
+	{
+		UnansweredTrade paidOut = new UnansweredTrade(new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account("Xalchs", 7L)), NOW);
+
+		store.keep(List.of(paidOut));
+
+		assertEquals(List.of(paidOut), store.restore());
+	}
+
+	@Test
+	public void gpTheMemberGaveAwayIsKeptWhereAVersionFromBeforePayoutsNeverReadsItAsGpReceived()
+	{
+		UnansweredTrade paidOut = new UnansweredTrade(new BuyInTrade(CompletedTrade.givenTo("Imve", 50_000_000), false, new Account("Xalchs", 7L)), NOW);
+
+		store.keep(List.of(paidOut, tradeFrom(NOW)));
+
+		assertFalse(settings.get(UnansweredTradeStore.KEY).contains("Imve"));
+		assertTrue(settings.get(UnansweredTradeStore.GIVEN_AWAY_KEY).contains("Imve"));
+	}
+
+	@Test
+	public void tradesKeptInBothPlacesComeBackInTheOrderTheyWereMade()
+	{
+		UnansweredTrade paidOutEarlier = new UnansweredTrade(new BuyInTrade(CompletedTrade.givenTo("Imve", 50_000_000), false, new Account("Xalchs", 7L)), NOW.minusSeconds(60));
+
+		store.keep(List.of(paidOutEarlier, tradeFrom(NOW)));
+
+		assertEquals(List.of(paidOutEarlier, tradeFrom(NOW)), store.restore());
+	}
+
+	@Test
+	public void aTradeKeptByAVersionFromBeforePayoutsComesBackAsGpTheMemberReceived()
+	{
+		settings.put(UnansweredTradeStore.KEY, "[{\"partner\":\"Muse\",\"gp\":100000000,\"partnerHoldsBuyIns\":true,\"account\":\"Xalchs\",\"accountHash\":7,\"atMillis\":" + NOW.toEpochMilli() + "}]");
+
+		assertEquals(List.of(tradeFrom(NOW)), store.restore());
 	}
 
 	@Test

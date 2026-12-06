@@ -24,6 +24,8 @@ public class BuyInsTest
 	private static final BuyInEvent BINGO = new BuyInEvent("200", "Bingo");
 	private static final BuyInTrade MUSE_PAYS = new BuyInTrade(new CompletedTrade("Muse", 100_000_000), false, new Account("Xalchs", 7L));
 	private static final BuyInTrade IMVE_PAYS = new BuyInTrade(new CompletedTrade("Imve", 50_000_000), false, new Account("Xalchs", 7L));
+	private static final BuyInTrade MUSE_IS_PAID = new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account("Xalchs", 7L));
+	private static final BuyInTrade WOO_PAYS = new BuyInTrade(new CompletedTrade("Woo", 200_000_000), true, new Account("Xalchs", 7L));
 	private static final Instant LAST_WEEK = Instant.parse("2026-11-27T20:15:00Z");
 	private static final String POSTING_OFF = "Not sent: plugin turned off. The trade stays here until you answer again.";
 
@@ -32,6 +34,8 @@ public class BuyInsTest
 	private final FakePosting posting = new FakePosting();
 	private WaitingTrades waiting = WaitingTrades.NONE;
 	private CompletableFuture<List<BuyInEvent>> openEvents = CompletableFuture.completedFuture(List.of(SWEATFEST));
+	private List<BuyInEvent> payoutEvents = List.of();
+	private List<BuyInEvent> passOnEvents = List.of();
 	private boolean botUnreachable;
 	private BuyIns buyIns;
 
@@ -57,6 +61,72 @@ public class BuyInsTest
 		buyIns.tradeCompleted(MUSE_PAYS);
 
 		assertTrue(asker.asked.isEmpty());
+	}
+
+	@Test
+	public void gpGivenAwayWhileAnEventHasAnOpenPayoutListAsksWhichEventThePayoutWasFor()
+	{
+		payoutEvents = List.of(BINGO);
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of("Bingo"), asker.offered());
+	}
+
+	@Test
+	public void gpGivenAwayWhileNoEventHasAnOpenPayoutListAsksNothing()
+	{
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertTrue(asker.asked.isEmpty());
+		assertEquals(List.of(), waiting.getTrades());
+	}
+
+	@Test
+	public void choosingAnEventForGpGivenAwaySendsItAsAPayoutForThatEvent()
+	{
+		payoutEvents = List.of(BINGO);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		asker.chooseFirst();
+
+		assertEquals(List.of("200 payout"), sentEventsAndKinds());
+	}
+
+	@Test
+	public void gpFromStaffAfterAnEventEndedAsksWhetherTheyPassedOnTheBuyInsTheyHeld()
+	{
+		openEvents = CompletableFuture.completedFuture(List.of());
+		passOnEvents = List.of(BINGO);
+
+		buyIns.tradeCompleted(WOO_PAYS);
+
+		assertEquals(List.of("Buy-ins Woo was holding: Bingo"), asker.offered());
+	}
+
+	@Test
+	public void gpFromAMemberAfterAnEventEndedAsksNothing()
+	{
+		openEvents = CompletableFuture.completedFuture(List.of());
+		payoutEvents = List.of(BINGO);
+		passOnEvents = List.of(BINGO);
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertTrue(asker.asked.isEmpty());
+	}
+
+	@Test
+	public void pressingAnswerOnAPayoutWhileTheBotCannotBeReachedSaysItIsNotKnownWhichPayoutListsAreOpen()
+	{
+		payoutEvents = List.of(BINGO);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+		asker.answer(BuyInAnswer.CLOSED);
+		botUnreachable = true;
+
+		buyIns.ask(waiting.getTrades().get(0));
+
+		assertEquals("The clan bot could not be reached, so it is not known which events have an open payout list. The trade stays here until you answer again.", waiting.getNotice());
 	}
 
 	@Test
@@ -412,7 +482,7 @@ public class BuyInsTest
 	private void start()
 	{
 		waiting = WaitingTrades.NONE;
-		buyIns = new BuyIns(target -> botUnreachable ? CompletableFuture.completedFuture(Optional.empty()) : openEvents.thenApply(Optional::of), asker, Runnable::run, memory);
+		buyIns = new BuyIns(target -> botUnreachable ? CompletableFuture.completedFuture(Optional.empty()) : openEvents.thenApply(events -> Optional.of(new OpenEvents(events, payoutEvents, passOnEvents))), asker, Runnable::run, memory);
 		buyIns.start(posting, trades -> waiting = trades);
 	}
 
@@ -423,10 +493,17 @@ public class BuyInsTest
 		return shown;
 	}
 
+	private List<String> sentEventsAndKinds()
+	{
+		List<String> shown = new ArrayList<>();
+		posting.sent.forEach(post -> shown.add(post.getFields().get("Event") + " " + post.getFields().get("Kind")));
+		return shown;
+	}
+
 	private static List<String> gaveYou(List<UnansweredTrade> trades)
 	{
 		List<String> shown = new ArrayList<>();
-		trades.forEach(trade -> shown.add(trade.getTrade().getTrade().gaveYou()));
+		trades.forEach(trade -> shown.add(trade.getTrade().getTrade().summary()));
 		return shown;
 	}
 
