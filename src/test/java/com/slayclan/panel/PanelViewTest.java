@@ -136,7 +136,7 @@ public class PanelViewTest
 		PanelView view = PanelView.of(sources(reached, withChannel, "Amu2e").build());
 
 		assertTrue(view.getRankUp().isReady());
-		assertEquals("Open #rank-me", view.getRankUp().getButtonLabel());
+		assertEquals("Ask staff in #rank-me.", view.getRankUp().getFallbackLine());
 		assertTrue(view.getRankBar().isReady());
 	}
 

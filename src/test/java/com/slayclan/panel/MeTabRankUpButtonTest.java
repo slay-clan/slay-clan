@@ -1,0 +1,59 @@
+package com.slayclan.panel;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+import javax.swing.AbstractButton;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import org.junit.Test;
+
+public class MeTabRankUpButtonTest
+{
+	private static final String BUTTON = "Ask staff for a rank up";
+
+	@Test
+	public void pressingTheButtonInTheReadyBoxSendsTheRankUpRequestAndOpensNoLink()
+	{
+		List<RankUp> asked = new ArrayList<>();
+		List<String> opened = new ArrayList<>();
+		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.withRankUp("", null, true)), opened::add, asked::add);
+
+		button(tab, BUTTON).orElseThrow().doClick();
+
+		assertEquals(1, asked.size());
+		assertTrue(asked.get(0).isReady());
+		assertEquals(List.of(), opened);
+	}
+
+	@Test
+	public void aMemberStillClimbingHasNoButtonToAskForARankUp()
+	{
+		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.withRankUp("", null, false)));
+
+		assertEquals(Optional.empty(), button(tab, BUTTON));
+	}
+
+	private static Optional<AbstractButton> button(Container container, String text)
+	{
+		return withEverythingInside(container)
+			.filter(AbstractButton.class::isInstance)
+			.map(AbstractButton.class::cast)
+			.filter(button -> text.equals(button.getText()))
+			.findFirst();
+	}
+
+	private static Stream<Component> withEverythingInside(Component component)
+	{
+		if (!(component instanceof Container))
+		{
+			return Stream.of(component);
+		}
+		return Stream.concat(Stream.of(component),
+			Arrays.stream(((Container) component).getComponents()).flatMap(MeTabRankUpButtonTest::withEverythingInside));
+	}
+}

@@ -22,16 +22,18 @@ public class BotSide
 {
 	private final SlayClanConfig config;
 	private final PanelClient panelClient;
+	private final RankUpClient rankUpClient;
 	private final RemoteConfigService remoteConfigService;
 	private final PendingPostStore pendingPostStore;
 	private final ScheduledExecutorService executor;
 
 	@Inject
-	public BotSide(SlayClanConfig config, PanelClient panelClient, RemoteConfigService remoteConfigService, PendingPostStore pendingPostStore,
+	public BotSide(SlayClanConfig config, BotClients clients, RemoteConfigService remoteConfigService, PendingPostStore pendingPostStore,
 		ScheduledExecutorService executor)
 	{
 		this.config = config;
-		this.panelClient = panelClient;
+		this.panelClient = clients.getPanel();
+		this.rankUpClient = clients.getRankUp();
 		this.remoteConfigService = remoteConfigService;
 		this.pendingPostStore = pendingPostStore;
 		this.executor = executor;
@@ -65,6 +67,11 @@ public class BotSide
 	CompletableFuture<PanelFetch> askFresh()
 	{
 		return panelClient.fetchFresh(target());
+	}
+
+	CompletableFuture<RankUpAnswer> askToRankUp()
+	{
+		return rankUpClient.request(target());
 	}
 
 	private BotTarget target()

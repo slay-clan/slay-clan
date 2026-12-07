@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -36,15 +37,17 @@ class MeTab extends JPanel
 	private static final String NO_BIGGEST_DROP = "No drop worth points in the last 30 days.";
 
 	private final Consumer<String> openLink;
+	private final Consumer<RankUp> askToRankUp;
 	private PanelView view;
 	private RankIcons icons;
 	private boolean accountsOpen;
 	private boolean allCategoriesShown;
 	private boolean allPostsShown;
 
-	MeTab(Consumer<String> openLink)
+	MeTab(Consumer<String> openLink, Consumer<RankUp> askToRankUp)
 	{
 		this.openLink = openLink;
+		this.askToRankUp = askToRankUp;
 		setLayout(new DynamicGridLayout(0, 1, 0, 10));
 		setOpaque(false);
 	}
@@ -198,8 +201,9 @@ class MeTab extends JPanel
 		}
 		if (rankUp.getButtonLabel() != null)
 		{
-			box.add(PanelParts.row(
-				PanelParts.linkChip(rankUp.getButtonLabel(), ChipLook.LINK_IN_THE_READY_BOX, () -> openLink.accept(rankUp.getButtonUrl())), null, null));
+			JButton ask = PanelParts.chip(rankUp.getButtonLabel(), ChipLook.LINK_IN_THE_READY_BOX, () -> askToRankUp.accept(rankUp));
+			ask.setToolTipText("Sends your rank-up request to staff, the answer shows in the game chat");
+			box.add(PanelParts.row(ask, null, null));
 		}
 		return box;
 	}

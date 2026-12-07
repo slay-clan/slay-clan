@@ -87,7 +87,6 @@ import com.slayclan.trigger.RaidTeamSizeDetector;
 import com.slayclan.trigger.Triggers;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
-import java.awt.Color;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -148,7 +147,6 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.loottracker.LootReceived;
 import net.runelite.client.plugins.loottracker.LootTrackerPlugin;
-import net.runelite.client.util.ColorUtil;
 import net.runelite.http.api.item.ItemPrice;
 import net.runelite.http.api.loottracker.LootRecordType;
 import net.runelite.client.util.Text;
@@ -2219,7 +2217,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private void warnInChat(String message)
 	{
-		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", ColorUtil.wrapWithColorTag(message, Color.RED), null);
+		GameChat.warn(client, message);
 	}
 
 	// The bot answers on an HTTP thread, and the chat is only written from the client thread

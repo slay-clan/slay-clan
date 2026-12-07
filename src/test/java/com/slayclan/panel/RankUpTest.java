@@ -50,13 +50,13 @@ public class RankUpTest
 	}
 
 	@Test
-	public void aMemberWhoReachedThePointsIsReadyAndGetsAButtonToTheRankUpChannel()
+	public void aMemberWhoReachedThePointsIsReadyAndGetsAButtonThatAsksStaffWithTheChannelLinkKeptForAnOlderBot()
 	{
 		RankUp rankUp = RankUp.of(reached(""), WITH_CHANNEL).orElseThrow();
 
 		assertTrue(rankUp.isReady());
-		assertEquals("Open #request-to-rankup", rankUp.getButtonLabel());
-		assertEquals(URL, rankUp.getButtonUrl());
+		assertEquals("Ask staff for a rank up", rankUp.getButtonLabel());
+		assertEquals(URL, rankUp.getFallbackUrl());
 	}
 
 	@Test
@@ -75,40 +75,40 @@ public class RankUpTest
 
 		assertTrue(rankUp.isReady());
 		assertEquals("", rankUp.getBarNote());
-		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff in #request-to-rankup once you meet it.", rankUp.getReadyNote());
+		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff once you meet it.", rankUp.getReadyNote());
 	}
 
 	@Test
-	public void withoutALinkInTheClanConfigTheReadyBoxHasNoButton()
+	public void withoutALinkInTheClanConfigTheReadyBoxStillHasTheButtonAndNoLinkForAnOlderBot()
 	{
 		RankUp rankUp = RankUp.of(reached(""), settings(CHANNEL, null)).orElseThrow();
 
 		assertTrue(rankUp.isReady());
-		assertNull(rankUp.getButtonLabel());
-		assertNull(rankUp.getButtonUrl());
+		assertEquals("Ask staff for a rank up", rankUp.getButtonLabel());
+		assertNull(rankUp.getFallbackUrl());
 	}
 
 	@Test
-	public void aReadyMemberWithoutALinkIsStillToldWhichChannelToAskIn()
+	public void aReadyMemberWithoutALinkIsToldWhichChannelToAskInWhenAnOlderBotCannotTakeTheRequest()
 	{
-		assertEquals("Ask staff in #request-to-rankup.", RankUp.of(reached(""), settings(CHANNEL, null)).orElseThrow().getReadyNote());
+		assertEquals("Ask staff in #request-to-rankup.", RankUp.of(reached(""), settings(CHANNEL, null)).orElseThrow().getFallbackLine());
 	}
 
 	@Test
-	public void aReadyMemberWithNeitherLinkNorChannelIsToldToAskStaff()
+	public void aReadyMemberWithNeitherLinkNorChannelIsToldToAskStaffWhenAnOlderBotCannotTakeTheRequest()
 	{
-		assertEquals("Ask staff for a rank up.", RankUp.of(reached(""), settings("", null)).orElseThrow().getReadyNote());
+		assertEquals("Ask staff for a rank up.", RankUp.of(reached(""), settings("", null)).orElseThrow().getFallbackLine());
 	}
 
 	@Test
-	public void aReadyMemberWithoutALinkButWithAnExtraRequirementReadsWhereToAskOnlyOnce()
+	public void aReadyMemberWithoutALinkButWithAnExtraRequirementIsToldToAskOnceTheyMeetIt()
 	{
-		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff in #request-to-rankup once you meet it.",
+		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff once you meet it.",
 			RankUp.of(reached(NOTE), settings(CHANNEL, null)).orElseThrow().getReadyNote());
 	}
 
 	@Test
-	public void aLinkWithoutAChannelNameGetsAButtonWithGeneralWording()
+	public void theButtonReadsTheSameWithOrWithoutAChannelName()
 	{
 		assertEquals("Ask staff for a rank up", RankUp.of(reached(""), settings("", URL)).orElseThrow().getButtonLabel());
 	}

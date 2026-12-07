@@ -33,7 +33,12 @@ final class MeTabs
 
 	static MeTab showing(PanelSources.PanelSourcesBuilder sources, Consumer<String> openLink)
 	{
-		MeTab tab = new MeTab(openLink);
+		return showing(sources, openLink, rankUp -> { });
+	}
+
+	static MeTab showing(PanelSources.PanelSourcesBuilder sources, Consumer<String> openLink, Consumer<RankUp> askToRankUp)
+	{
+		MeTab tab = new MeTab(openLink, askToRankUp);
 		tab.show(PanelView.of(sources.build()), mock(RankIcons.class));
 		return tab;
 	}
