@@ -1,5 +1,6 @@
 package com.slayclan.trigger;
 
+import java.util.Locale;
 import java.util.Optional;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
@@ -41,5 +42,21 @@ public class ContractFulfilledDetectorTest
 	{
 		assertEquals(Optional.of("CONTRACT:Contract of Breath of Forfeit"),
 			detector.detect("Contract of breath of forfeit, fulfilled."));
+	}
+
+	@Test
+	public void anUpperCaseFulfilledLinePostsTheSameContractOnATurkishLanguageComputer()
+	{
+		Locale computerLanguage = Locale.getDefault();
+		Locale.setDefault(Locale.forLanguageTag("tr"));
+		try
+		{
+			assertEquals(Optional.of("CONTRACT:Contract of Shard Acquisition"),
+				detector.detect("CONTRACT OF SHARD ACQUISITION, FULFILLED."));
+		}
+		finally
+		{
+			Locale.setDefault(computerLanguage);
+		}
 	}
 }
