@@ -42,6 +42,7 @@ public class BotClient
 	private static final String STATUS_DUPLICATE = "duplicate";
 	private static final String STATUS_RECORDED = "recorded";
 	private static final String STATUS_REFUSED = "refused";
+	private static final String STATUS_AWAITING = "awaiting";
 	private static final long DEFAULT_RETRY_MILLIS = 1_000;
 	// The bot's limit resets within a minute; anything longer is left to the pending post retry
 	private static final long MAX_RETRY_MILLIS = 60_000;
@@ -210,15 +211,24 @@ public class BotClient
 	// An answer that could not be read still counts as recorded: the post reached the bot
 	private static BotReply answered(PostPayload payload, Answer answer)
 	{
-		if (answer != null && STATUS_REFUSED.equals(answer.getStatus()))
+		if (hasStatus(answer, STATUS_REFUSED))
 		{
 			return BotReply.refused(answer.getMessage(), answer.getReason());
+		}
+		if (hasStatus(answer, STATUS_AWAITING))
+		{
+			return BotReply.awaitingMember(answer.getMessage());
 		}
 		if (isPbTooSlowForTheBoard(payload, answer))
 		{
 			return BotReply.pbTooSlowForTheBoard(chatLine(payload, answer));
 		}
 		return BotReply.recorded(chatLine(payload, answer));
+	}
+
+	private static boolean hasStatus(Answer answer, String status)
+	{
+		return answer != null && status.equals(answer.getStatus());
 	}
 
 	private static BotReply markedForItsPost(PostPayload payload, BotReply reply)
@@ -228,7 +238,7 @@ public class BotClient
 
 	private static boolean isAnswerToPbPost(PostPayload payload, BotReply reply)
 	{
-		return isPbPost(payload) && reply.isDelivered() && !reply.isBlocked();
+		return isPbPost(payload) && reply.isDelivered();
 	}
 
 	private static boolean isPbTooSlowForTheBoard(PostPayload payload, Answer answer)

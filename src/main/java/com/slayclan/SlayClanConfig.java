@@ -101,7 +101,7 @@ public interface SlayClanConfig extends Config
 	@ConfigItem(
 		keyName = PB_ANSWERS_IN_CHAT_KEY,
 		name = "PB answers in chat",
-		description = "Which of the clan bot's answers to a personal best show in the chat. All shows every answer. Sent for review only hides just the notes that the bot did not post the personal best because it is under the board minimum, not faster than your own time on the board, outside your top three or a time staff already rejected, while the receipt, refusals and every other note still show. None hides every answer to a personal best except the notice that a screenshot was too large, and the setup warnings",
+		description = "Which of the clan bot's answers to a personal best show in the chat. All shows every answer. All except too slow hides just the notes that the bot did not post the personal best because it is under the board minimum, not faster than your own time on the board, outside your top three or a time staff already rejected, while the receipt and every other note still show. None hides the receipts and every note. Whatever you choose, a refusal that tells you what to fix and a question waiting for your answer in Discord always show, as do the setup warnings",
 		position = 7
 	)
 	default PbAnswersInChat pbAnswersInChat()

@@ -95,6 +95,26 @@ public class BotClientTest
 	}
 
 	@Test
+	public void aPbWaitingForTheMembersAnswerInDiscordCountsAsRecordedAndAsksTheMemberToAct() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"awaiting\",\"message\":\"Personal best 1:00.00 at Zulrah: answer the bot's question in Discord to finish.\"}"));
+
+		BotReply reply = send(pb, null);
+
+		assertTrue(reply.isRecorded());
+		assertTrue(reply.asksTheMemberToAct());
+		assertEquals("Personal best 1:00.00 at Zulrah: answer the bot's question in Discord to finish.", reply.getMessage());
+	}
+
+	@Test
+	public void aRecordedPbAsksNothingOfTheMember() throws Exception
+	{
+		server.enqueue(recorded());
+
+		assertFalse(send(pb, null).asksTheMemberToAct());
+	}
+
+	@Test
 	public void saysNothingAboutADuplicate() throws Exception
 	{
 		server.enqueue(json(200, "{\"status\":\"duplicate\",\"message\":\"Already recorded.\"}"));

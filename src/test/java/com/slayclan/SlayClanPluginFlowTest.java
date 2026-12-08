@@ -1390,14 +1390,36 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void aPbRefusedForAMissingScreenshotStaysOutOfTheChatWhenNoneIsChosen()
+	public void aPbRefusedForAMissingScreenshotStillShowsWhenNoneIsChosen()
 	{
 		choosingPbAnswers(PbAnswersInChat.NONE);
 		botAnswersEveryPbSaying(BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing."));
 
 		loginAndKillWithNewPersonalBest();
 
-		assertChatNeverShows("the screenshot is missing.");
+		assertChatShows("Slay Clan: Personal best not recorded: the screenshot is missing.");
+	}
+
+	@Test
+	public void aPbRefusedBecauseTheNameIsNotInTheClanSheetStillShowsWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.refused("Personal best not recorded: Clanmate is not in the clan sheet.", "Clanmate is not in the clan sheet."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best not recorded: Clanmate is not in the clan sheet.");
+	}
+
+	@Test
+	public void aPbWaitingForTheMembersAnswerInDiscordStillShowsWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.awaitingMember("Personal best 0:55.00 at Zulrah: answer the bot's question in Discord to finish."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best 0:55.00 at Zulrah: answer the bot's question in Discord to finish.");
 	}
 
 	@Test

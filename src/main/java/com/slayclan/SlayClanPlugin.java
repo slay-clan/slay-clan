@@ -1947,6 +1947,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private boolean pbAnswerShown(BotReply reply)
 	{
+		if (reply.asksTheMemberToAct())
+		{
+			return true;
+		}
 		PbAnswersInChat choice = config.pbAnswersInChat();
 		if (choice == null)
 		{

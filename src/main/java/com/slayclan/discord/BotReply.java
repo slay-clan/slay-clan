@@ -27,6 +27,7 @@ public class BotReply
 	{
 		RECORDED(true),
 		PB_TOO_SLOW_FOR_THE_BOARD(true),
+		AWAITING_MEMBER(true),
 		REFUSED(false),
 		UNANSWERED(false);
 
@@ -43,7 +44,7 @@ public class BotReply
 	Blocker blocker;
 	Verdict verdict;
 	String reason;
-	// Set for every delivered, not blocked answer from the bot to a pb post, refusals included. It does not mean the PB was recorded
+	// Set for every delivered answer from the bot to a pb post, refusals included. It does not mean the PB was recorded
 	@With
 	boolean answerToPbPost;
 
@@ -55,6 +56,11 @@ public class BotReply
 	public static BotReply pbTooSlowForTheBoard(String message)
 	{
 		return new BotReply(true, message, null, Verdict.PB_TOO_SLOW_FOR_THE_BOARD, null, true);
+	}
+
+	public static BotReply awaitingMember(String message)
+	{
+		return new BotReply(true, message, null, Verdict.AWAITING_MEMBER, null, false);
 	}
 
 	public static BotReply refused(String message, String reason)
@@ -85,6 +91,12 @@ public class BotReply
 	public boolean isRefused()
 	{
 		return verdict == Verdict.REFUSED;
+	}
+
+	// A refusal names what the member has to put right, and an awaiting post needs their answer in Discord
+	public boolean asksTheMemberToAct()
+	{
+		return verdict == Verdict.REFUSED || verdict == Verdict.AWAITING_MEMBER;
 	}
 
 	public boolean isPbTooSlowForTheBoard()

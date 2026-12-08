@@ -16,7 +16,16 @@ public class SlayClanConfigTest
 	public void thePbAnswersDropdownShowsReadableChoices()
 	{
 		assertEquals("All", PbAnswersInChat.ALL.toString());
-		assertEquals("Sent for review only", PbAnswersInChat.SENT_FOR_REVIEW_ONLY.toString());
+		assertEquals("All except too slow", PbAnswersInChat.SENT_FOR_REVIEW_ONLY.toString());
 		assertEquals("None", PbAnswersInChat.NONE.toString());
+	}
+
+	// Profiles store the choice by its constant name, so a renamed constant would reset every member's choice
+	@Test
+	public void thePbAnswersChoicesKeepTheNamesStoredInProfiles()
+	{
+		assertEquals("ALL", PbAnswersInChat.ALL.name());
+		assertEquals("SENT_FOR_REVIEW_ONLY", PbAnswersInChat.SENT_FOR_REVIEW_ONLY.name());
+		assertEquals("NONE", PbAnswersInChat.NONE.name());
 	}
 }
