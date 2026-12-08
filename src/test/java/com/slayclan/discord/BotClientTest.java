@@ -295,6 +295,16 @@ public class BotClientTest
 	}
 
 	@Test
+	public void aKeptPostOfAKindThisVersionDoesNotKnowCountsAsRecordedWhenTheBotRecordsIt() throws Exception
+	{
+		PostPayload buyIn = new PostPayload("buy-in", "0123456789abcdef", "Clanmate", null, "2026-10-10T18:00:00Z",
+			Map.of("Event", "Bingo"), null, null);
+		server.enqueue(recorded());
+
+		assertTrue(send(buyIn, null).isRecorded());
+	}
+
+	@Test
 	public void aPbUnderTheBoardMinimumIsOneTheMemberDoesNotSeeByDefault() throws Exception
 	{
 		server.enqueue(recordedWithNote("Personal best 1:00.00 at Zulrah not sent to the board: under the minimum.", "under-minimum"));

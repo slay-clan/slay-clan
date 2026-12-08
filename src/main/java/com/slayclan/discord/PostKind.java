@@ -1,5 +1,6 @@
 package com.slayclan.discord;
 
+import java.util.Optional;
 import lombok.Getter;
 
 /**
@@ -29,15 +30,15 @@ public enum PostKind
 		this.feed = feed;
 	}
 
-	public static PostKind named(String name)
+	public static Optional<PostKind> find(String name)
 	{
 		for (PostKind kind : values())
 		{
 			if (kind.name.equals(name))
 			{
-				return kind;
+				return Optional.of(kind);
 			}
 		}
-		throw new IllegalArgumentException("Unknown post kind " + name);
+		return Optional.empty();
 	}
 }
