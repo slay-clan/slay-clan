@@ -17,4 +17,10 @@ class GameRead
 	{
 		return playerName != null;
 	}
+
+	/** False also on worlds such as Leagues, whose progress is not the main game's. */
+	boolean carriesMainGameProgress()
+	{
+		return isOfANamedPlayer() && !GameProgress.UNKNOWN.equals(progress);
+	}
 }

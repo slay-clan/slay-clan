@@ -201,6 +201,17 @@ public class PanelClientTest
 		assertEquals(PanelFetch.Outcome.LOADED, fetch.getOutcome());
 	}
 
+	@Test
+	public void aHostThatTricklesItsAnswerForeverEndsAsAnUnreachableBotInsteadOfLoadingForever() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody(PanelJson.MEMBER).throttleBody(1, 200, TimeUnit.MILLISECONDS));
+		PanelClient limited = new PanelClient(new OkHttpClient(), new PanelReplyParser(new Gson())::parse, 1_000);
+
+		PanelFetch fetch = limited.fetch(new BotTarget(botUrl(), TOKEN)).get(5, TimeUnit.SECONDS);
+
+		assertEquals(PanelFetch.Outcome.UNAVAILABLE, fetch.getOutcome());
+	}
+
 	private String botUrl()
 	{
 		return "http://localhost:" + server.getPort() + "/api/v1/posts";
