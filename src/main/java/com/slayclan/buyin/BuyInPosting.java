@@ -14,6 +14,9 @@ public interface BuyInPosting
 
 	String whyNothingIsPosted();
 
+	/** The clan's buy-in minimum in gp, 0 when the clan config sets none. */
+	long buyInMinimum();
+
 	/** Sent once and never kept for retry: a buy-in that did not get through stays an unanswered trade. */
 	CompletableFuture<BotReply> send(BotTarget target, PostPayload payload);
 }

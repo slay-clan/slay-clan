@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.google.gson.Gson;
+import com.slayclan.activity.Account;
 import com.slayclan.activity.ClogUnlockPairing;
 import com.slayclan.activity.CollectionLogCacheMock;
 import com.slayclan.activity.CollectionLogCapture;
@@ -14,6 +15,8 @@ import com.slayclan.buyin.BuyInSettings;
 import com.slayclan.buyin.BuyInTrade;
 import com.slayclan.buyin.BuyIns;
 import com.slayclan.buyin.CompletedTrade;
+import com.slayclan.buyin.UnansweredTrade;
+import com.slayclan.buyin.WaitingTrades;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.RemoteConfigService;
 import com.slayclan.config.TaskDefinition;
@@ -3414,6 +3417,101 @@ public class SlayClanPluginFlowTest
 		verify(pendingPostStore, never()).add(eq(buyIn), any(), anyBoolean());
 	}
 
+	@Test
+	public void aTradeLeftWaitingWhileTheSidePanelIsHiddenIsMentionedInChat()
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		tradesWaiting(1);
+
+		remindOfWaitingTrades().run();
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains("1 trade(s) wait for a buy-in or payout answer"), isNull());
+	}
+
+	@Test
+	public void aTradeLeftWaitingWhileTheSidePanelShowsIsNotMentionedInChat()
+	{
+		when(config.showSidePanel()).thenReturn(true);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		tradesWaiting(1);
+
+		remindOfWaitingTrades().run();
+
+		verify(client, never()).addChatMessage(any(), any(), contains("payout answer"), any());
+	}
+
+	@Test
+	public void loggingInWhileTradesWaitAndTheSidePanelIsHiddenMentionsThemInChat()
+	{
+		tradesWaiting(2);
+
+		login();
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains("2 trade(s) wait for a buy-in or payout answer"), isNull());
+	}
+
+	@Test
+	public void hoppingWorldsWhileTradesWaitDoesNotRepeatTheChatLine()
+	{
+		tradesWaiting(1);
+		login();
+
+		gameState(GameState.HOPPING);
+		gameState(GameState.LOGGED_IN);
+		gameState(GameState.CONNECTION_LOST);
+		gameState(GameState.LOGGED_IN);
+
+		verify(client, times(1)).addChatMessage(any(), any(), contains("payout answer"), any());
+	}
+
+	@Test
+	public void loggingInAgainAfterLoggingOutWhileTradesWaitRepeatsTheChatLine()
+	{
+		tradesWaiting(1);
+		login();
+
+		gameState(GameState.LOGIN_SCREEN);
+		login();
+
+		verify(client, times(2)).addChatMessage(any(), any(), contains("payout answer"), any());
+	}
+
+	@Test
+	public void loggingInWithoutWaitingTradesSaysNothingAboutBuyIns()
+	{
+		login();
+
+		verify(client, never()).addChatMessage(any(), any(), contains("payout answer"), any());
+	}
+
+	private void tradesWaiting(int count)
+	{
+		List<UnansweredTrade> trades = new ArrayList<>();
+		for (int i = 0; i < count; i++)
+		{
+			trades.add(new UnansweredTrade(new BuyInTrade(new CompletedTrade("Muse", 100_000_000 + i), false, new Account(ME, 1L)), Instant.EPOCH));
+		}
+		ArgumentCaptor<Consumer<WaitingTrades>> changed = ArgumentCaptor.forClass(Consumer.class);
+		verify(buyIns).start(any(), changed.capture(), any());
+		changed.getValue().accept(new WaitingTrades(trades, null));
+	}
+
+	private Runnable remindOfWaitingTrades()
+	{
+		ArgumentCaptor<Runnable> remind = ArgumentCaptor.forClass(Runnable.class);
+		verify(buyIns).start(any(), any(), remind.capture());
+		return remind.getValue();
+	}
+
+
+	@Test
+	public void tradesMadeWhileTheBotIsAwayAreMeasuredAgainstTheClansBuyInMinimum()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		assertEquals(1_000_000L, buyInPosting().buyInMinimum());
+	}
+
 	private void captainsLogBuyInsFrom(long minimum)
 	{
 		remoteConfig.setBuyIns(new BuyInSettings(List.of("Captain"), minimum));
@@ -3464,7 +3562,7 @@ public class SlayClanPluginFlowTest
 	private BuyInPosting buyInPosting()
 	{
 		ArgumentCaptor<BuyInPosting> posting = ArgumentCaptor.forClass(BuyInPosting.class);
-		verify(buyIns).start(posting.capture(), any());
+		verify(buyIns).start(posting.capture(), any(), any());
 		return posting.getValue();
 	}
 }
