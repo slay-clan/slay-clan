@@ -194,4 +194,14 @@ public class ContractTrackerTest
 
 		assertFalse(tracker.onKill("KILL:Yama", 400).isPresent());
 	}
+
+	@Test
+	public void theGamesFulfilledLineAfterTheKillPostsNothingMoreAlsoWhenItNamesAnotherContract()
+	{
+		tracker.onInventory(Map.of("Contract of Shard Acquisition", 1), 100);
+		tracker.onInventory(Map.of(), 110);
+		tracker.onKill("KILL:Yama", 500);
+
+		assertFalse(tracker.onFulfilled("CONTRACT:Contract of Oathplate Acquisition").isPresent());
+	}
 }
