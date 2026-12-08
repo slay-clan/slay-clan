@@ -30,6 +30,7 @@ class MeTab extends JPanel
 	private static final String NO_PROGRESS_KNOWN = "Log in to see your progress.";
 	private static final String NO_LOG_PROGRESS_KNOWN = "Log in and open the collection log to see your progress.";
 	private static final String NO_GOALS = "No tasks with a goal yet.";
+	private static final String TASKS_NOT_LOADED = "The clan's task list has not loaded yet.";
 	private static final String NO_STORED_TIME = "Finish a timed task to see it here.";
 	private static final String ONLY_TIMES_WITHIN_LIMIT = "Your stored times are already within the limits. A timed task is done once staff approve a posted run.";
 	private static final String ALL_GOALS_DONE = "Every task with a goal is done. The rest are on the Tasks tab.";
@@ -322,6 +323,8 @@ class MeTab extends JPanel
 	{
 		switch (empty)
 		{
+			case TASKS_NOT_LOADED:
+				return TASKS_NOT_LOADED;
 			case NO_GOALS:
 				return NO_GOALS;
 			case ALL_DONE:
