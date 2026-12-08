@@ -321,8 +321,12 @@ public final class TaskList
 
 	private static boolean isARunOfTheTask(StoredBestRun run, TaskDefinition task)
 	{
-		return Triggers.alternatives(task.getTrigger()).stream().anyMatch(alternative -> Names.matches(alternative, run.getTrigger()))
-			&& hasTheTeamSize(run, task) && isTheTimeTheTaskAsksFor(run.getTime().getKind(), task);
+		return isForTheTasksContent(run, task) && hasTheTeamSize(run, task) && isTheTimeTheTaskAsksFor(run.getTime().getKind(), task);
+	}
+
+	private static boolean isForTheTasksContent(StoredBestRun run, TaskDefinition task)
+	{
+		return Triggers.alternatives(task.getTrigger()).stream().anyMatch(alternative -> Names.matches(alternative, run.getTrigger()));
 	}
 
 	private static boolean hasTheTeamSize(StoredBestRun run, TaskDefinition task)
