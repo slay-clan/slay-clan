@@ -49,6 +49,20 @@ public class SidePanel
 	private static final long POSTS_REDRAW_MILLIS = 60_000;
 	private static final Set<String> KEYS_THAT_CHANGE_WHO_IS_ASKED = Set.of(
 		SlayClanConfig.ENABLED_KEY, SlayClanConfig.BOT_URL_KEY, SlayClanConfig.CLAN_TOKEN_KEY);
+	private static final RetryRounds NO_RETRY_ROUNDS = new RetryRounds()
+	{
+		@Override
+		public long secondsUntilNext()
+		{
+			return -1;
+		}
+
+		@Override
+		public long finished()
+		{
+			return 0;
+		}
+	};
 
 	private final GameSide game;
 	private final BotSide bot;
@@ -60,7 +74,7 @@ public class SidePanel
 	private final Timer ticker = new Timer(TICK_MILLIS, event -> tick());
 	private final AtomicBoolean notSentRedrawQueued = new AtomicBoolean();
 
-	private volatile LongSupplier secondsUntilRetry = () -> -1;
+	private volatile RetryRounds retryRounds = NO_RETRY_ROUNDS;
 	private volatile Supplier<List<NotSentPost>> notSent = List::of;
 	private volatile boolean loggedIn;
 	// Right after login the game has no local player yet, so what was drawn then lacks the account
@@ -74,7 +88,7 @@ public class SidePanel
 	private CompletableFuture<PanelFetch> onItsWay;
 	private boolean numbersDrawn;
 	private long drawnAtMillis;
-	private long secondsUntilRetryWhenDrawn;
+	private long retryRoundsFinishedWhenDrawn;
 	// Raised whenever the answers so far stop applying, so one still on its way is dropped
 	private int generation;
 	private int drawing;
@@ -105,10 +119,9 @@ public class SidePanel
 		this.clockMillis = clockMillis;
 	}
 
-	/** @param secondsUntilRetry seconds until the plugin sends its kept posts again, negative when it has no retry planned */
-	public void startUp(LongSupplier secondsUntilRetry, Supplier<List<NotSentPost>> notSent)
+	public void startUp(RetryRounds retryRounds, Supplier<List<NotSentPost>> notSent)
 	{
-		this.secondsUntilRetry = secondsUntilRetry;
+		this.retryRounds = retryRounds;
 		this.notSent = notSent;
 		loggedIn = game.isLoggedIn();
 		eventBus.register(this);
@@ -338,19 +351,26 @@ public class SidePanel
 		{
 			ask();
 		}
-		else if (keptPostsMayHaveChanged())
+		else if (shownPostsMayBeOutdated())
 		{
 			draw();
 		}
 	}
 
-	/**
-	 * The retry time and the kept posts are only read when the panel is drawn, so an open panel draws again
-	 * about once a minute, and as soon as the time to the next retry jumps up, which is a retry round passing.
-	 */
+	// The retry time and the kept posts are only read when the panel is drawn
+	private boolean shownPostsMayBeOutdated()
+	{
+		return open && numbersDrawn && keptPostsMayHaveChanged();
+	}
+
 	private boolean keptPostsMayHaveChanged()
 	{
-		return open && numbersDrawn && (aMinuteHasPassedSinceTheDrawing() || secondsUntilRetry.getAsLong() > secondsUntilRetryWhenDrawn);
+		return aMinuteHasPassedSinceTheDrawing() || aRetryRoundHasFinishedSinceTheDrawing();
+	}
+
+	private boolean aRetryRoundHasFinishedSinceTheDrawing()
+	{
+		return retryRounds.finished() != retryRoundsFinishedWhenDrawn;
 	}
 
 	private boolean aMinuteHasPassedSinceTheDrawing()
@@ -499,7 +519,7 @@ public class SidePanel
 		}
 		int request = ++drawing;
 		drawnAtMillis = clockMillis.getAsLong();
-		secondsUntilRetryWhenDrawn = secondsUntilRetry.getAsLong();
+		retryRoundsFinishedWhenDrawn = retryRounds.finished();
 		MemberPanel shown = numbers;
 		game.onClientThread(() -> readTheGameThenBuild(shown, request));
 	}
@@ -568,7 +588,7 @@ public class SidePanel
 
 	private GameProgress progressWithStoredBests(GameRead read)
 	{
-		if (!read.isOfANamedPlayer())
+		if (!read.carriesMainGameProgress())
 		{
 			return read.getProgress();
 		}
@@ -628,7 +648,7 @@ public class SidePanel
 
 	private OptionalLong untilTheNextRetry()
 	{
-		long seconds = secondsUntilRetry.getAsLong();
+		long seconds = retryRounds.secondsUntilNext();
 		return seconds > 0 ? OptionalLong.of(seconds) : OptionalLong.empty();
 	}
 

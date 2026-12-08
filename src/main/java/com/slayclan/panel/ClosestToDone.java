@@ -20,6 +20,7 @@ class ClosestToDone
 	enum Empty
 	{
 		NONE,
+		TASKS_NOT_LOADED,
 		NO_GOALS,
 		NO_STORED_TIME,
 		NO_PROGRESS_KNOWN,
@@ -39,6 +40,10 @@ class ClosestToDone
 
 	static ClosestToDone of(Map<String, TaskList.Tier> tiers)
 	{
+		if (tiers.isEmpty())
+		{
+			return new ClosestToDone(List.of(), Empty.TASKS_NOT_LOADED);
+		}
 		List<TaskList.Row> rows = tiers.values().stream().flatMap(tier -> tier.getRows().stream()).collect(Collectors.toList());
 		List<Line> lines = rows.stream()
 			.map(ClosestToDone::lineOf)

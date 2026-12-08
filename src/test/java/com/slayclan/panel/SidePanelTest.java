@@ -12,6 +12,7 @@ import com.slayclan.progress.TaskProgressStore;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -25,6 +26,7 @@ import javax.swing.SwingUtilities;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Player;
+import net.runelite.api.WorldType;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.client.callback.ClientThread;
@@ -93,6 +95,7 @@ public class SidePanelTest
 	private final AtomicLong clock = new AtomicLong(1_000_000);
 	private final AtomicLong untilRetry = new AtomicLong(120);
 	private final NotSentPosts notSent = new NotSentPosts();
+	private final AtomicLong retryRoundsFinished = new AtomicLong();
 	private SidePanel sidePanel;
 
 	@Before
@@ -103,6 +106,7 @@ public class SidePanelTest
 		when(config.botUrl()).thenReturn(BOT);
 		when(config.clanToken()).thenReturn("sc_token");
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getWorldType()).thenReturn(EnumSet.of(WorldType.MEMBERS));
 		when(client.getLocalPlayer()).thenReturn(player);
 		when(player.getName()).thenReturn("Amu2e");
 		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of());
@@ -147,6 +151,16 @@ public class SidePanelTest
 		settle();
 
 		assertEquals(List.of(false), readsOnTheGameThread);
+	}
+
+	@Test
+	public void onALeaguesWorldThePanelReadsNoStoredBestsOfTheSeasonalAccount() throws Exception
+	{
+		when(client.getWorldType()).thenReturn(EnumSet.of(WorldType.MEMBERS, WorldType.SEASONAL));
+
+		open(started());
+
+		verify(configManager, never()).getRSProfileKey();
 	}
 
 	@Test
@@ -585,7 +599,7 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void aKeptPostThatWasSentInTheRetryRoundLeavesTheListWithoutWaitingForTheBot() throws Exception
+	public void aKeptPostThatWasSentInTheRetryRoundLeavesTheListAsSoonAsTheRoundIsOverWithoutWaitingForTheBot() throws Exception
 	{
 		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(keptDrop()));
 		untilRetry.set(5);
@@ -596,6 +610,7 @@ public class SidePanelTest
 		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of());
 		clock.addAndGet(6_000);
 		untilRetry.set(599);
+		retryRoundsFinished.incrementAndGet();
 		tick();
 
 		assertFalse(texts(button).stream().anyMatch(text -> text != null && text.startsWith("retry")));
@@ -684,6 +699,21 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void theKeptPostsAreNotReadAgainWhileTheRetryRoundIsStillSendingThem() throws Exception
+	{
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(keptDrop()));
+		untilRetry.set(5);
+		NavigationButton button = started();
+		open(button);
+
+		clock.addAndGet(6_000);
+		untilRetry.set(599);
+		tick();
+
+		verify(pendingPostStore, times(1)).load(anyLong(), any());
+	}
+
+	@Test
 	public void thePostsAreNotReadAgainOnEveryTick() throws Exception
 	{
 		NavigationButton button = started();
@@ -752,7 +782,7 @@ public class SidePanelTest
 	{
 		when(config.showSidePanel()).thenReturn(false);
 
-		sidePanel.startUp(untilRetry::get, notSent::newestFirst);
+		sidePanel.startUp(retryRounds(), notSent::newestFirst);
 		settle();
 
 		verify(clientToolbar, never()).addNavigation(any());
@@ -764,9 +794,27 @@ public class SidePanelTest
 			new PostPayload("drop", "0123456789abcdef", "Amu2e", null, "2026-11-28T09:00:00Z", Map.of("Item", "Dragon warhammer"), null, null));
 	}
 
+	private RetryRounds retryRounds()
+	{
+		return new RetryRounds()
+		{
+			@Override
+			public long secondsUntilNext()
+			{
+				return untilRetry.get();
+			}
+
+			@Override
+			public long finished()
+			{
+				return retryRoundsFinished.get();
+			}
+		};
+	}
+
 	private NavigationButton started() throws Exception
 	{
-		sidePanel.startUp(untilRetry::get, notSent::newestFirst);
+		sidePanel.startUp(retryRounds(), notSent::newestFirst);
 		settle();
 		return lastAdded();
 	}
