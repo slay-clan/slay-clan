@@ -81,7 +81,8 @@ public class UntrackedDrops
 		Map<String, List<NamedItem>> bySource = new LinkedHashMap<>();
 		for (Candidate candidate : due)
 		{
-			handled(candidate.getKey(), tick);
+			// Not handled just now, which would take the same item from the next container for an echo of this one
+			postedThisLogin.add(candidate.getKey());
 			bySource.computeIfAbsent(candidate.getSource(), source -> new ArrayList<>()).add(candidate.getItem());
 		}
 		return bySource.entrySet().stream()

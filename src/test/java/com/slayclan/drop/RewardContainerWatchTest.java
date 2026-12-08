@@ -52,6 +52,16 @@ public class RewardContainerWatchTest
 	}
 
 	@Test
+	public void aRewardFromAContainerClickedFromTwentyTilesAwayStillCounts()
+	{
+		watch.clicked(COFFIN, inventory(empty()), 100);
+
+		Optional<ContainerReward> reward = watch.inventoryChanged(inventory(item(RING, 1)), 100 + 20);
+
+		assertEquals(Optional.of(new ContainerReward(COFFIN, List.of(new Item(RING, 1)))), reward);
+	}
+
+	@Test
 	public void itemsAppearingAfterTheWatchWindowAreNoReward()
 	{
 		watch.clicked(COFFIN, inventory(empty()), 100);

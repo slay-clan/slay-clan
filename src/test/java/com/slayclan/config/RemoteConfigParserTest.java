@@ -189,6 +189,53 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
+	public void rewardContainersWrittenAsAnObjectStillLoadTheClanConfigAndWatchNoContainer()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"rewardContainers\":{},\"tasks\"");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertFalse(config.isRewardContainer("Grand Hallowed Coffin"));
+	}
+
+	@Test
+	public void rewardContainersWrittenAsAListOfObjectsStillLoadTheClanConfigAndWatchNoContainer()
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"rewardContainers\":[{\"name\":\"Grand Hallowed Coffin\"}],\"tasks\"");
+
+		RemoteConfig config = parser.parse(json).orElseThrow();
+
+		assertFalse(config.isRewardContainer("Grand Hallowed Coffin"));
+	}
+
+	@Test
+	public void skippedItemsHoldingANestedListStillLoadTheClanConfigAndKeepTheSkippedLogPages()
+	{
+		RemoteConfig config = parser.parse(withFallback("{\"skipContent\":[\"Magic Training Arena\"],\"skipItems\":[\"Swift blade\",[\"Master wand\"]]}")).orElseThrow();
+
+		assertTrue(config.getCollectionLogFallback().skips("Master wand", Set.of("Magic Training Arena")));
+		assertFalse(config.getCollectionLogFallback().skips("Swift blade", Set.of()));
+	}
+
+	@Test
+	public void skippedLogPagesWrittenAsAnObjectStillLoadTheClanConfigAndKeepTheSkippedItems()
+	{
+		RemoteConfig config = parser.parse(withFallback("{\"skipContent\":{},\"skipItems\":[\"Swift blade\"]}")).orElseThrow();
+
+		assertTrue(config.getCollectionLogFallback().skips("Swift blade", Set.of()));
+		assertFalse(config.getCollectionLogFallback().skips("Master wand", Set.of("Magic Training Arena")));
+	}
+
+	@Test
+	public void skippedItemsWrittenAsAnObjectStillLoadTheClanConfigAndKeepTheSkippedLogPages()
+	{
+		RemoteConfig config = parser.parse(withFallback("{\"skipContent\":[\"Magic Training Arena\"],\"skipItems\":{}}")).orElseThrow();
+
+		assertTrue(config.getCollectionLogFallback().skips("Master wand", Set.of("Magic Training Arena")));
+		assertFalse(config.getCollectionLogFallback().skips("Swift blade", Set.of()));
+	}
+
+	@Test
 	public void clanConfigWithoutRewardContainersWatchesNoContainerAtAll()
 	{
 		RemoteConfig config = parser.parse(TestConfigs.VALID_JSON).orElseThrow();

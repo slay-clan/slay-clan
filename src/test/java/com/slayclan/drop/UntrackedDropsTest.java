@@ -111,6 +111,18 @@ public class UntrackedDropsTest
 	}
 
 	@Test
+	public void sameItemFromTheNextContainerRightAfterThePostOfTheFirstIsPostedToo()
+	{
+		int firstPosted = 100 + UntrackedDrops.CONTAINER_WAIT_TICKS + 1;
+		coffinGave(RING_OF_ENDURANCE, 100);
+		assertEquals(1, drops.due(firstPosted).size());
+
+		coffinGave(RING_OF_ENDURANCE, firstPosted + 1);
+
+		assertEquals(List.of(new UntrackedLoot(COFFIN, List.of(RING_OF_ENDURANCE))), drops.due(200));
+	}
+
+	@Test
 	public void containerRewardTheLootTrackerAlsoReportsIsLeftToTheLootTracker()
 	{
 		coffinGave(RING_OF_ENDURANCE, 100);

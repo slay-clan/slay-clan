@@ -102,7 +102,7 @@ public class RemoteConfigParser
 		config.setTasks(tasks(root.get("tasks")));
 		config.setIgnoredContent(strings(root.get("ignoredContent")));
 		config.setPbSeasonStart(string(root, "pbSeasonStart"));
-		config.setRewardContainers(strings(root.get("rewardContainers")).stream()
+		config.setRewardContainers(optionalStrings(root, "rewardContainers").stream()
 			.filter(RemoteConfigParser::namesFewEnoughObjects)
 			.collect(Collectors.toList()));
 		config.setCollectionLogFallback(collectionLogFallback(root.get("collectionLogFallback")));
@@ -116,7 +116,40 @@ public class RemoteConfigParser
 			return CollectionLogFallback.skippingNothing();
 		}
 		JsonObject rules = element.getAsJsonObject();
-		return new CollectionLogFallback(strings(rules.get("skipContent")), strings(rules.get("skipItems")));
+		return new CollectionLogFallback(optionalStrings(rules, "skipContent"), optionalStrings(rules, "skipItems"));
+	}
+
+	// An optional drop setting in the wrong shape must not reject the whole config and silence every post
+	private List<String> optionalStrings(JsonObject parent, String key)
+	{
+		JsonElement element = parent.get(key);
+		if (isNeitherANameNorAListOfNames(element))
+		{
+			log.warn("Clan config setting '{}' ignored: it is neither a name nor a list of names", key);
+			return List.of();
+		}
+		return strings(element);
+	}
+
+	private static boolean isNeitherANameNorAListOfNames(JsonElement element)
+	{
+		return isWrittenAsAnObject(element) || holdsSomethingOtherThanNames(element);
+	}
+
+	private static boolean holdsSomethingOtherThanNames(JsonElement element)
+	{
+		if (element == null || !element.isJsonArray())
+		{
+			return false;
+		}
+		for (JsonElement entry : element.getAsJsonArray())
+		{
+			if (entry.isJsonObject() || entry.isJsonArray())
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static boolean isWrittenAsAnObject(JsonElement element)

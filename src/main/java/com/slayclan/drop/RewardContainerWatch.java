@@ -13,8 +13,9 @@ import net.runelite.api.Item;
  */
 public class RewardContainerWatch
 {
-	// Covers running about ten tiles to the container plus its opening animation
-	static final int WATCH_TICKS = 10;
+	// Covers walking over twenty tiles to the container plus its opening animation. A longer wait costs little, since
+	// every click that could bring items in ends the watch first
+	static final int WATCH_TICKS = 25;
 
 	private String container;
 	private int clickedAt;
