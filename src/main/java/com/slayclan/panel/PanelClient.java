@@ -34,6 +34,8 @@ public class PanelClient
 	private static final int NOT_FOUND = 404;
 	// The bot bounds its first read of the clan sheet after a start at 25 seconds, so its answer comes before this
 	private static final int ANSWER_TIMEOUT_SECONDS = 30;
+	// The read timeout only bounds the gap between bytes, so a host that trickles its answer needs this too
+	private static final long WHOLE_ANSWER_TIMEOUT_MILLIS = 60_000;
 
 	private final OkHttpClient httpClient;
 	private final Function<String, PanelFetch> parser;
@@ -46,11 +48,17 @@ public class PanelClient
 
 	PanelClient(OkHttpClient httpClient, Function<String, PanelFetch> parser)
 	{
+		this(httpClient, parser, WHOLE_ANSWER_TIMEOUT_MILLIS);
+	}
+
+	PanelClient(OkHttpClient httpClient, Function<String, PanelFetch> parser, long wholeAnswerTimeoutMillis)
+	{
 		// Redirects are not followed, since the token may only go to the address the member set
 		this.httpClient = httpClient.newBuilder()
 			.followRedirects(false)
 			.followSslRedirects(false)
 			.readTimeout(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+			.callTimeout(wholeAnswerTimeoutMillis, TimeUnit.MILLISECONDS)
 			.build();
 		this.parser = parser;
 	}

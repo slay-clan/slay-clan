@@ -47,8 +47,9 @@ public class PanelView
 	boolean complete;
 
 	/**
-	 * The points and the rank are the panel itself, so a failure there fails the whole view. Every other part is
-	 * built on its own and left empty when it breaks, so one unreadable task or event never hides the numbers.
+	 * The points, the rank and the way to the next rank are the panel itself, so a failure there fails the whole
+	 * view. Every other part is built on its own and left empty when it breaks, so one unreadable task or event
+	 * never hides the numbers.
 	 */
 	public static PanelView of(PanelSources sources)
 	{
@@ -66,7 +67,7 @@ public class PanelView
 			iconTitle(ranks, accounts.getIconRank()),
 			iconTitle(ranks, panel.getRank()),
 			rankBar,
-			parts.built("rank up", null, () -> RankUp.of(panel, names).orElse(null)),
+			RankUp.of(panel, names).orElse(null),
 			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
 			tiers,
