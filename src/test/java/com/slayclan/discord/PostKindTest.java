@@ -1,5 +1,6 @@
 package com.slayclan.discord;
 
+import java.util.Optional;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -10,7 +11,13 @@ public class PostKindTest
 	@Test
 	public void kindIsFoundByTheNameThePostCarries()
 	{
-		assertEquals(PostKind.CLOG_SNAPSHOT, PostKind.named("clog-snapshot"));
+		assertEquals(Optional.of(PostKind.CLOG_SNAPSHOT), PostKind.find("clog-snapshot"));
+	}
+
+	@Test
+	public void aKindThisVersionDoesNotKnowIsNotFound()
+	{
+		assertEquals(Optional.empty(), PostKind.find("buy-in"));
 	}
 
 	@Test

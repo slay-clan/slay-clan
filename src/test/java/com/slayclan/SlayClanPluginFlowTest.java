@@ -1391,7 +1391,12 @@ public class SlayClanPluginFlowTest
 
 	private void botRecordsEveryPostSaying(String message)
 	{
-		botAnswersEveryPost(payload -> payload.postKind().isFeed() ? BotReply.recorded(null) : BotReply.recorded(message));
+		botAnswersEveryPost(payload -> isFeed(payload) ? BotReply.recorded(null) : BotReply.recorded(message));
+	}
+
+	private static boolean isFeed(PostPayload payload)
+	{
+		return PostKind.find(payload.getKind()).map(PostKind::isFeed).orElse(false);
 	}
 
 	private void botAnswersEveryPost(java.util.function.Function<PostPayload, BotReply> answer)
@@ -1771,7 +1776,7 @@ public class SlayClanPluginFlowTest
 	// The activity feed goes out on its own at login, so tests about what the member did look past it
 	private List<PostPayload> postedTasksDropsAndBests()
 	{
-		return posted().stream().filter(payload -> !payload.postKind().isFeed()).collect(Collectors.toList());
+		return posted().stream().filter(payload -> !isFeed(payload)).collect(Collectors.toList());
 	}
 
 	private List<String> postedTasks()
