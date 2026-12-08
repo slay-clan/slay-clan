@@ -1,6 +1,5 @@
 package com.slayclan.trigger;
 
-import com.slayclan.task.Names;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -25,7 +24,7 @@ public class ContractTracker
 	private Map<String, Integer> heldContracts;
 	private String consumedContract;
 	private int consumedTick;
-	private String reportedByFallback;
+	private boolean fallbackReportAwaitsTheGamesLine;
 
 	public void onInventory(Map<String, Integer> itemCounts, int tick)
 	{
@@ -46,7 +45,7 @@ public class ContractTracker
 					log.info("{} left the inventory, counting the next Yama kill within {} ticks", held.getKey(), MAX_FIGHT_TICKS);
 					consumedContract = held.getKey();
 					consumedTick = tick;
-					reportedByFallback = null;
+					fallbackReportAwaitsTheGamesLine = false;
 				}
 			}
 		}
@@ -83,20 +82,20 @@ public class ContractTracker
 		String contract = consumedContract;
 		consumedContract = null;
 		log.info("{} fulfilled", contract);
-		reportedByFallback = Triggers.contract(contract);
-		return Optional.of(reportedByFallback);
+		fallbackReportAwaitsTheGamesLine = true;
+		return Optional.of(Triggers.contract(contract));
 	}
 
 	/**
-	 * Reports a contract the game confirmed, once per consumed contract: if the Yama kill already reported it,
-	 * the confirmation that arrives after it is swallowed. Any confirmation settles the fight, also one naming
-	 * another contract than the one seen leaving the inventory, so the kill never posts a second contract.
+	 * Reports a contract the game confirmed, once per consumed contract. Whichever comes first settles the fight:
+	 * a confirmation after the Yama kill already reported a contract is swallowed, whatever contract it names,
+	 * and a confirmation before the kill means the kill posts no contract.
 	 */
 	public Optional<String> onFulfilled(String contractTrigger)
 	{
-		if (Names.matches(reportedByFallback, contractTrigger))
+		if (fallbackReportAwaitsTheGamesLine)
 		{
-			reportedByFallback = null;
+			fallbackReportAwaitsTheGamesLine = false;
 			return Optional.empty();
 		}
 		consumedContract = null;
