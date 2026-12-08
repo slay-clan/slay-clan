@@ -16,6 +16,7 @@ import com.slayclan.discord.BotTarget;
 import com.slayclan.discord.KeptScreenshots;
 import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PendingPostStore;
+import com.slayclan.discord.PostKind;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.PluginVersion;
@@ -1299,6 +1300,120 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void aPbTooSlowForTheBoardStaysOutOfTheChat()
+	{
+		tasks();
+		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+
+		login();
+		killWithNewPersonalBest();
+
+		assertEquals(1, posted("pb").size());
+		verify(client, never()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("under the board minimum."), isNull());
+	}
+
+	@Test
+	public void aPbTooSlowForTheBoardShowsWhenTheSettingIsOn()
+	{
+		tasks();
+		when(config.showPbTooSlow()).thenReturn(true);
+		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+
+		login();
+		killWithNewPersonalBest();
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum."), isNull());
+	}
+
+	@Test
+	public void aPbRefusedForAMissingScreenshotShowsEvenWhenTooSlowPbsAreHidden()
+	{
+		tasks();
+		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(CompletableFuture.completedFuture(
+			BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing.")));
+
+		login();
+		killWithNewPersonalBest();
+
+		verify(client, atLeastOnce()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Personal best not recorded: the screenshot is missing."), isNull());
+	}
+
+	@Test
+	public void aPbAtABossWithoutABoardShowsWhyInTheChat()
+	{
+		tasks();
+		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(CompletableFuture.completedFuture(
+			BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board.")));
+
+		login();
+		killWithNewPersonalBest();
+
+		verify(client, atLeastOnce()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board."), isNull());
+	}
+
+	@Test
+	public void aKeptPbAnsweredTooSlowForTheBoardOnRetryStaysOutOfTheChat()
+	{
+		tasks();
+		PendingPost pending = new PendingPost(Instant.now().toString(), payload("Kept PB").withKind("pb"));
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(pending));
+		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+
+		login();
+		ticks(16);
+
+		verify(botClient).send(any(), resendOf(pending.getPayload()), (byte[]) any());
+		verify(client, never()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("under the board minimum."), isNull());
+	}
+
+	@Test
+	public void aClanTaskTheBotDidNotSendForReviewStillShowsInTheChat()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		botRecordsEveryPostSaying("Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now.");
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now."), isNull());
+	}
+
+	private void botFindsEveryPbTooSlowForTheBoard(String message)
+	{
+		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind()) ? BotReply.pbTooSlowForTheBoard(message) : BotReply.recorded(null));
+	}
+
+	private void botRecordsEveryPostSaying(String message)
+	{
+		botAnswersEveryPost(payload -> isFeed(payload) ? BotReply.recorded(null) : BotReply.recorded(message));
+	}
+
+	private static boolean isFeed(PostPayload payload)
+	{
+		return PostKind.find(payload.getKind()).map(PostKind::isFeed).orElse(false);
+	}
+
+	private void botAnswersEveryPost(java.util.function.Function<PostPayload, BotReply> answer)
+	{
+		when(botClient.send(any(), any(), (byte[]) any())).thenAnswer(invocation ->
+			CompletableFuture.completedFuture(answer.apply(invocation.getArgument(1))));
+	}
+
+	private void killWithNewPersonalBest()
+	{
+		ticks(16);
+		chat("Fight duration: <col=ff0000>0:55</col> (new personal best)");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+	}
+
+	@Test
 	public void oneTimeTaskRefusedForTheMembersSetupPostsAgainAfterTheNextLogin()
 	{
 		TaskDefinition task = task("cave-runner", "KILL:TzTok-Jad", null, 0, false);
@@ -1661,7 +1776,7 @@ public class SlayClanPluginFlowTest
 	// The activity feed goes out on its own at login, so tests about what the member did look past it
 	private List<PostPayload> postedTasksDropsAndBests()
 	{
-		return posted().stream().filter(payload -> !payload.postKind().isFeed()).collect(Collectors.toList());
+		return posted().stream().filter(payload -> !isFeed(payload)).collect(Collectors.toList());
 	}
 
 	private List<String> postedTasks()
