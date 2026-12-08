@@ -628,7 +628,6 @@ public class SidePanelTest
 		untilRetry.set(5);
 		NavigationButton button = started();
 		open(button);
-		press(button, "Posts");
 
 		clock.addAndGet(6_000);
 		untilRetry.set(599);
