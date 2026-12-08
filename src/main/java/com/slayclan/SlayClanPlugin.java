@@ -344,15 +344,16 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh = null;
 		}
 		sidePanel.shutDown();
-		// The pairing belongs to the client thread, and its last posts must go out before the retries stop. The clan
-		// config is cleared below before that thread runs, so those posts go with the config from now.
+		// Cancelled here, not on the client thread, so a quick restart cannot have its own retries cancelled
+		botClient.cancelRetries();
+		// The pairing belongs to the client thread. The clan config is cleared below before that thread runs, so its
+		// last posts go with the config from now.
 		ClogUnlockPairing<ClogLineArrival> stoppedPairing = clogUnlockPairing;
 		RemoteConfig configAtStop = remoteConfigService.current();
 		clientThread.invoke(() ->
 		{
 			BotTarget lastTarget = targetFor(configAtStop);
 			stoppedPairing.flush((unlock, arrival) -> reportCollectionLogItem(lastTarget, unlock, arrival));
-			botClient.cancelRetries();
 		});
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);
