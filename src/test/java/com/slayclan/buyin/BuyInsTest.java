@@ -4,12 +4,16 @@ import com.slayclan.activity.Account;
 import com.slayclan.discord.BotReply;
 import com.slayclan.discord.BotTarget;
 import com.slayclan.discord.PostPayload;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -24,15 +28,21 @@ public class BuyInsTest
 	private static final BuyInEvent BINGO = new BuyInEvent("200", "Bingo");
 	private static final BuyInTrade MUSE_PAYS = new BuyInTrade(new CompletedTrade("Muse", 100_000_000), false, new Account("Xalchs", 7L));
 	private static final BuyInTrade IMVE_PAYS = new BuyInTrade(new CompletedTrade("Imve", 50_000_000), false, new Account("Xalchs", 7L));
+	private static final BuyInTrade IMVE_PAYS_THE_ALT = new BuyInTrade(new CompletedTrade("Imve", 50_000_000), false, new Account("Xalchs alt", 8L));
 	private static final Instant LAST_WEEK = Instant.parse("2026-11-27T20:15:00Z");
 	private static final String POSTING_OFF = "Not sent: plugin turned off. The trade stays here until you answer again.";
+	private static final String NOT_ASKED = "The clan bot could not be reached after this trade, so nothing was asked. The trade stays here until you answer.";
 
 	private final FakeAsker asker = new FakeAsker();
-	private final FakeMemory memory = new FakeMemory();
+	private final FakeProfile profile = new FakeProfile();
+	private FakeMemory memory;
 	private final FakePosting posting = new FakePosting();
 	private WaitingTrades waiting = WaitingTrades.NONE;
 	private CompletableFuture<List<BuyInEvent>> openEvents = CompletableFuture.completedFuture(List.of(SWEATFEST));
 	private boolean botUnreachable;
+	private boolean botWithoutBuyIns;
+	private EventsNotAnswered.Why botRefuses;
+	private int reminders;
 	private BuyIns buyIns;
 
 	@Before
@@ -60,9 +70,68 @@ public class BuyInsTest
 	}
 
 	@Test
-	public void aTradeWhileTheBotCannotSayWhichEventsAreOpenAsksNothing()
+	public void aTradeWhileTheBotCannotBeReachedOpensNoQuestionButKeepsTheTradeInThePanelAndSaysWhy()
 	{
 		botUnreachable = true;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertTrue(asker.asked.isEmpty());
+		assertEquals(List.of("Muse gave you 100m"), gaveYou(waiting.getTrades()));
+		assertEquals(NOT_ASKED, waiting.getNotice());
+	}
+
+	@Test
+	public void aTradeWhileTheBotRefusesTheTokenIsKeptAndSaysTheTokenWasNotAccepted()
+	{
+		botRefuses = EventsNotAnswered.Why.TOKEN_REFUSED;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(1, waiting.getTrades().size());
+		assertEquals("The clan bot did not accept your clan token after this trade, so nothing was asked. The trade stays here until you answer.",
+			waiting.getNotice());
+	}
+
+	@Test
+	public void aTradeWhileTheBotIsBusyIsKeptAndSaysTheBotWasBusy()
+	{
+		botRefuses = EventsNotAnswered.Why.BUSY;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(1, waiting.getTrades().size());
+		assertEquals("The clan bot was busy after this trade, so nothing was asked. The trade stays here until you answer.", waiting.getNotice());
+	}
+
+	@Test
+	public void pressingAnswerInThePanelWhileTheBotRefusesTheTokenOpensNoQuestionAndSaysTheTokenWasNotAccepted()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+		asker.answer(BuyInAnswer.CLOSED);
+		botRefuses = EventsNotAnswered.Why.TOKEN_REFUSED;
+
+		buyIns.ask(waiting.getTrades().get(0));
+
+		assertEquals(1, asker.asked.size());
+		assertEquals("The clan bot did not accept your clan token, so it is not known which events take buy-ins. The trade stays here until you answer again.",
+			waiting.getNotice());
+	}
+
+	@Test
+	public void aTradeWhileTheBotCannotBeReachedIsKeptForTheNextSession()
+	{
+		botUnreachable = true;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(1, profile.all().size());
+	}
+
+	@Test
+	public void aTradeWhileTheBotIsFromBeforeBuyInsAsksNothingAndKeepsNothing()
+	{
+		botWithoutBuyIns = true;
 
 		buyIns.tradeCompleted(MUSE_PAYS);
 
@@ -89,6 +158,56 @@ public class BuyInsTest
 
 		assertEquals(1, waiting.getTrades().size());
 		assertTrue(posting.sent.isEmpty());
+	}
+
+	@Test
+	public void closingTheQuestionRemindsThatTheTradeWaits()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		asker.answer(BuyInAnswer.CLOSED);
+
+		assertEquals(1, reminders);
+	}
+
+	@Test
+	public void answeringNoRemindsOfNothing()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		asker.answer(BuyInAnswer.NO);
+
+		assertEquals(0, reminders);
+	}
+
+	@Test
+	public void aTradeWhileTheBotCannotBeReachedRemindsThatTheTradeWaits()
+	{
+		botUnreachable = true;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(1, reminders);
+	}
+
+	@Test
+	public void tradesLeftUnansweredLastSessionRemindThatTheyWaitAtStart()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+		asker.answer(BuyInAnswer.CLOSED);
+		reminders = 0;
+
+		start();
+
+		assertEquals(1, reminders);
+	}
+
+	@Test
+	public void aStartWithoutWaitingTradesRemindsOfNothing()
+	{
+		start();
+
+		assertEquals(0, reminders);
 	}
 
 	@Test
@@ -141,7 +260,7 @@ public class BuyInsTest
 	@Test
 	public void pressingAnswerInThePanelWhilePostingIsOffOpensNoQuestionAndSaysWhy()
 	{
-		memory.kept = List.of(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
 		start();
 		posting.target = Optional.empty();
 
@@ -165,7 +284,7 @@ public class BuyInsTest
 	@Test
 	public void aTradeAnsweredDaysLaterIsSentWithTheTimeOfTheTrade()
 	{
-		memory.kept = List.of(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
 		start();
 
 		buyIns.ask(waiting.getTrades().get(0));
@@ -385,7 +504,7 @@ public class BuyInsTest
 
 		asker.answer(BuyInAnswer.CLOSED);
 
-		assertEquals(1, memory.kept.size());
+		assertEquals(1, profile.all().size());
 	}
 
 	@Test
@@ -400,20 +519,72 @@ public class BuyInsTest
 	}
 
 	@Test
+	public void aTradeTheAltClientOnTheSameProfileKeptSurvivesAnsweringATradeOnTheMain()
+	{
+		UnansweredTrade altsTrade = new UnansweredTrade(IMVE_PAYS_THE_ALT, LAST_WEEK);
+		FakeMemory altClient = profile.clientView();
+		buyIns.tradeCompleted(MUSE_PAYS);
+		altClient.keep(8L, List.of(altsTrade));
+
+		asker.answer(BuyInAnswer.NO);
+
+		assertEquals(List.of(altsTrade), profile.all());
+	}
+
+	@Test
+	public void aTradeTheAltClientOnTheSameProfileKeptSurvivesANewTradeOnTheMain()
+	{
+		UnansweredTrade altsTrade = new UnansweredTrade(IMVE_PAYS_THE_ALT, LAST_WEEK);
+		profile.clientView().keep(8L, List.of(altsTrade));
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(List.of("Muse gave you 100m", "Imve gave you 50m"), gaveYou(profile.all()));
+	}
+
+	@Test
+	public void aTradeTheAltClientAnsweredDoesNotComeBackWhenTheMainKeepsANewTrade()
+	{
+		UnansweredTrade altsTrade = new UnansweredTrade(IMVE_PAYS_THE_ALT, LAST_WEEK);
+		profile.holds(altsTrade);
+		FakeMemory altClient = profile.clientView();
+		start();
+		altClient.keep(8L, List.of());
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(List.of("Muse gave you 100m"), gaveYou(profile.all()));
+	}
+
+	@Test
 	public void anAnsweredTradeIsNotKeptForTheNextSession()
 	{
 		buyIns.tradeCompleted(MUSE_PAYS);
 
 		asker.answer(BuyInAnswer.NO);
 
-		assertEquals(List.of(), memory.kept);
+		assertEquals(List.of(), profile.all());
 	}
 
 	private void start()
 	{
 		waiting = WaitingTrades.NONE;
-		buyIns = new BuyIns(target -> botUnreachable ? CompletableFuture.completedFuture(Optional.empty()) : openEvents.thenApply(Optional::of), asker, Runnable::run, memory);
-		buyIns.start(posting, trades -> waiting = trades);
+		memory = profile.clientView();
+		buyIns = new BuyIns(target -> openEventsAsTheBotAnswers(), asker, Runnable::run, memory);
+		buyIns.start(posting, trades -> waiting = trades, () -> reminders++);
+	}
+
+	private CompletableFuture<Optional<List<BuyInEvent>>> openEventsAsTheBotAnswers()
+	{
+		if (botUnreachable)
+		{
+			return CompletableFuture.failedFuture(new IOException("connection refused"));
+		}
+		if (botRefuses != null)
+		{
+			return CompletableFuture.failedFuture(new EventsNotAnswered(botRefuses));
+		}
+		return botWithoutBuyIns ? CompletableFuture.completedFuture(Optional.empty()) : openEvents.thenApply(Optional::of);
 	}
 
 	private List<String> sentEventsAndAccounts()
@@ -500,20 +671,49 @@ public class BuyInsTest
 		}
 	}
 
+	// The synced RuneLite profile: each client reads it once at start and only writes the keys it changes
+	private static class FakeProfile
+	{
+		private final Map<Long, List<UnansweredTrade>> byAccount = new TreeMap<>();
+
+		FakeMemory clientView()
+		{
+			return new FakeMemory(this, new TreeMap<>(byAccount));
+		}
+
+		void holds(UnansweredTrade trade)
+		{
+			byAccount.put(trade.getTrade().getAccount().getHash(), List.of(trade));
+		}
+
+		List<UnansweredTrade> all()
+		{
+			return byAccount.values().stream().flatMap(List::stream).collect(Collectors.toList());
+		}
+	}
+
 	private static class FakeMemory implements TradeMemory
 	{
-		private List<UnansweredTrade> kept = List.of();
+		private final FakeProfile profile;
+		private final Map<Long, List<UnansweredTrade>> seen;
+
+		FakeMemory(FakeProfile profile, Map<Long, List<UnansweredTrade>> seen)
+		{
+			this.profile = profile;
+			this.seen = seen;
+		}
 
 		@Override
 		public List<UnansweredTrade> restore()
 		{
-			return kept;
+			return seen.values().stream().flatMap(List::stream).collect(Collectors.toList());
 		}
 
 		@Override
-		public void keep(List<UnansweredTrade> trades)
+		public void keep(long accountHash, List<UnansweredTrade> trades)
 		{
-			kept = trades;
+			seen.put(accountHash, List.copyOf(trades));
+			profile.byAccount.put(accountHash, List.copyOf(trades));
 		}
 	}
 }

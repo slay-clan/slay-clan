@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.slayclan.discord.BotTarget;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import okhttp3.OkHttpClient;
 import okhttp3.mockwebserver.MockResponse;
@@ -11,6 +12,8 @@ import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
 import okhttp3.mockwebserver.SocketPolicy;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.fail;
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -44,7 +47,7 @@ public class BuyInEventsClientTest
 	}
 
 	@Test
-	public void aBotFromBeforeBuyInsLeavesItUnknownWhichEventsAreOpen() throws Exception
+	public void aBotFromBeforeBuyInsCountsAsABotWithoutBuyInsSoNothingIsAsked() throws Exception
 	{
 		server.enqueue(new MockResponse().setResponseCode(404).setBody("{\"status\":\"error\",\"message\":\"Not found.\"}"));
 
@@ -52,11 +55,35 @@ public class BuyInEventsClientTest
 	}
 
 	@Test
-	public void aBotThatDropsTheConnectionLeavesItUnknownWhichEventsAreOpen() throws Exception
+	public void aBotThatDropsTheConnectionCountsAsNotReachedRatherThanAsABotWithoutBuyIns() throws Exception
 	{
 		server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START));
 
-		assertEquals(Optional.empty(), openEvents());
+		assertNotReached();
+	}
+
+	@Test
+	public void aBotAnsweringWithAServerErrorCountsAsNotReachedRatherThanAsABotWithoutBuyIns() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(503));
+
+		assertNotReached();
+	}
+
+	@Test
+	public void aTokenTheBotDoesNotAcceptIsReportedAsARefusedTokenRatherThanAsNotReached() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(401));
+
+		assertEquals(EventsNotAnswered.Why.TOKEN_REFUSED, whyNotAnswered());
+	}
+
+	@Test
+	public void aBotThatIsAskedTooOftenIsReportedAsBusyRatherThanAsNotReached() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(429));
+
+		assertEquals(EventsNotAnswered.Why.BUSY, whyNotAnswered());
 	}
 
 	@Test
@@ -68,11 +95,11 @@ public class BuyInEventsClientTest
 	}
 
 	@Test
-	public void anAnswerThatCannotBeReadLeavesItUnknownWhichEventsAreOpen() throws Exception
+	public void anAnswerThatCannotBeReadCountsAsNotReachedRatherThanAsABotWithoutBuyIns() throws Exception
 	{
 		server.enqueue(new MockResponse().setBody("not json"));
 
-		assertEquals(Optional.empty(), openEvents());
+		assertNotReached();
 	}
 
 	@Test
@@ -87,5 +114,31 @@ public class BuyInEventsClientTest
 	{
 		String botUrl = "http://localhost:" + server.getPort() + "/api/v1/posts";
 		return client.openEvents(new BotTarget(botUrl, TOKEN)).get(5, TimeUnit.SECONDS);
+	}
+
+	private void assertNotReached() throws Exception
+	{
+		try
+		{
+			openEvents();
+			fail("The bot was read as answering");
+		}
+		catch (ExecutionException notReached)
+		{
+			assertNotNull(notReached.getCause());
+		}
+	}
+
+	private EventsNotAnswered.Why whyNotAnswered() throws Exception
+	{
+		try
+		{
+			openEvents();
+			throw new AssertionError("The bot was read as answering");
+		}
+		catch (ExecutionException notAnswered)
+		{
+			return EventsNotAnswered.whyOf(notAnswered.getCause());
+		}
 	}
 }
