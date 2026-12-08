@@ -5,6 +5,7 @@ import com.slayclan.SlayClanConfig;
 import com.slayclan.activity.PersonalBestReader;
 import com.slayclan.activity.StoredPersonalBest;
 import com.slayclan.clan.ClanTitleIcons;
+import com.slayclan.clan.MainGameWorld;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.TaskDefinition;
 import com.slayclan.progress.TaskProgressStore;
@@ -95,6 +96,11 @@ public class GameSide
 		{
 			return GameRead.WITHOUT_A_PLAYER;
 		}
+		String playerName = client.getLocalPlayer().getName();
+		if (!MainGameWorld.sharesMainGameProgress(client.getWorldType()))
+		{
+			return new GameRead(playerName, client.getAccountHash(), GameProgress.UNKNOWN);
+		}
 		Map<String, Integer> experience = new HashMap<>();
 		for (Skill skill : Skill.values())
 		{
@@ -113,7 +119,7 @@ public class GameSide
 		}
 		GameProgress progress = new GameProgress(experience, client.getVarpValue(VarPlayerID.COLLECTION_COUNT),
 			List.of(), loggedItems);
-		return new GameRead(client.getLocalPlayer().getName(), client.getAccountHash(), progress);
+		return new GameRead(playerName, client.getAccountHash(), progress);
 	}
 
 	void rememberHidesDoneTasks(boolean hides)

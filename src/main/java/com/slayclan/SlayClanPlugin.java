@@ -29,6 +29,7 @@ import com.slayclan.buyin.ClanTitles;
 import com.slayclan.buyin.CompletedTrade;
 import com.slayclan.buyin.TradeRanks;
 import com.slayclan.buyin.TradeWatcher;
+import com.slayclan.buyin.WaitingTrades;
 import com.slayclan.clan.ClanInInstance;
 import com.slayclan.clan.ClanMembershipChecker;
 import com.slayclan.clan.ClanTeam;
@@ -59,6 +60,7 @@ import com.slayclan.drop.ValuableDrop;
 import com.slayclan.notsent.NotSentReason;
 import com.slayclan.notsent.NotSentRecorder;
 import com.slayclan.notsent.PostingBlock;
+import com.slayclan.panel.RetryRounds;
 import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
@@ -105,6 +107,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -245,6 +248,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	@Inject
 	private BuyIns buyIns;
+	// Written on the Swing thread, read on the client thread
+	private volatile int waitingTradeCount;
+	// Hops and reconnects also run onLogin, so the line about waiting trades is only due again after the login screen
+	private boolean tradesReminderDue = true;
 
 	private final RaidCompletionDetector raidCompletionDetector = new RaidCompletionDetector();
 	private final RaidTeamSizeDetector raidTeamSizeDetector = new RaidTeamSizeDetector();
@@ -277,6 +284,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private volatile ScheduledFuture<?> refreshTask;
 	private ScheduledFuture<?> configChangeRefresh;
 	private final AtomicBoolean retryInProgress = new AtomicBoolean();
+	private final AtomicLong retryRoundsFinished = new AtomicLong();
 	private boolean loginPending;
 	private final PersonalBestDetector personalBestDetector = new PersonalBestDetector();
 	private final List<TickedPersonalBest> recentPersonalBests = new ArrayList<>();
@@ -337,8 +345,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		executor.execute(() -> keptScreenshots.prune(Instant.now()));
 		forgetTheRetiredDiscordNameSetting();
 		notSent.whenChanged(sidePanel::notSentChanged);
-		sidePanel.startUp(this::secondsUntilPendingPostsAreRetried, notSent::newestFirst);
-		buyIns.start(buyInPosting(), trades -> sidePanel.unansweredTradesChanged(trades, buyIns::ask));
+		sidePanel.startUp(pendingPostRetryRounds(), notSent::newestFirst);
+		buyIns.start(buyInPosting(), this::unansweredTradesChanged, this::remindOfWaitingTrades);
 		refreshTask = executor.scheduleAtFixedRate(
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
@@ -352,10 +360,23 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 	}
 
-	private long secondsUntilPendingPostsAreRetried()
+	private RetryRounds pendingPostRetryRounds()
 	{
-		ScheduledFuture<?> nextRound = refreshTask;
-		return nextRound == null ? -1 : nextRound.getDelay(TimeUnit.SECONDS);
+		return new RetryRounds()
+		{
+			@Override
+			public long secondsUntilNext()
+			{
+				ScheduledFuture<?> nextRound = refreshTask;
+				return nextRound == null ? -1 : nextRound.getDelay(TimeUnit.SECONDS);
+			}
+
+			@Override
+			public long finished()
+			{
+				return retryRoundsFinished.get();
+			}
+		};
 	}
 
 	@Override
@@ -373,16 +394,17 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		sidePanel.shutDown();
 		buyIns.stop();
-		// The pairing belongs to the client thread, and its last posts must go out before the retries stop. The clan
-		// config is cleared below before that thread runs, so those posts go with the config from now. The Not sent
-		// list is cleared there too, so a drop the client thread was still handling cannot leave a row behind.
+		// Cancelled here, not on the client thread, so a quick restart cannot have its own retries cancelled
+		botClient.cancelRetries();
+		// The pairing belongs to the client thread. The clan config is cleared below before that thread runs, so its
+		// last posts go with the config from now. The Not sent list is cleared there too, so a drop the client thread
+		// was still handling cannot leave a row behind.
 		ClogUnlockPairing<ClogLineArrival> stoppedPairing = clogUnlockPairing;
 		RemoteConfig configAtStop = remoteConfigService.current();
 		clientThread.invoke(() ->
 		{
 			BotTarget lastTarget = targetFor(configAtStop);
 			stoppedPairing.flush((unlock, arrival) -> reportCollectionLogItem(lastTarget, unlock, arrival));
-			botClient.cancelRetries();
 			notSent.forget();
 		});
 		screenshotService.shutDown();
@@ -488,6 +510,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				endSessionUntilLoggedInAgain();
 				break;
 			case LOGIN_SCREEN:
+				tradesReminderDue = true;
 				clanInInstance.forget(Instant.now());
 				onSessionEnd();
 				notSent.forget();
@@ -526,6 +549,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	{
 		refreshRemoteConfig();
 		scheduleLoginChecks();
+		if (tradesReminderDue)
+		{
+			tradesReminderDue = false;
+			sayIfTradesWaitUnseen();
+		}
 	}
 
 	private void scheduleLoginChecks()
@@ -702,6 +730,13 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			public String whyNothingIsPosted()
 			{
 				return remoteConfigService.current() == null ? "clan config not loaded" : String.join(", ", postingBlockers());
+			}
+
+			@Override
+			public long buyInMinimum()
+			{
+				RemoteConfig remoteConfig = remoteConfigService.current();
+				return remoteConfig == null ? 0 : remoteConfig.getBuyIns().getMinimum();
 			}
 
 			@Override
@@ -2002,7 +2037,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		try
 		{
 			activityReporter.retry(this::botTarget, pendingPostStore.load(accountHash, Instant.now()))
-				.whenComplete((ignored, error) -> retryInProgress.set(false));
+				.whenComplete((ignored, error) ->
+				{
+					retryInProgress.set(false);
+					retryRoundsFinished.incrementAndGet();
+				});
 		}
 		catch (RuntimeException e)
 		{
@@ -2213,6 +2252,38 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			warnInChat("Slay Clan: enable the Loot Tracker plugin, otherwise drops and loot tasks are not detected.");
 		}
+	}
+
+	private void unansweredTradesChanged(WaitingTrades trades)
+	{
+		waitingTradeCount = trades.getTrades().size();
+		sidePanel.unansweredTradesChanged(trades, buyIns::ask);
+	}
+
+	private void remindOfWaitingTrades()
+	{
+		clientThread.invoke(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				sayIfTradesWaitUnseen();
+			}
+		});
+	}
+
+	// Only the side panel can answer a waiting trade, so with the panel hidden the chat is the only place it shows
+	private void sayIfTradesWaitUnseen()
+	{
+		int waiting = waitingTradeCount;
+		if (tradesWaitUnseen(waiting))
+		{
+			warnInChat("Slay Clan: " + waiting + " trade(s) wait for a buy-in or payout answer. Turn on Show side panel in the plugin settings to answer them.");
+		}
+	}
+
+	private boolean tradesWaitUnseen(int waiting)
+	{
+		return waiting > 0 && !config.showSidePanel();
 	}
 
 	private void warnInChat(String message)

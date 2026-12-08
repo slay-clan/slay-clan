@@ -7,5 +7,6 @@ public interface TradeMemory
 {
 	List<UnansweredTrade> restore();
 
-	void keep(List<UnansweredTrade> trades);
+	/** Replaces the kept trades of that one account; the other accounts' trades are left as stored. */
+	void keep(long accountHash, List<UnansweredTrade> trades);
 }

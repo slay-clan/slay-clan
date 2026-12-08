@@ -87,6 +87,15 @@ public class MeTabClosestToDoneTest
 	}
 
 	@Test
+	public void whileTheClanConfigHasNotLoadedTheBoxSaysTheTaskListHasNotLoadedInsteadOfNoGoals()
+	{
+		List<String> texts = PanelTexts.of(MeTabs.showing(MeTabs.sources(PanelJson.member()).clanConfig(null).game(SOME_XP)));
+
+		assertTrue(texts.contains("The clan's task list has not loaded yet."));
+		assertFalse(texts.contains("No tasks with a goal yet."));
+	}
+
+	@Test
 	public void whenOnlyTimedTasksLackAStoredTimeTheBoxSaysToFinishOne()
 	{
 		List<String> texts = PanelTexts.of(tabShowing(TIMED_CONFIG, PanelJson.member(), GameProgress.UNKNOWN));
