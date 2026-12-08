@@ -137,9 +137,9 @@ public class ClosestToDoneTest
 	}
 
 	@Test
-	public void withoutAnyTaskTheBoxSaysThereIsNoTaskWithAGoalYet()
+	public void whileTheClanTaskListHasNotLoadedTheBoxSaysSoInsteadOfClaimingThereAreNoGoals()
 	{
-		assertEquals(ClosestToDone.Empty.NO_GOALS, ClosestToDone.of(new LinkedHashMap<>()).getEmpty());
+		assertEquals(ClosestToDone.Empty.TASKS_NOT_LOADED, ClosestToDone.of(new LinkedHashMap<>()).getEmpty());
 	}
 
 	private static List<String> names(ClosestToDone closest)
