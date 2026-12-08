@@ -23,7 +23,7 @@ public class LootRouterTest
 	private final LootRouter router = new LootRouter(GE_PRICES);
 
 	@Test
-	public void aGistWithoutPieceDropsPostsTheSameDropsAndLootTasksAsBefore()
+	public void withoutPieceDropsADropTaskAndALootTaskEachPostTheirOwnItem()
 	{
 		RemoteConfig config = config(List.of(dropTask(), lootTask("pet", "Pet snakeling")), List.of());
 

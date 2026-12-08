@@ -1,6 +1,7 @@
 package com.slayclan.trigger;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -31,10 +32,15 @@ public class ContractFulfilledDetector
 
 	private static String capitalized(String word)
 	{
-		if (word.isEmpty() || SMALL_WORD.equalsIgnoreCase(word))
+		if (staysLowerCase(word))
 		{
-			return word.toLowerCase();
+			return word.toLowerCase(Locale.ROOT);
 		}
-		return Character.toUpperCase(word.charAt(0)) + word.substring(1).toLowerCase();
+		return Character.toUpperCase(word.charAt(0)) + word.substring(1).toLowerCase(Locale.ROOT);
+	}
+
+	private static boolean staysLowerCase(String word)
+	{
+		return word.isEmpty() || SMALL_WORD.equalsIgnoreCase(word);
 	}
 }
