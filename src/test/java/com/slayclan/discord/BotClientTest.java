@@ -258,7 +258,7 @@ public class BotClientTest
 	}
 
 	@Test
-	public void aScreenshotUploadMayTakeAFullMinuteBeforeItIsCutOff() throws Exception
+	public void aStalledScreenshotUploadWaitsAMinuteBeforeItIsGivenUp() throws Exception
 	{
 		AtomicInteger uploadTimeout = new AtomicInteger();
 		OkHttpClient watched = new OkHttpClient.Builder()

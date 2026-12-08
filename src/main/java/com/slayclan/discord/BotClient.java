@@ -73,8 +73,8 @@ public class BotClient
 	{
 		// The bot writes the sheet and posts the review message before it answers, and handles posts one at a
 		// time, so a login burst takes well over OkHttp's ten second default. Redirects are not followed, since
-		// a post may only go to the address the member set, never to one a response names. A full-size screenshot on
-		// a slow upload can take longer than OkHttp's ten second default write timeout
+		// a post may only go to the address the member set, never to one a response names. A screenshot send that
+		// stalls on a slow connection gets a minute instead of OkHttp's ten second default write timeout
 		this.httpClient = httpClient.newBuilder()
 			.readTimeout(RESPONSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 			.writeTimeout(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS)
