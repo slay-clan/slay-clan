@@ -34,7 +34,7 @@ Each post goes straight to the clan's bot with your token, in-game name, the tas
 
 ## The side panel
 
-The Slay Clan button in the RuneLite sidebar opens a panel with your rank and points, the next rank, every clan task with what you have done, the running clan events and your posts that are still waiting. While the panel is open and you are logged in, the plugin asks the clan's bot for your numbers with your token, at most once a minute. It needs the same settings as posting and sends nothing but the token. Turn it off with **Show side panel**.
+The Slay Clan button in the RuneLite sidebar opens a panel with your rank and points, the next rank, every clan task with what you have done, the running clan events and your posts that are still waiting. While the panel is open and you are logged in, the plugin asks the clan's bot for your numbers with your token, at most once a minute. It needs the same settings as posting and sends nothing but the token. Once you have the points for the next rank, **Ask staff for a rank up** sends your rank-up request to staff through the clan's bot, with your token, only when you press it. Turn it off with **Show side panel**.
 
 ## Event buy-ins
 

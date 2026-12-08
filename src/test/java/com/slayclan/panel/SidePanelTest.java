@@ -159,6 +159,19 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void askingStaffForARankUpAfterEnablePostingWasTurnedOffSendsNothingWithTheToken() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		NavigationButton button = started();
+		open(button);
+		when(config.enabled()).thenReturn(false);
+
+		press(button, "Ask staff for a rank up");
+
+		verify(rankUpClient, never()).request(any());
+	}
+
+	@Test
 	public void theStoredPersonalBestsAreReadOffTheGameThreadWhenThePanelIsDrawn() throws Exception
 	{
 		AtomicBoolean onTheGameThread = new AtomicBoolean();

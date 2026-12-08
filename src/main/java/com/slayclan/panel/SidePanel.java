@@ -284,15 +284,20 @@ public class SidePanel
 		}
 	}
 
-	// One request at a time, so a double click sends it once
 	private void askToRankUp(RankUp rankUp)
 	{
-		if (rankUpOnItsWay)
+		if (!mayAskToRankUpNow())
 		{
 			return;
 		}
 		rankUpOnItsWay = true;
 		bot.askToRankUp().thenAccept(answer -> SwingUtilities.invokeLater(() -> rankUpAnswered(answer, rankUp)));
+	}
+
+	// One request at a time, so a double click sends it once
+	private boolean mayAskToRankUpNow()
+	{
+		return !rankUpOnItsWay && setup().mayAskTheBot();
 	}
 
 	private void rankUpAnswered(RankUpAnswer answer, RankUp rankUp)
