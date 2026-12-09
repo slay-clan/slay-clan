@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -24,7 +25,9 @@ import javax.swing.SwingUtilities;
  * trade made while the bot could not be reached, and an answer that could not be sent or that the bot refused:
  * the trade only leaves once the bot has the buy-in or the member says it was none. Whether and where posts may
  * go is read when the answer is given, never when the trade was made. Gp the member gave away is asked about in
- * the same way, as a payout. The list of unanswered trades is only touched on the Swing thread.
+ * the same way, as a payout. Only the trades of the account logged in are shown, asked about and counted; the
+ * other accounts' trades stay stored until their account logs in, in this client or another. The list of
+ * unanswered trades is only touched on the Swing thread.
  */
 @Singleton
 public class BuyIns
@@ -42,6 +45,7 @@ public class BuyIns
 	private final Set<UnansweredTrade> onItsWay = new HashSet<>();
 	private String notice;
 	private UnansweredTrade noticeAbout;
+	private OptionalLong playing = OptionalLong.empty();
 	private BuyInPosting posting;
 	private Consumer<WaitingTrades> waitingChanged = trades ->
 	{
@@ -73,17 +77,57 @@ public class BuyIns
 		this.waitingChanged = waitingChanged;
 		this.remindOfWaitingTrades = remindOfWaitingTrades;
 		running = true;
-		ui.execute(() ->
+		ui.execute(() -> showTradesOf(OptionalLong.empty()));
+	}
+
+	/** Logging in again on the same account, such as after a world hop, changes nothing. */
+	public void loggedIn(long accountHash)
+	{
+		ui.execute(() -> switchTo(OptionalLong.of(accountHash)));
+	}
+
+	public void loggedOut()
+	{
+		ui.execute(() -> switchTo(OptionalLong.empty()));
+	}
+
+	private void switchTo(OptionalLong account)
+	{
+		if (!switchesAccount(account))
 		{
-			unanswered.clear();
-			notice = null;
-			unanswered.addAll(memory.restore());
-			waitingChanged.accept(new WaitingTrades(List.copyOf(unanswered), null));
-			if (!unanswered.isEmpty())
-			{
-				remindOfWaitingTrades.run();
-			}
-		});
+			return;
+		}
+		boolean leavesAnAccount = playing.isPresent();
+		// Shown first, so the closed questions find their trades no longer shown and remind of nothing
+		showTradesOf(account);
+		if (leavesAnAccount)
+		{
+			asker.closeAll();
+		}
+		if (!unanswered.isEmpty())
+		{
+			remindOfWaitingTrades.run();
+		}
+	}
+
+	private void showTradesOf(OptionalLong account)
+	{
+		playing = account;
+		unanswered.clear();
+		notice = null;
+		noticeAbout = null;
+		memory.restore().stream().filter(this::isOfPlayingAccount).forEach(unanswered::add);
+		waitingChanged();
+	}
+
+	private boolean switchesAccount(OptionalLong account)
+	{
+		return running && !account.equals(playing);
+	}
+
+	private boolean isOfPlayingAccount(UnansweredTrade trade)
+	{
+		return playing.equals(OptionalLong.of(accountOf(trade)));
 	}
 
 	public void stop()
@@ -180,6 +224,14 @@ public class BuyIns
 		if (isWorthAsking(choices))
 		{
 			startsWaiting(trade);
+			askIfShown(trade, choices);
+		}
+	}
+
+	private void askIfShown(UnansweredTrade trade, List<BuyInChoice> choices)
+	{
+		if (isStillWaiting(trade))
+		{
 			waitingChanged();
 			ask(trade, choices);
 		}
@@ -196,6 +248,14 @@ public class BuyIns
 		if (isWorthKeepingUnasked(trade))
 		{
 			startsWaiting(trade);
+			sayWhyUnaskedIfShown(trade, why);
+		}
+	}
+
+	private void sayWhyUnaskedIfShown(UnansweredTrade trade, EventsNotAnswered.Why why)
+	{
+		if (isStillWaiting(trade))
+		{
 			tell(trade, "The clan bot " + why.getSaid() + " after this trade, so nothing was asked. The trade stays here until you answer.");
 			remindOfWaitingTrades.run();
 		}
@@ -336,6 +396,10 @@ public class BuyIns
 
 	private void tell(UnansweredTrade trade, String text)
 	{
+		if (!unanswered.contains(trade))
+		{
+			return;
+		}
 		notice = text;
 		noticeAbout = trade;
 		waitingChanged();
@@ -343,7 +407,10 @@ public class BuyIns
 
 	private void startsWaiting(UnansweredTrade trade)
 	{
-		unanswered.add(trade);
+		if (isOfPlayingAccount(trade))
+		{
+			unanswered.add(trade);
+		}
 		changeKept(trade, kept ->
 		{
 			if (!kept.contains(trade))

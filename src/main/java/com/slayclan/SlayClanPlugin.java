@@ -252,8 +252,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private BuyIns buyIns;
 	// Written on the Swing thread, read on the client thread
 	private volatile int waitingTradeCount;
-	// Hops and reconnects also run onLogin, so the line about waiting trades is only due again after the login screen
-	private boolean tradesReminderDue = true;
+	// The game can still report no account hash (-1) when LOGGED_IN arrives
+	private boolean buyInAccountPending;
 
 	private final RaidCompletionDetector raidCompletionDetector = new RaidCompletionDetector();
 	private final RaidTeamSizeDetector raidTeamSizeDetector = new RaidTeamSizeDetector();
@@ -355,6 +355,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			clientThread.invoke(this::noteWhetherInInstance);
 			scheduleLoginChecks();
+			clientThread.invoke(this::showBuyInsOfAccountOnceKnown);
 		}
 		else if (client.getGameState() == GameState.LOADING)
 		{
@@ -512,7 +513,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				endSessionUntilLoggedInAgain();
 				break;
 			case LOGIN_SCREEN:
-				tradesReminderDue = true;
+				buyInAccountPending = false;
+				buyIns.loggedOut();
 				clanInInstance.forget(Instant.now());
 				onSessionEnd();
 				notSent.forget();
@@ -551,10 +553,16 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	{
 		refreshRemoteConfig();
 		scheduleLoginChecks();
-		if (tradesReminderDue)
+		showBuyInsOfAccountOnceKnown();
+	}
+
+	private void showBuyInsOfAccountOnceKnown()
+	{
+		long accountHash = client.getAccountHash();
+		buyInAccountPending = accountHash == -1;
+		if (!buyInAccountPending)
 		{
-			tradesReminderDue = false;
-			sayIfTradesWaitUnseen();
+			buyIns.loggedIn(accountHash);
 		}
 	}
 
@@ -923,6 +931,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			seePlayersAlreadyInInstance();
 		}
 		readTradeConfirmScreen();
+		if (buyInAccountPending)
+		{
+			showBuyInsOfAccountOnceKnown();
+		}
 		if (clogSettingCheckPending)
 		{
 			warnIfCollectionLogChatDisabled();
