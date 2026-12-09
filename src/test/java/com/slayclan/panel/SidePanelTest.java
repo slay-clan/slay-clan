@@ -545,7 +545,7 @@ public class SidePanelTest
 	{
 		NavigationButton button = started();
 		open(button);
-		clock.addAndGet(20_000);
+		clock.addAndGet(RefreshGate.REFRESH_WAIT_MILLIS + 5_000);
 
 		postRecorded();
 		tick();
@@ -554,7 +554,7 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void aPostTheBotTookRightAfterAnAnswerIsFetchedOnceTheRefreshPauseHasPassed() throws Exception
+	public void aPostTheBotTookRightAfterAnAnswerIsFetchedOnceTheWaitSinceThatAnswerHasPassed() throws Exception
 	{
 		NavigationButton button = started();
 		open(button);
@@ -564,7 +564,7 @@ public class SidePanelTest
 		tick();
 		verify(panelClient, never()).fetchFresh(any());
 
-		clock.addAndGet(10_000);
+		clock.addAndGet(RefreshGate.REFRESH_WAIT_MILLIS - 5_000);
 		tick();
 		tick();
 
@@ -572,7 +572,7 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void aPostTheBotTookIsStillFetchedWhenRefreshIsPressedWhileTheBotIsStillAnswering() throws Exception
+	public void aPostTheBotTookWhileTheBotIsStillAnsweringIsFetchedOnceThatAnswerHasArrivedAndTheWaitHasPassed() throws Exception
 	{
 		CompletableFuture<PanelFetch> stillAnswering = new CompletableFuture<>();
 		NavigationButton button = started();
@@ -582,10 +582,9 @@ public class SidePanelTest
 		tick();
 
 		postRecorded();
-		pressRefresh(button);
 		stillAnswering.complete(PanelFetch.loaded(PanelJson.member()));
 		settle();
-		clock.addAndGet(15_000);
+		clock.addAndGet(RefreshGate.REFRESH_WAIT_MILLIS);
 		tick();
 
 		verify(panelClient, times(1)).fetchFresh(any());
@@ -597,7 +596,7 @@ public class SidePanelTest
 		NavigationButton button = started();
 		open(button);
 		close(button);
-		clock.addAndGet(20_000);
+		clock.addAndGet(RefreshGate.REFRESH_WAIT_MILLIS + 5_000);
 
 		postRecorded();
 		tick();
