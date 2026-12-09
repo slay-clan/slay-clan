@@ -16,7 +16,7 @@ public class SlayClanConfigTest
 	public void thePbAnswersDropdownShowsReadableChoices()
 	{
 		assertEquals("All", PbAnswersInChat.ALL.toString());
-		assertEquals("All except too slow", PbAnswersInChat.SENT_FOR_REVIEW_ONLY.toString());
+		assertEquals("Hide too slow", PbAnswersInChat.SENT_FOR_REVIEW_ONLY.toString());
 		assertEquals("None", PbAnswersInChat.NONE.toString());
 	}
 
