@@ -252,8 +252,6 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private BuyIns buyIns;
 	// Written on the Swing thread, read on the client thread
 	private volatile int waitingTradeCount;
-	// Hops and reconnects also run onLogin, so the line about waiting trades is only due again after the login screen
-	private boolean tradesReminderDue = true;
 
 	private final RaidCompletionDetector raidCompletionDetector = new RaidCompletionDetector();
 	private final RaidTeamSizeDetector raidTeamSizeDetector = new RaidTeamSizeDetector();
@@ -355,6 +353,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			clientThread.invoke(this::noteWhetherInInstance);
 			scheduleLoginChecks();
+			buyIns.loggedIn(client.getAccountHash());
 		}
 		else if (client.getGameState() == GameState.LOADING)
 		{
@@ -512,7 +511,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				endSessionUntilLoggedInAgain();
 				break;
 			case LOGIN_SCREEN:
-				tradesReminderDue = true;
+				buyIns.loggedOut();
 				clanInInstance.forget(Instant.now());
 				onSessionEnd();
 				notSent.forget();
@@ -551,11 +550,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	{
 		refreshRemoteConfig();
 		scheduleLoginChecks();
-		if (tradesReminderDue)
-		{
-			tradesReminderDue = false;
-			sayIfTradesWaitUnseen();
-		}
+		buyIns.loggedIn(client.getAccountHash());
 	}
 
 	private void scheduleLoginChecks()

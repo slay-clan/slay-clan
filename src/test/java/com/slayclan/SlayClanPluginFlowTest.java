@@ -3417,19 +3417,36 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void loggingInWhileTradesWaitAndTheSidePanelIsHiddenMentionsThemInChat()
+	public void loggingInShowsTheWaitingTradesOfTheAccountThatLoggedIn()
 	{
-		tradesWaiting(2);
-
 		login();
 
-		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains("2 trade(s) wait for a buy-in answer"), isNull());
+		verify(buyIns).loggedIn(1L);
 	}
 
 	@Test
-	public void hoppingWorldsWhileTradesWaitDoesNotRepeatTheChatLine()
+	public void turningThePluginOnWhileLoggedInShowsTheWaitingTradesOfThatAccount()
 	{
-		tradesWaiting(1);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+
+		plugin.startUp();
+
+		verify(buyIns).loggedIn(1L);
+	}
+
+	@Test
+	public void loggingOutTakesTheWaitingTradesOutOfThePanel()
+	{
+		login();
+
+		gameState(GameState.LOGIN_SCREEN);
+
+		verify(buyIns).loggedOut();
+	}
+
+	@Test
+	public void hoppingWorldsOrReconnectingKeepsTheWaitingTradesInThePanel()
+	{
 		login();
 
 		gameState(GameState.HOPPING);
@@ -3437,27 +3454,7 @@ public class SlayClanPluginFlowTest
 		gameState(GameState.CONNECTION_LOST);
 		gameState(GameState.LOGGED_IN);
 
-		verify(client, times(1)).addChatMessage(any(), any(), contains("buy-in answer"), any());
-	}
-
-	@Test
-	public void loggingInAgainAfterLoggingOutWhileTradesWaitRepeatsTheChatLine()
-	{
-		tradesWaiting(1);
-		login();
-
-		gameState(GameState.LOGIN_SCREEN);
-		login();
-
-		verify(client, times(2)).addChatMessage(any(), any(), contains("buy-in answer"), any());
-	}
-
-	@Test
-	public void loggingInWithoutWaitingTradesSaysNothingAboutBuyIns()
-	{
-		login();
-
-		verify(client, never()).addChatMessage(any(), any(), contains("buy-in answer"), any());
+		verify(buyIns, never()).loggedOut();
 	}
 
 	private void tradesWaiting(int count)

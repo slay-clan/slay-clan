@@ -123,6 +123,18 @@ class SlayClanPanel extends PluginPanel
 		contentScroll.getViewport().setViewPosition(new Point(0, 0));
 	}
 
+	@Override
+	public Dimension getPreferredSize()
+	{
+		return new Dimension(super.getPreferredSize().width, 0);
+	}
+
+	@Override
+	public Dimension getMinimumSize()
+	{
+		return new Dimension(super.getMinimumSize().width, 0);
+	}
+
 	JScrollPane contentScroll()
 	{
 		return contentScroll;
@@ -229,7 +241,7 @@ class SlayClanPanel extends PluginPanel
 		@Override
 		public Dimension getPreferredScrollableViewportSize()
 		{
-			return getPreferredSize();
+			return new Dimension(getPreferredSize().width, 0);
 		}
 
 		@Override
