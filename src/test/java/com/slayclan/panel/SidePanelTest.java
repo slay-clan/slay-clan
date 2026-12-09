@@ -317,29 +317,86 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void refreshRightAfterTheLastAnswerRedrawsFromItWithoutAskingTheBot() throws Exception
+	public void reopeningThePanelRightAfterTheLastAnswerRedrawsFromItWithoutAskingTheBot() throws Exception
 	{
 		NavigationButton button = started();
 		open(button);
 		when(player.getName()).thenReturn("Amu Alt");
 
-		pressRefresh(button);
+		reopen(button);
 
 		verify(panelClient, times(1)).fetch(any());
 		assertTrue(texts(button).contains(ON_AN_ALT));
 	}
 
 	@Test
-	public void refreshAfterAMinuteAsksTheBotForNumbersReadFromTheSheetJustNow() throws Exception
+	public void theHeaderCountsDownToTheNextUpdateOfTheOpenPanel() throws Exception
 	{
 		NavigationButton button = started();
 		open(button);
-		clock.addAndGet(60_000);
+		assertTrue(texts(button).contains("Updates in 60s"));
 
-		pressRefresh(button);
+		clock.addAndGet(25_000);
+		tick();
 
-		verify(panelClient, times(1)).fetch(any());
-		verify(panelClient, times(1)).fetchFresh(any());
+		assertTrue(texts(button).contains("Updates in 35s"));
+		assertFalse(texts(button).contains("Updates in 60s"));
+	}
+
+	@Test
+	public void theHeaderSaysItIsUpdatingWhileTheBotIsAnswering() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(new CompletableFuture<>());
+		NavigationButton button = started();
+
+		open(button);
+
+		assertTrue(texts(button).contains("Updating..."));
+	}
+
+	@Test
+	public void theHeaderCountsDownAgainOnceTheBotHasAnswered() throws Exception
+	{
+		CompletableFuture<PanelFetch> answer = new CompletableFuture<>();
+		when(panelClient.fetch(any())).thenReturn(answer);
+		NavigationButton button = started();
+		open(button);
+
+		answer.complete(PanelFetch.loaded(PanelJson.member()));
+		settle();
+
+		assertFalse(texts(button).contains("Updating..."));
+		assertTrue(texts(button).contains("Updates in 60s"));
+	}
+
+	@Test
+	public void theHeaderSaysTheNumbersAreNotUpdatingWhenTheBotCannotBeAsked() throws Exception
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
+		NavigationButton button = started();
+
+		open(button);
+
+		assertTrue(texts(button).contains("Not updating"));
+		assertFalse(texts(button).stream().anyMatch(text -> text != null && text.startsWith("Updates in")));
+	}
+
+	@Test
+	public void theHeaderHasNoRefreshButtonAndExplainsTheUpdatesInATooltip() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+
+		assertTrue(buttons(button.getPanel()).stream().noneMatch(candidate -> "Refresh".equals(candidate.getText())));
+		assertEquals(SlayClanPanel.UPDATE_TOOLTIP, ((JLabel) labelSaying(button, "Updates in 60s")).getToolTipText());
+	}
+
+	@Test
+	public void theUpdateTooltipNamesTheSameWaitAsThePanelKeepsBetweenAsks()
+	{
+		long seconds = RefreshGate.OPEN_PANEL_INTERVAL_MILLIS / 1000;
+
+		assertTrue(SlayClanPanel.UPDATE_TOOLTIP.contains("every " + seconds + " seconds"));
 	}
 
 	@Test
@@ -408,7 +465,7 @@ public class SidePanelTest
 		when(client.getGameState()).thenReturn(GameState.LOADING);
 		when(player.getName()).thenReturn("Amu Alt");
 
-		pressRefresh(button);
+		reopen(button);
 
 		assertTrue(texts(button).contains(ON_AN_ALT));
 	}
@@ -463,7 +520,7 @@ public class SidePanelTest
 		open(button);
 		when(remoteConfigService.current()).thenThrow(new IllegalStateException("broken"));
 
-		pressRefresh(button);
+		reopen(button);
 
 		assertTrue(texts(button).contains(POINTS));
 		assertTrue(texts(button).contains("The plugin could not show the clan bot's answer. It tries again by itself."));
@@ -695,12 +752,10 @@ public class SidePanelTest
 		settle();
 	}
 
-	private static void pressRefresh(NavigationButton button) throws Exception
+	private static void reopen(NavigationButton button) throws Exception
 	{
-		SwingUtilities.invokeAndWait(() -> buttons(button.getPanel()).stream()
-			.filter(candidate -> SlayClanPanel.REFRESH_TOOLTIP.equals(candidate.getToolTipText()))
-			.findFirst().orElseThrow().doClick(0));
-		settle();
+		close(button);
+		open(button);
 	}
 
 	private static void press(NavigationButton button, String label) throws Exception

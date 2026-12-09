@@ -9,7 +9,6 @@ import lombok.Value;
 @Builder
 class PanelActions
 {
-	Runnable refresh;
 	Runnable opened;
 	Runnable closed;
 	Consumer<String> openLink;
