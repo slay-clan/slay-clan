@@ -27,7 +27,8 @@ import net.runelite.client.ui.PluginPanel;
 /** It only draws; what to show and when to ask the bot is decided by {@link SidePanel}. */
 class SlayClanPanel extends PluginPanel
 {
-	static final String UPDATE_TOOLTIP = "The panel asks the clan bot for new numbers by itself once a minute while it is open.";
+	static final String UPDATE_TOOLTIP = "The panel asks the clan bot for new numbers by itself every "
+		+ RefreshGate.OPEN_PANEL_INTERVAL_MILLIS / 1000 + " seconds while it is open.";
 	private static final int HEADER_ICON_HEIGHT = 24;
 	private static final int NOTICE_POSITION = 1;
 	private static final int SCROLL_UNIT = 16;
@@ -119,6 +120,19 @@ class SlayClanPanel extends PluginPanel
 		contentScroll.getViewport().setViewPosition(new Point(0, 0));
 	}
 
+	// RuneLite's ClientUI resizes even a maximized window to the sidebar's preferred size, so a box appearing would make the window jump
+	@Override
+	public Dimension getPreferredSize()
+	{
+		return new Dimension(super.getPreferredSize().width, 0);
+	}
+
+	@Override
+	public Dimension getMinimumSize()
+	{
+		return new Dimension(super.getMinimumSize().width, 0);
+	}
+
 	JScrollPane contentScroll()
 	{
 		return contentScroll;
@@ -208,7 +222,7 @@ class SlayClanPanel extends PluginPanel
 		@Override
 		public Dimension getPreferredScrollableViewportSize()
 		{
-			return getPreferredSize();
+			return new Dimension(getPreferredSize().width, 0);
 		}
 
 		@Override

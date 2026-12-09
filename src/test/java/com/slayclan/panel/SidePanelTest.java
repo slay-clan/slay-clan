@@ -392,6 +392,14 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void theUpdateTooltipNamesTheSameWaitAsThePanelKeepsBetweenAsks()
+	{
+		long seconds = RefreshGate.OPEN_PANEL_INTERVAL_MILLIS / 1000;
+
+		assertTrue(SlayClanPanel.UPDATE_TOOLTIP.contains("every " + seconds + " seconds"));
+	}
+
+	@Test
 	public void anOpenPanelAsksTheBotAgainAfterAMinute() throws Exception
 	{
 		open(started());
