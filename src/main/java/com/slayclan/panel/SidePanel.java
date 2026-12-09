@@ -213,7 +213,6 @@ public class SidePanel
 		}
 		BufferedImage icon = ImageUtil.loadImageResource(SidePanel.class, HEADER_ICON);
 		panel = new SlayClanPanel(icon, PanelActions.builder()
-			.refresh(this::refreshPressed)
 			.opened(this::opened)
 			.closed(this::closed)
 			.openLink(LinkBrowser::browse)
@@ -264,25 +263,13 @@ public class SidePanel
 		ticker.stop();
 	}
 
-	private void refreshPressed()
-	{
-		if (gate.refreshAllowed())
-		{
-			ask(bot::askFresh);
-		}
-		else
-		{
-			draw();
-		}
-	}
-
 	void tick()
 	{
 		if (panel == null)
 		{
 			return;
 		}
-		showRefreshCountdown();
+		showUpdateStatus();
 		if (dueWhileOpen())
 		{
 			ask();
@@ -403,7 +390,6 @@ public class SidePanel
 		}
 		asking = false;
 		onItsWay = null;
-		gate.answered();
 		latest = fetch;
 		if (fetch.getOutcome() == PanelFetch.Outcome.LOADED)
 		{
@@ -442,7 +428,7 @@ public class SidePanel
 
 	private void showNotice()
 	{
-		showRefreshCountdown();
+		showUpdateStatus();
 		PanelNotice notice = PanelNotice.of(setup(), latest, numbers != null).after(lastDrawing);
 		panel.showNotice(notice.getText());
 		numbersDrawn = notice.isNumbersShown();
@@ -555,10 +541,19 @@ public class SidePanel
 		}
 	}
 
-	private void showRefreshCountdown()
+	private void showUpdateStatus()
 	{
-		int seconds = gate.secondsUntilRefresh();
-		panel.showRefresh(seconds > 0 ? seconds + "s" : "Refresh");
+		panel.showUpdateStatus(updateStatus());
+	}
+
+	private String updateStatus()
+	{
+		if (!setup().mayAskTheBot())
+		{
+			return "Not updating";
+		}
+		int seconds = gate.secondsUntilNextAsk();
+		return asking || seconds == 0 ? "Updating..." : "Updates in " + seconds + "s";
 	}
 
 	private OptionalLong untilTheNextRetry()
