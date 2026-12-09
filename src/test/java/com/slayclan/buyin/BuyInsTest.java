@@ -24,7 +24,7 @@ public class BuyInsTest
 {
 	private static final long MAIN = 7L;
 	private static final long ALT = 8L;
-	private static final BotTarget TARGET =new BotTarget("https://bot.example/api/v1/posts", "sc_test");
+	private static final BotTarget TARGET = new BotTarget("https://bot.example/api/v1/posts", "sc_test");
 	private static final BotTarget NEW_TARGET = new BotTarget("https://new.example/api/v1/posts", "sc_new");
 	private static final BuyInEvent SWEATFEST = new BuyInEvent("100", "Sweatfest");
 	private static final BuyInEvent BINGO = new BuyInEvent("200", "Bingo");
@@ -627,6 +627,18 @@ public class BuyInsTest
 	}
 
 	@Test
+	public void switchingToTheAltWhileAQuestionIsOpenGivesNoExtraChatReminderForTheMainsTrade()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+		int remindersBefore = reminders;
+
+		buyIns.loggedOut();
+		buyIns.loggedIn(ALT);
+
+		assertEquals(remindersBefore, reminders);
+	}
+
+	@Test
 	public void switchingFromTheMainToTheAltInOneClientShowsTheAltsTradesInstead()
 	{
 		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
@@ -679,7 +691,7 @@ public class BuyInsTest
 	}
 
 	@Test
-	public void aTradeMadeOnTheAltWhileTheBotCannotBeReachedShowsInTheAltsPanelBesideNoneOfTheMains()
+	public void aTradeMadeOnTheAltWhileTheBotCannotBeReachedShowsInTheAltsPanelOnly()
 	{
 		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
 		startBeforeLogin();
@@ -807,6 +819,7 @@ public class BuyInsTest
 		public void closeAll()
 		{
 			closedAll++;
+			new ArrayList<>(answers).forEach(answer -> answer.accept(BuyInAnswer.CLOSED));
 		}
 
 		private List<String> offered()

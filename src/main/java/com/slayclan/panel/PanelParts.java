@@ -71,7 +71,7 @@ final class PanelParts
 		return label;
 	}
 
-	/** The label is cut short with an ellipsis instead of asking for more room than {@code width}. */
+	/** The tooltip keeps the whole text, since Swing cuts what does not fit with an ellipsis. */
 	static JLabel cutToFit(JLabel label, int width)
 	{
 		int height = label.getPreferredSize().height;

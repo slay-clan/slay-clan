@@ -252,6 +252,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private BuyIns buyIns;
 	// Written on the Swing thread, read on the client thread
 	private volatile int waitingTradeCount;
+	// The game can still report no account hash (-1) when LOGGED_IN arrives
+	private boolean buyInAccountPending;
 
 	private final RaidCompletionDetector raidCompletionDetector = new RaidCompletionDetector();
 	private final RaidTeamSizeDetector raidTeamSizeDetector = new RaidTeamSizeDetector();
@@ -353,7 +355,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			clientThread.invoke(this::noteWhetherInInstance);
 			scheduleLoginChecks();
-			buyIns.loggedIn(client.getAccountHash());
+			clientThread.invoke(this::showBuyInsOfAccountOnceKnown);
 		}
 		else if (client.getGameState() == GameState.LOADING)
 		{
@@ -511,6 +513,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				endSessionUntilLoggedInAgain();
 				break;
 			case LOGIN_SCREEN:
+				buyInAccountPending = false;
 				buyIns.loggedOut();
 				clanInInstance.forget(Instant.now());
 				onSessionEnd();
@@ -550,7 +553,17 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	{
 		refreshRemoteConfig();
 		scheduleLoginChecks();
-		buyIns.loggedIn(client.getAccountHash());
+		showBuyInsOfAccountOnceKnown();
+	}
+
+	private void showBuyInsOfAccountOnceKnown()
+	{
+		long accountHash = client.getAccountHash();
+		buyInAccountPending = accountHash == -1;
+		if (!buyInAccountPending)
+		{
+			buyIns.loggedIn(accountHash);
+		}
 	}
 
 	private void scheduleLoginChecks()
@@ -911,6 +924,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			seePlayersAlreadyInInstance();
 		}
 		readTradeConfirmScreen();
+		if (buyInAccountPending)
+		{
+			showBuyInsOfAccountOnceKnown();
+		}
 		if (clogSettingCheckPending)
 		{
 			warnIfCollectionLogChatDisabled();

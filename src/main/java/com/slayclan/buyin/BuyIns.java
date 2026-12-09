@@ -96,19 +96,16 @@ public class BuyIns
 		{
 			return;
 		}
-		closeTheQuestionsOfTheAccountLeft();
+		boolean leavesAnAccount = playing.isPresent();
+		// Shown first, so the closed questions find their trades no longer shown and remind of nothing
 		showTradesOf(account);
+		if (leavesAnAccount)
+		{
+			asker.closeAll();
+		}
 		if (!unanswered.isEmpty())
 		{
 			remindOfWaitingTrades.run();
-		}
-	}
-
-	private void closeTheQuestionsOfTheAccountLeft()
-	{
-		if (playing.isPresent())
-		{
-			asker.closeAll();
 		}
 	}
 

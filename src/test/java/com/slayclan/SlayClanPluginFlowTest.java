@@ -3425,6 +3425,22 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void loggingInBeforeTheGameHasSentTheAccountShowsItsWaitingTradesOnceItArrives()
+	{
+		tasks();
+		when(client.getAccountHash()).thenReturn(-1L);
+		login();
+		ticks(3);
+
+		verify(buyIns, never()).loggedIn(anyLong());
+
+		when(client.getAccountHash()).thenReturn(1L);
+		ticks(2);
+
+		verify(buyIns, times(1)).loggedIn(1L);
+	}
+
+	@Test
 	public void turningThePluginOnWhileLoggedInShowsTheWaitingTradesOfThatAccount()
 	{
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
@@ -3445,7 +3461,7 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void hoppingWorldsOrReconnectingKeepsTheWaitingTradesInThePanel()
+	public void hoppingWorldsOrReconnectingDoesNotTakeTheWaitingTradesOutOfThePanel()
 	{
 		login();
 
