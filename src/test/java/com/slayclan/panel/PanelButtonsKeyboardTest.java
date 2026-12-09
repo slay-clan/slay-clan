@@ -6,9 +6,8 @@ import org.junit.Test;
 public class PanelButtonsKeyboardTest
 {
 	@Test
-	public void theRefreshButtonTheTabsAndTheEyeCanBeReachedWithTheKeyboard()
+	public void theTabsAndTheEyeCanBeReachedWithTheKeyboard()
 	{
-		assertTrue(PanelParts.textButton("Refresh", PanelColors.MUTED, () -> { }).isFocusable());
 		assertTrue(PanelParts.iconButton(PanelIcons.eye(PanelColors.MUTED), "Hide done tasks", () -> { }).isFocusable());
 	}
 }

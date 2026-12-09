@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import net.runelite.client.ui.PluginPanel;
@@ -75,13 +76,15 @@ public class SlayClanPanelScrollingTest
 	{
 		button("Tasks").doClick();
 		layOut();
-		int refreshTop = topInPanel(button("Refresh"));
+		panel.showUpdateStatus("Updates in 30s");
+		layOut();
+		int statusTop = topInPanel(label("Updates in 30s"));
 		int tabsTop = topInPanel(button("Events"));
 
 		scroll().getViewport().setViewPosition(new Point(0, 200));
 		layOut();
 
-		assertEquals(refreshTop, topInPanel(button("Refresh")));
+		assertEquals(statusTop, topInPanel(label("Updates in 30s")));
 		assertEquals(tabsTop, topInPanel(button("Events")));
 	}
 
@@ -184,6 +187,28 @@ public class SlayClanPanelScrollingTest
 		List<JButton> found = new ArrayList<>();
 		collect(panel, text, found);
 		return found.stream().findFirst();
+	}
+
+	private JLabel label(String text)
+	{
+		List<JLabel> found = new ArrayList<>();
+		collectLabels(panel, text, found);
+		return found.get(0);
+	}
+
+	private static void collectLabels(Container container, String text, List<JLabel> found)
+	{
+		for (Component child : container.getComponents())
+		{
+			if (child instanceof JLabel && text.equals(((JLabel) child).getText()))
+			{
+				found.add((JLabel) child);
+			}
+			if (child instanceof Container)
+			{
+				collectLabels((Container) child, text, found);
+			}
+		}
 	}
 
 	private JButton button(String text)
