@@ -22,6 +22,8 @@ import org.junit.Test;
 
 public class BuyInsTest
 {
+	private static final long MAIN = 7L;
+	private static final long ALT = 8L;
 	private static final BotTarget TARGET = new BotTarget("https://bot.example/api/v1/posts", "sc_test");
 	private static final BotTarget NEW_TARGET = new BotTarget("https://new.example/api/v1/posts", "sc_new");
 	private static final BuyInEvent SWEATFEST = new BuyInEvent("100", "Sweatfest");
@@ -564,7 +566,7 @@ public class BuyInsTest
 	}
 
 	@Test
-	public void aTradeLeftUnansweredLastSessionIsBackInThePanelAtStart()
+	public void aTradeLeftUnansweredLastSessionIsBackInThePanelAtLogin()
 	{
 		buyIns.tradeCompleted(MUSE_PAYS);
 		asker.answer(BuyInAnswer.CLOSED);
@@ -605,7 +607,7 @@ public class BuyInsTest
 	}
 
 	@Test
-	public void tradesLeftUnansweredLastSessionRemindThatTheyWaitAtStart()
+	public void tradesLeftUnansweredLastSessionRemindThatTheyWaitAtLogin()
 	{
 		buyIns.tradeCompleted(MUSE_PAYS);
 		asker.answer(BuyInAnswer.CLOSED);
@@ -617,7 +619,7 @@ public class BuyInsTest
 	}
 
 	@Test
-	public void aStartWithoutWaitingTradesRemindsOfNothing()
+	public void aLoginWithoutWaitingTradesRemindsOfNothing()
 	{
 		start();
 
@@ -672,7 +674,178 @@ public class BuyInsTest
 		assertEquals(List.of(), profile.all());
 	}
 
+	@Test
+	public void beforeAnyAccountLogsInThePanelShowsNoTradeOfTheMainOrTheAlt()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		profile.holds(new UnansweredTrade(IMVE_PAYS_THE_ALT, LAST_WEEK));
+
+		startBeforeLogin();
+
+		assertEquals(List.of(), waiting.getTrades());
+		assertEquals(0, reminders);
+	}
+
+	@Test
+	public void theAltLoggingInSeesOnlyItsOwnTradesAndNotTheMains()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		profile.holds(new UnansweredTrade(IMVE_PAYS_THE_ALT, LAST_WEEK));
+		startBeforeLogin();
+
+		buyIns.loggedIn(ALT);
+
+		assertEquals(List.of("Imve gave you 50m"), gaveYou(waiting.getTrades()));
+	}
+
+	@Test
+	public void theAltLoggingInWithoutTradesOfItsOwnSeesAnEmptyPanelAndNoReminder()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		startBeforeLogin();
+
+		buyIns.loggedIn(ALT);
+
+		assertEquals(List.of(), waiting.getTrades());
+		assertEquals(0, reminders);
+	}
+
+	@Test
+	public void loggingOutEmptiesThePanelButKeepsTheTradeForTheNextLogin()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		start();
+
+		buyIns.loggedOut();
+
+		assertEquals(List.of(), waiting.getTrades());
+		assertEquals(List.of("Muse gave you 100m"), gaveYou(profile.all()));
+	}
+
+	@Test
+	public void loggingOutClosesTheOpenQuestion()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		buyIns.loggedOut();
+
+		assertEquals(1, asker.closedAll);
+	}
+
+	@Test
+	public void switchingToTheAltWhileAQuestionIsOpenGivesNoExtraChatReminderForTheMainsTrade()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+		int remindersBefore = reminders;
+
+		buyIns.loggedOut();
+		buyIns.loggedIn(ALT);
+
+		assertEquals(remindersBefore, reminders);
+	}
+
+	@Test
+	public void switchingFromTheMainToTheAltInOneClientShowsTheAltsTradesInstead()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		profile.holds(new UnansweredTrade(IMVE_PAYS_THE_ALT, LAST_WEEK));
+		start();
+
+		buyIns.loggedOut();
+		buyIns.loggedIn(ALT);
+
+		assertEquals(List.of("Imve gave you 50m"), gaveYou(waiting.getTrades()));
+	}
+
+	@Test
+	public void switchingBackToTheMainShowsTheMainsTradeAgain()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		start();
+		buyIns.loggedOut();
+		buyIns.loggedIn(ALT);
+
+		buyIns.loggedOut();
+		buyIns.loggedIn(MAIN);
+
+		assertEquals(List.of("Muse gave you 100m"), gaveYou(waiting.getTrades()));
+	}
+
+	@Test
+	public void hoppingWorldsKeepsTheOpenQuestionOpenAndRemindsOnlyOnce()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		start();
+		buyIns.ask(waiting.getTrades().get(0));
+
+		buyIns.loggedIn(MAIN);
+
+		assertEquals(0, asker.closedAll);
+		assertEquals(1, reminders);
+	}
+
+	@Test
+	public void loggingInAgainAfterLoggingOutRemindsOfTheWaitingTradeAgain()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		start();
+
+		buyIns.loggedOut();
+		buyIns.loggedIn(MAIN);
+
+		assertEquals(2, reminders);
+	}
+
+	@Test
+	public void aTradeMadeOnTheAltWhileTheBotCannotBeReachedShowsInTheAltsPanelOnly()
+	{
+		profile.holds(new UnansweredTrade(MUSE_PAYS, LAST_WEEK));
+		startBeforeLogin();
+		buyIns.loggedIn(ALT);
+		botUnreachable = true;
+
+		buyIns.tradeCompleted(IMVE_PAYS_THE_ALT);
+
+		assertEquals(List.of("Imve gave you 50m"), gaveYou(waiting.getTrades()));
+		assertEquals(NOT_ASKED, waiting.getNotice());
+	}
+
+	@Test
+	public void aTradeWhoseEventsArriveAfterLoggingOutIsKeptButNotShownOrAsked()
+	{
+		openEvents = new CompletableFuture<>();
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		buyIns.loggedOut();
+		openEvents.complete(List.of(SWEATFEST));
+
+		assertTrue(asker.asked.isEmpty());
+		assertEquals(List.of(), waiting.getTrades());
+		assertEquals(List.of("Muse gave you 100m"), gaveYou(profile.all()));
+	}
+
+	@Test
+	public void aBuyInTheBotRefusesAfterSwitchingToTheAltLeavesTheAltsPanelWithoutAReason()
+	{
+		posting.reply = new CompletableFuture<>();
+		profile.holds(new UnansweredTrade(IMVE_PAYS_THE_ALT, LAST_WEEK));
+		buyIns.tradeCompleted(MUSE_PAYS);
+		asker.chooseFirst();
+		buyIns.loggedOut();
+		buyIns.loggedIn(ALT);
+
+		posting.reply.complete(BotReply.undelivered(null));
+
+		assertNull(waiting.getNotice());
+	}
+
 	private void start()
+	{
+		startBeforeLogin();
+		buyIns.loggedIn(MAIN);
+	}
+
+	private void startBeforeLogin()
 	{
 		waiting = WaitingTrades.NONE;
 		memory = profile.clientView();
@@ -767,6 +940,7 @@ public class BuyInsTest
 		public void closeAll()
 		{
 			closedAll++;
+			new ArrayList<>(answers).forEach(answer -> answer.accept(BuyInAnswer.CLOSED));
 		}
 
 		private List<String> offered()

@@ -5,6 +5,7 @@ import com.slayclan.buyin.WaitingTrades;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import javax.swing.JButton;
 import javax.swing.JPanel;
 
 final class UnansweredTradesBox
@@ -16,12 +17,13 @@ final class UnansweredTradesBox
 	static JPanel of(WaitingTrades waiting, Consumer<UnansweredTrade> answer)
 	{
 		JPanel box = PanelParts.readyBox();
-		box.add(PanelParts.bold(questionAbout(waiting.getTrades())));
+		box.add(PanelParts.cutToFit(PanelParts.bold(questionAbout(waiting.getTrades())), PanelParts.BOX_TEXT_WIDTH));
 		for (UnansweredTrade trade : waiting.getTrades())
 		{
 			String gave = trade.getTrade().getTrade().summary();
-			box.add(PanelParts.row(null, PanelParts.label(gave, PanelColors.TEXT, PanelParts.bodyFont()),
-				PanelParts.textButton("Answer", PanelColors.ACCENT, () -> answer.accept(trade))));
+			JButton answerButton = PanelParts.textButton("Answer", PanelColors.ACCENT, () -> answer.accept(trade));
+			int roomForText = PanelParts.BOX_TEXT_WIDTH - answerButton.getPreferredSize().width - PanelParts.ROW_GAP;
+			box.add(PanelParts.row(null, PanelParts.cutToFit(PanelParts.label(gave, PanelColors.TEXT, PanelParts.bodyFont()), roomForText), answerButton));
 		}
 		if (waiting.getNotice() != null)
 		{
