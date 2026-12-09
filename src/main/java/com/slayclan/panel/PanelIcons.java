@@ -6,7 +6,6 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -101,20 +100,6 @@ final class PanelIcons
 			painter.setColor(mark);
 			painter.translate(3, 3);
 			drawCheck(painter);
-		});
-	}
-
-	static Icon refresh(Color color)
-	{
-		return new Drawn(13, color, painter ->
-		{
-			painter.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-			painter.draw(new Arc2D.Double(2, 2, 9, 9, 40, 280, Arc2D.OPEN));
-			Path2D head = new Path2D.Double();
-			head.moveTo(11, 1.5);
-			head.lineTo(11, 4.5);
-			head.lineTo(8, 4.5);
-			painter.draw(head);
 		});
 	}
 
