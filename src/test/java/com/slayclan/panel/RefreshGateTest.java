@@ -15,15 +15,13 @@ public class RefreshGateTest
 	public void thePanelAsksTheBotTheFirstTimeItIsOpened()
 	{
 		assertTrue(gate.due());
-		assertTrue(gate.refreshAllowed());
-		assertEquals(0, gate.secondsUntilRefresh());
+		assertEquals(0, gate.secondsUntilNextAsk());
 	}
 
 	@Test
 	public void reopeningThePanelWithinAMinuteDoesNotAskTheBotAgain()
 	{
 		gate.asked();
-		gate.answered();
 		clock.addAndGet(59_000);
 
 		assertFalse(gate.due());
@@ -41,26 +39,24 @@ public class RefreshGateTest
 	}
 
 	@Test
-	public void theRefreshWaitIsCountedFromTheAnswerNotFromTheQuestion()
+	public void theCountdownToTheNextAskStartsAtAMinuteRightAfterAsking()
 	{
 		gate.asked();
-		clock.addAndGet(15_000);
-		assertTrue(gate.refreshAllowed());
 
-		gate.answered();
-		assertFalse(gate.refreshAllowed());
-		assertEquals(15, gate.secondsUntilRefresh());
+		assertEquals(60, gate.secondsUntilNextAsk());
+
+		clock.addAndGet(25_000);
+
+		assertEquals(35, gate.secondsUntilNextAsk());
 	}
 
 	@Test
-	public void theRefreshButtonWorksAgainFifteenSecondsAfterTheLastAnswerLongBeforeThePanelAsksByItself()
+	public void theCountdownRoundsUpSoItNeverShowsZeroBeforeThePanelAsks()
 	{
 		gate.asked();
-		gate.answered();
+		clock.addAndGet(59_900);
 
-		clock.addAndGet(15_000);
-
-		assertTrue(gate.refreshAllowed());
+		assertEquals(1, gate.secondsUntilNextAsk());
 		assertFalse(gate.due());
 	}
 
@@ -68,20 +64,10 @@ public class RefreshGateTest
 	public void aChangedTokenOrLoginLetsThePanelAskAtOnce()
 	{
 		gate.asked();
-		gate.answered();
 
 		gate.reset();
 
 		assertTrue(gate.due());
-		assertTrue(gate.refreshAllowed());
-	}
-
-	@Test
-	public void theCountdownRoundsUpSoTheButtonNeverShowsZeroWhileItIsStillLocked()
-	{
-		gate.answered();
-		clock.addAndGet(14_900);
-
-		assertEquals(1, gate.secondsUntilRefresh());
+		assertEquals(0, gate.secondsUntilNextAsk());
 	}
 }
