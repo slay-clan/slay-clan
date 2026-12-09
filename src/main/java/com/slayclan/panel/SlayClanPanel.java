@@ -27,7 +27,7 @@ import net.runelite.client.ui.PluginPanel;
 /** It only draws; what to show and when to ask the bot is decided by {@link SidePanel}. */
 class SlayClanPanel extends PluginPanel
 {
-	static final String REFRESH_TOOLTIP = "Get the latest numbers from the bot. Works again 15 seconds after the last answer.";
+	static final String UPDATE_TOOLTIP = "The panel asks the clan bot for new numbers by itself once a minute while it is open.";
 	private static final int HEADER_ICON_HEIGHT = 24;
 	private static final int NOTICE_POSITION = 1;
 	private static final int SCROLL_UNIT = 16;
@@ -35,7 +35,7 @@ class SlayClanPanel extends PluginPanel
 
 	private final Runnable onOpened;
 	private final Runnable onClosed;
-	private final JButton refresh;
+	private final JLabel updateStatus;
 	private final JTextArea notice;
 	private final JPanel fixedTop = new JPanel(new DynamicGridLayout(0, 1, 0, 3));
 	private final JPanel tabBar = new JPanel(new GridLayout(1, 0, 0, 0));
@@ -66,10 +66,8 @@ class SlayClanPanel extends PluginPanel
 		contentScroll.getViewport().setBackground(PanelColors.PANEL);
 		scrollContent.add(shownTab, BorderLayout.NORTH);
 
-		refresh = PanelParts.textButton("Refresh", PanelColors.MUTED, actions.getRefresh());
-		refresh.setIcon(PanelIcons.refresh(PanelColors.MUTED));
-		refresh.setIconTextGap(5);
-		refresh.setToolTipText(REFRESH_TOOLTIP);
+		updateStatus = PanelParts.small("", PanelColors.MUTED);
+		updateStatus.setToolTipText(UPDATE_TOOLTIP);
 		JLabel title = PanelParts.bold("Slay Clan");
 		if (headerIcon != null)
 		{
@@ -77,7 +75,7 @@ class SlayClanPanel extends PluginPanel
 			title.setIcon(new ImageIcon(headerIcon.getScaledInstance(width, HEADER_ICON_HEIGHT, Image.SCALE_SMOOTH)));
 			title.setIconTextGap(8);
 		}
-		JPanel header = PanelParts.row(null, title, refresh);
+		JPanel header = PanelParts.row(null, title, updateStatus);
 		header.setBorder(BorderFactory.createCompoundBorder(
 			BorderFactory.createMatteBorder(0, 0, 1, 0, PanelColors.LINE), new EmptyBorder(3, 4, 9, 4)));
 		fixedTop.add(header);
@@ -171,10 +169,9 @@ class SlayClanPanel extends PluginPanel
 		repaint();
 	}
 
-	/** The button stays usable while it counts down: pressing it then redraws from the last answer. */
-	void showRefresh(String text)
+	void showUpdateStatus(String text)
 	{
-		refresh.setText(text);
+		updateStatus.setText(text);
 	}
 
 	@Override
