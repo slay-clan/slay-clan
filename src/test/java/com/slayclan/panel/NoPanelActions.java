@@ -9,7 +9,6 @@ final class NoPanelActions
 	static PanelActions none()
 	{
 		return PanelActions.builder()
-			.refresh(() -> { })
 			.opened(() -> { })
 			.closed(() -> { })
 			.openLink(url -> { })

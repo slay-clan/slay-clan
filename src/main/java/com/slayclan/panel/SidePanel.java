@@ -224,7 +224,6 @@ public class SidePanel
 		}
 		BufferedImage icon = ImageUtil.loadImageResource(SidePanel.class, HEADER_ICON);
 		panel = new SlayClanPanel(icon, PanelActions.builder()
-			.refresh(this::refreshPressed)
 			.opened(this::opened)
 			.closed(this::closed)
 			.openLink(LinkBrowser::browse)
@@ -275,18 +274,6 @@ public class SidePanel
 		ticker.stop();
 	}
 
-	private void refreshPressed()
-	{
-		if (gate.refreshAllowed())
-		{
-			askFresh();
-		}
-		else
-		{
-			draw();
-		}
-	}
-
 	/** Called on an HTTP thread when the bot recorded one of the member's posts, which then waits in the sheet. */
 	public void postRecorded()
 	{
@@ -323,7 +310,7 @@ public class SidePanel
 		{
 			return;
 		}
-		showRefreshCountdown();
+		showUpdateStatus();
 		if (freshAnswerDue())
 		{
 			askFresh();
@@ -364,10 +351,10 @@ public class SidePanel
 		return open && !asking && gate.due() && setup().mayAskTheBot();
 	}
 
-	// Waits out the refresh pause, so a post recorded right after an answer is still fetched, just a few seconds later
+	// Waits out a minute after the last answer, so a post recorded right after an answer is still fetched on the next read
 	private boolean freshAnswerDue()
 	{
-		return open && freshAnswerWanted && canAskNow() && gate.refreshAllowed();
+		return open && freshAnswerWanted && canAskNow() && gate.answerWaitPassed();
 	}
 
 	private void askIfDueOrDraw()
@@ -507,7 +494,7 @@ public class SidePanel
 
 	private void showNotice()
 	{
-		showRefreshCountdown();
+		showUpdateStatus();
 		PanelNotice notice = PanelNotice.of(setup(), latest, numbers != null).after(lastDrawing);
 		panel.showNotice(notice.getText());
 		numbersDrawn = notice.isNumbersShown();
@@ -621,10 +608,19 @@ public class SidePanel
 		}
 	}
 
-	private void showRefreshCountdown()
+	private void showUpdateStatus()
 	{
-		int seconds = gate.secondsUntilRefresh();
-		panel.showRefresh(seconds > 0 ? seconds + "s" : "Refresh");
+		panel.showUpdateStatus(updateStatus());
+	}
+
+	private String updateStatus()
+	{
+		if (!setup().mayAskTheBot())
+		{
+			return "Not updating";
+		}
+		int seconds = gate.secondsUntilNextAsk();
+		return asking || seconds == 0 ? "Updating..." : "Updates in " + seconds + "s";
 	}
 
 	private OptionalLong untilTheNextRetry()
