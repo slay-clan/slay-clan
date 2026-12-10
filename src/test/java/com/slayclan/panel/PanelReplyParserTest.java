@@ -1,64 +1,64 @@
 package com.slayclan.panel;
 
 import com.google.gson.Gson;
-import java.util.Arrays;
 import java.util.List;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class PanelReplyParserTest
 {
-	private static final String OLDER_BOT = "{\"status\":\"ok\",\"panel\":{\"rsn\":\"Amu2e\",\"rank\":\"Hero\"}}";
+	private static final String WITH_NO_BIGGEST_DROP = PanelJson.MEMBER.replace("\"events\":[]", "\"events\":[],\"biggestDrop\":null");
 
 	private final PanelReplyParser parser = new PanelReplyParser(new Gson());
 
 	@Test
-	public void theBotsReplyGivesTheMembersNameAccountsAndRank()
+	public void theBotsReplyGivesThePanelTheMembersNameRankAndPoints()
 	{
-		PanelFetch fetch = parser.parse(PanelJson.MEMBER);
+		MemberPanel panel = loaded(PanelJson.MEMBER);
 
-		assertEquals(PanelFetch.Outcome.LOADED, fetch.getOutcome());
-		assertEquals(List.of("Amu2e", "Hero"), List.of(fetch.getPanel().getRsn(), fetch.getPanel().getRank()));
-		assertEquals(List.of("Amu Alt", "amuz3"), fetch.getPanel().getAlts());
-	}
-
-	@Test
-	public void theBotsReplyGivesThePointsAndTheNextRank()
-	{
-		MemberPanel panel = parser.parse(PanelJson.MEMBER).getPanel();
-
+		assertEquals("Amu2e", panel.getRsn());
+		assertEquals("Hero", panel.getRank());
 		assertEquals(9807, panel.getPoints().getTotal(), 0);
-		assertEquals(4, panel.getPoints().getCategories().size());
-		assertEquals("Legend 193", panel.getNextRank().getName() + " " + Numbers.whole(panel.getNextRank().getPointsToGo()));
 	}
 
 	@Test
-	public void theBotsReplyGivesTheApprovedTasksAndThePostsWaitingForStaff()
+	public void theBotsReplyGivesThePanelTheMembersAltsAndPointCategories()
 	{
-		MemberPanel panel = parser.parse(PanelJson.MEMBER).getPanel();
+		MemberPanel panel = loaded(PanelJson.MEMBER);
+
+		assertEquals(List.of("Amu Alt", "amuz3"), panel.getAlts());
+		assertEquals(4, panel.getPoints().getCategories().size());
+	}
+
+	@Test
+	public void theBotsReplyGivesThePanelTheNextRankAndThePointsToGo()
+	{
+		MemberPanel panel = loaded(PanelJson.MEMBER);
+
+		assertEquals("Legend", panel.getNextRank().getName());
+		assertEquals(193, panel.getNextRank().getPointsToGo(), 0);
+	}
+
+	@Test
+	public void theBotsReplyGivesThePanelTheDoneTasksAndThePostsWaitingForStaff()
+	{
+		MemberPanel panel = loaded(PanelJson.MEMBER);
 
 		assertEquals(Integer.valueOf(31), panel.getDoneTasks().get(1).getCount());
 		assertEquals("drop", panel.getWaitingForStaff().get(1).getKind());
 	}
 
 	@Test
-	public void aReplyFromAnOlderBotWithoutEventsOrTasksStillLoads()
+	public void aReplyFromAnOlderBotWithoutEventsOrTasksStillLoadsWithEmptyLists()
 	{
-		PanelFetch fetch = parser.parse(OLDER_BOT);
+		MemberPanel panel = loaded("{\"status\":\"ok\",\"panel\":{\"rsn\":\"Amu2e\",\"rank\":\"Hero\"}}");
 
-		assertEquals(PanelFetch.Outcome.LOADED, fetch.getOutcome());
-		assertEquals(0, fetch.getPanel().getPoints().getTotal(), 0);
-		assertNull(fetch.getPanel().getNextRank());
-	}
-
-	@Test
-	public void aReplyFromAnOlderBotHasEmptyListsInsteadOfMissingOnes()
-	{
-		MemberPanel panel = parser.parse(OLDER_BOT).getPanel();
-
-		assertEquals(0, listsWithEntries(panel.getAlts(), panel.getEvents(), panel.getDoneTasks(), panel.getWaitingForStaff(),
-			panel.getPoints().getCategories()));
+		assertAllEmpty(panel.getAlts(), panel.getEvents(), panel.getDoneTasks(), panel.getWaitingForStaff(), panel.getPoints().getCategories());
+		assertEquals(0, panel.getPoints().getTotal(), 0);
+		assertNull(panel.getNextRank());
 	}
 
 	@Test
@@ -73,13 +73,13 @@ public class PanelReplyParserTest
 	@Test
 	public void emptyEntriesInTheBotsListsAreLeftOut()
 	{
-		MemberPanel panel = parser.parse("{\"status\":\"ok\",\"panel\":{\"rsn\":\"Amu2e\",\"alts\":[null,\"Amu Alt\"],"
+		MemberPanel panel = loaded("{\"status\":\"ok\",\"panel\":{\"rsn\":\"Amu2e\",\"alts\":[null,\"Amu Alt\"],"
 			+ "\"doneTasks\":[null],\"waitingForStaff\":[null],\"events\":[null,{\"running\":false,\"kind\":\"rotm\"}],"
-			+ "\"points\":{\"total\":5,\"categories\":[null]}}}").getPanel();
+			+ "\"points\":{\"total\":5,\"categories\":[null]}}}");
 
 		assertEquals(List.of("Amu Alt"), panel.getAlts());
 		assertEquals(1, panel.getEvents().size());
-		assertEquals(0, listsWithEntries(panel.getDoneTasks(), panel.getWaitingForStaff(), panel.getPoints().getCategories()));
+		assertAllEmpty(panel.getDoneTasks(), panel.getWaitingForStaff(), panel.getPoints().getCategories());
 	}
 
 	@Test
@@ -95,15 +95,35 @@ public class PanelReplyParserTest
 	@Test
 	public void anAnswerThatIsNotTheBotsJsonCountsAsTheBotBeingUnavailable()
 	{
-		for (String answer : new String[]{"<html>Bad gateway</html>", "{\"status\":\"ok\"}",
-			"{\"status\":\"ok\",\"panel\":{\"points\":\"many\"}}", "", "[]"})
-		{
-			assertEquals(answer, PanelFetch.Outcome.UNAVAILABLE, parser.parse(answer).getOutcome());
-		}
+		List<String> answers = List.of("<html>Bad gateway</html>", "{\"status\":\"ok\"}",
+			"{\"status\":\"ok\",\"panel\":{\"points\":\"many\"}}", "", "[]");
+
+		answers.forEach(this::assertUnavailable);
 	}
 
-	private static long listsWithEntries(List<?>... lists)
+	@Test
+	public void twoBotAnswersThatDifferOnlyInCarryingTheBiggestDropAreDifferentAnswers()
 	{
-		return Arrays.stream(lists).filter(list -> !list.isEmpty()).count();
+		assertNotEquals(loaded(WITH_NO_BIGGEST_DROP), loaded(PanelJson.MEMBER));
+	}
+
+	private MemberPanel loaded(String body)
+	{
+		PanelFetch fetch = parser.parse(body);
+		assertEquals(PanelFetch.Outcome.LOADED, fetch.getOutcome());
+		return fetch.getPanel();
+	}
+
+	private void assertUnavailable(String body)
+	{
+		assertEquals(body, PanelFetch.Outcome.UNAVAILABLE, parser.parse(body).getOutcome());
+	}
+
+	private static void assertAllEmpty(List<?>... lists)
+	{
+		for (List<?> list : lists)
+		{
+			assertTrue(list.isEmpty());
+		}
 	}
 }
