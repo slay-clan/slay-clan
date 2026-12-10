@@ -1,6 +1,7 @@
 {
   "clanName": "Slay Clan",
   "ignoredContent": [],
+  "ignoredLootSources": ["Tarnished 2h sword", "Tarnished amulet", "Tarnished battleaxe", "Tarnished halberd", "Tarnished longsword", "Tarnished necklace", "Tarnished ring", "Tarnished spear", "Tarnished bracelet"],
   "pbSeasonStart": "2026-11-17",
   "buyIns": { "ranks": [], "minimum": 10000000 },
   "tasks": {
