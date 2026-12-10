@@ -466,6 +466,11 @@ final class PanelParts
 			setPreferredSize(new Dimension(SIZE, SIZE));
 		}
 
+		Color color()
+		{
+			return color;
+		}
+
 		@Override
 		protected void paintComponent(Graphics graphics)
 		{

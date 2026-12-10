@@ -3,7 +3,6 @@ package com.slayclan.panel;
 import com.slayclan.config.ClanRankDefinition;
 import com.slayclan.config.PanelSettings;
 import com.slayclan.config.RemoteConfig;
-import com.slayclan.notsent.NotSentPost;
 import com.slayclan.task.Names;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -40,7 +39,7 @@ public class PanelView
 	/** Null when the bot sends no decisions. */
 	List<StaffDecisions.Line> recentDecisions;
 	/** Newest first. */
-	List<NotSentPost> notSent;
+	List<NotSentLine> notSent;
 	ClosestToDone closestToDone;
 	/** Null when the bot is too old to send the drop. */
 	BiggestDropView biggestDrop;
@@ -77,11 +76,18 @@ public class PanelView
 			parts.built("your posts", List.of(),
 				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
 			parts.built("recent decisions", null, () -> StaffDecisions.sentBy(panel)),
-			sources.getNotSent(),
+			parts.built("not sent", List.of(), () -> notSentLines(sources)),
 			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
 			parts.built("biggest drop", null, () -> BiggestDropView.of(panel)),
 			parts.built("clan ranking", null, () -> sources.isShowClanRanking() ? ClanRankingView.of(panel) : null),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
+	}
+
+	private static List<NotSentLine> notSentLines(PanelSources sources)
+	{
+		return sources.getNotSent().stream()
+			.map(post -> NotSentLine.of(post, sources.getNow(), sources.getZone()))
+			.collect(Collectors.toList());
 	}
 
 	private static class Parts

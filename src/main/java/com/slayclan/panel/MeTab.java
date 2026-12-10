@@ -1,6 +1,5 @@
 package com.slayclan.panel;
 
-import com.slayclan.notsent.NotSentPost;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.util.List;
@@ -35,6 +34,7 @@ class MeTab extends JPanel
 	private static final String NO_STORED_TIME = "Finish a timed task to see it here.";
 	private static final String ONLY_TIMES_WITHIN_LIMIT = "Your stored times are already within the limits. A timed task is done once staff approve a posted run.";
 	private static final String ALL_GOALS_DONE = "Every task with a goal is done. The rest are on the Tasks tab.";
+	private static final String BIGGEST_DROP_TITLE = "Biggest drop" + PanelText.SEPARATOR + "last 30 days";
 	private static final String NO_BIGGEST_DROP = "No drop worth points in the last 30 days.";
 
 	private final Consumer<String> openLink;
@@ -245,7 +245,7 @@ class MeTab extends JPanel
 		return box;
 	}
 
-	private static JPanel notSentBox(List<NotSentPost> notSent)
+	private static JPanel notSentBox(List<NotSentLine> notSent)
 	{
 		JPanel box = PanelParts.box();
 		box.add(PanelParts.small("Not sent", PanelColors.MUTED));
@@ -260,13 +260,14 @@ class MeTab extends JPanel
 		return box;
 	}
 
-	private static JPanel notSentRow(NotSentPost post)
+	private static JPanel notSentRow(NotSentLine post)
 	{
 		JPanel row = PanelParts.stack(1);
 		JLabel what = PanelParts.small(post.getWhat(), PanelColors.TEXT);
 		what.setToolTipText(post.getWhat());
-		row.add(what);
-		row.add(PanelParts.wrapped(post.getReason().getMemberText(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+		JLabel when = post.getWhen().isEmpty() ? null : PanelParts.small(post.getWhen(), PanelColors.MUTED);
+		row.add(PanelParts.row(null, what, when));
+		row.add(PanelParts.wrapped(post.getReason(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
 		return row;
 	}
 
@@ -289,16 +290,21 @@ class MeTab extends JPanel
 	private static JPanel biggestDropBox(BiggestDropView drop)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.small("Biggest drop", PanelColors.MUTED));
+		box.add(PanelParts.small(BIGGEST_DROP_TITLE, PanelColors.MUTED));
 		if (drop.isEmpty())
 		{
 			box.add(PanelParts.wrapped(NO_BIGGEST_DROP, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
 			return box;
 		}
-		JLabel item = PanelParts.small(drop.getItem(), PanelColors.TEXT);
+		JLabel item = PanelParts.bold(drop.getItem());
 		item.setToolTipText(drop.getItem());
+		JLabel value = PanelParts.small(drop.getValue(), PanelColors.RANK_GOLD);
+		if (!drop.getShareNote().isEmpty())
+		{
+			value.setToolTipText(drop.getShareNote());
+		}
 		JPanel lines = PanelParts.stack(2);
-		lines.add(PanelParts.row(null, item, PanelParts.small(drop.getValue(), PanelColors.MUTED)));
+		lines.add(PanelParts.row(null, item, value));
 		lines.add(sourceAndDateLine(drop));
 		box.add(lines);
 		return box;
@@ -359,27 +365,21 @@ class MeTab extends JPanel
 	{
 		JLabel title = PanelParts.small(decision.getLabel(), PanelColors.TEXT);
 		title.setToolTipText(decision.getLabel());
-		return PanelParts.row(null, title, new PanelParts.Pill(decision.getOutcome(), decision.isGain() ? PillLook.LIVE : PillLook.QUIET));
+		JLabel outcome = PanelParts.small(decision.getOutcome(), decision.isGain() ? PanelColors.GOOD_GREEN : PanelColors.MUTED);
+		return PanelParts.row(decisionMark(decision.isGain()), title, outcome);
+	}
+
+	private static JLabel decisionMark(boolean gain)
+	{
+		JLabel mark = PanelParts.sign(gain ? PanelIcons.check(PanelColors.GOOD_GREEN) : PanelIcons.cross(PanelColors.NEEDS_RED));
+		mark.getAccessibleContext().setAccessibleName(gain ? "Approved" : "Rejected");
+		return mark;
 	}
 
 	private JPanel postRow(WaitingPosts.YourPost post)
 	{
-		boolean needsYou = post.getStage() == WaitingPosts.Stage.NEEDS_YOU;
-		return PanelParts.row(new PanelParts.Dot(dotColor(post.getStage())), postTitle(post),
-			new PanelParts.Pill(post.getPillText(), needsYou ? PillLook.NEEDS_YOU : PillLook.WAIT));
-	}
-
-	private static Color dotColor(WaitingPosts.Stage stage)
-	{
-		switch (stage)
-		{
-			case NEEDS_YOU:
-				return PanelColors.ACCENT;
-			case IN_REVIEW:
-				return PanelColors.REVIEW_BLUE;
-			default:
-				return PanelColors.WAIT_YELLOW;
-		}
+		return PanelParts.row(new PanelParts.Dot(post.getStage().getDot()), postTitle(post),
+			new PanelParts.Pill(post.getPillText(), post.getStage().getPill()));
 	}
 
 	private JComponent postTitle(WaitingPosts.YourPost post)
@@ -387,14 +387,14 @@ class MeTab extends JPanel
 		if (post.getUrl() == null)
 		{
 			JLabel title = PanelParts.small(post.getLabel(), PanelColors.TEXT);
-			title.setToolTipText(post.getLabel());
+			title.setToolTipText(post.getHover());
 			return title;
 		}
 		JComponent link = PanelParts.plainTipTextButton(post.getLabel(), PanelColors.TEXT, () -> openLink.accept(post.getUrl()));
 		// The tab is rebuilt with every reply from the bot, and a focused link that disappears made the list jump
 		link.setFocusable(false);
 		link.setBorder(null);
-		link.setToolTipText(post.getLabel() + OPENS_THE_FORM);
+		link.setToolTipText(post.getHover() + OPENS_THE_FORM);
 		return link;
 	}
 

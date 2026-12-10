@@ -128,6 +128,11 @@ final class PanelIcons
 		return new Drawn(10, color, PanelIcons::drawCheck);
 	}
 
+	static Icon cross(Color color)
+	{
+		return new Drawn(10, color, PanelIcons::drawCross);
+	}
+
 	static Icon readyTick(Color circle, Color mark)
 	{
 		return new Drawn(16, circle, painter ->
@@ -179,6 +184,13 @@ final class PanelIcons
 		check.lineTo(4, 8);
 		check.lineTo(8.5, 2.5);
 		painter.draw(check);
+	}
+
+	private static void drawCross(Graphics2D painter)
+	{
+		painter.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		painter.draw(new Line2D.Double(2, 2, 8, 8));
+		painter.draw(new Line2D.Double(8, 2, 2, 8));
 	}
 
 	private static class Drawn implements Icon
