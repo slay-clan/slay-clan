@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.LongSupplier;
 import javax.imageio.ImageIO;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -32,12 +31,11 @@ public class ScreenshotService
 	static final long CHAT_RESTORE_TIMEOUT_MS = 1000;
 	static final int FRAME_ATTEMPTS = 3;
 
-	private final Client client;
-	private final LongSupplier clockMs;
 	private final ClientThread clientThread;
 	private final DrawManager drawManager;
 	private final ScheduledExecutorService executor;
 	private final ScreenshotChat chat;
+	private final AreaLoadWait areaLoadWait;
 	private final Set<HeldChat> held = ConcurrentHashMap.newKeySet();
 	private final AtomicInteger generations = new AtomicInteger();
 
@@ -45,24 +43,24 @@ public class ScreenshotService
 	public ScreenshotService(Client client, ClientThread clientThread, DrawManager drawManager,
 		ScheduledExecutorService executor, SlayClanConfig config)
 	{
-		this(client, clientThread, drawManager, executor, config, System::currentTimeMillis);
+		this(clientThread, drawManager, executor, new ScreenshotChat(client, config),
+			new AreaLoadWait(client, System::currentTimeMillis));
 	}
 
-	ScreenshotService(Client client, ClientThread clientThread, DrawManager drawManager,
-		ScheduledExecutorService executor, SlayClanConfig config, LongSupplier clockMs)
+	ScreenshotService(ClientThread clientThread, DrawManager drawManager, ScheduledExecutorService executor,
+		ScreenshotChat chat, AreaLoadWait areaLoadWait)
 	{
-		this.client = client;
-		this.clockMs = clockMs;
 		this.clientThread = clientThread;
 		this.drawManager = drawManager;
 		this.executor = executor;
-		this.chat = new ScreenshotChat(client, config);
+		this.chat = chat;
+		this.areaLoadWait = areaLoadWait;
 	}
 
 	public void capture(Consumer<byte[]> onCaptured)
 	{
 		// Later rather than now, since the chat scripts must not run inside the game's own script or event that asked for the screenshot
-		takeFrameOnceLoaded(new Shot(onCaptured, generations.get(), clockMs.getAsLong()), FRAME_ATTEMPTS);
+		takeFrameOnceLoaded(new Shot(onCaptured, generations.get(), areaLoadWait.nowMs()), FRAME_ATTEMPTS);
 	}
 
 	// Returning false runs the check again on the next client cycle, so a frame is not taken while the area is still black from loading
@@ -167,12 +165,12 @@ public class ScreenshotService
 
 		long waitedMs()
 		{
-			return clockMs.getAsLong() - askedAtMs;
+			return areaLoadWait.waitedMs(askedAtMs);
 		}
 
 		AreaLoadWait.Decision areaLoad()
 		{
-			return AreaLoadWait.decide(client.getGameState(), waitedMs());
+			return areaLoadWait.decide(askedAtMs);
 		}
 	}
 

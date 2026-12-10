@@ -123,7 +123,8 @@ public class ScreenshotServiceTest
 		lenient().when(config.hidePrivateMessages()).thenReturn(true);
 		lenient().when(config.hidePlayerChat()).thenReturn(true);
 		lenient().when(config.showGameChat()).thenReturn(true);
-		service = new ScreenshotService(client, clientThread, drawManager, executor, config, () -> nowMs);
+		service = new ScreenshotService(clientThread, drawManager, executor, new ScreenshotChat(client, config),
+			new AreaLoadWait(client, () -> nowMs));
 	}
 
 	@Test
@@ -460,9 +461,7 @@ public class ScreenshotServiceTest
 		nextClientCycle();
 		drawFrame();
 
-		assertTrue(waitingForNextClientCycle.isEmpty());
-		assertEquals(1, captured.size());
-		assertNotNull(captured.get(0));
+		assertOneScreenshotPostedAndNoneLeftWaiting();
 	}
 
 	@Test
@@ -487,9 +486,7 @@ public class ScreenshotServiceTest
 		nextClientCycle();
 		drawFrame();
 
-		assertTrue(waitingForNextClientCycle.isEmpty());
-		assertEquals(1, captured.size());
-		assertNotNull(captured.get(0));
+		assertOneScreenshotPostedAndNoneLeftWaiting();
 	}
 
 	@Test
@@ -509,11 +506,9 @@ public class ScreenshotServiceTest
 		nextClientCycle();
 		drawFrame();
 
-		assertEquals(1, captured.size());
-		assertNotNull(captured.get(0));
+		assertOneScreenshotPostedAndNoneLeftWaiting();
 		verify(privateMessages, times(2)).setHidden(true);
 		verify(privateMessages, times(2)).setHidden(false);
-		assertTrue(waitingForNextClientCycle.isEmpty());
 	}
 
 	@Test
@@ -527,9 +522,7 @@ public class ScreenshotServiceTest
 		nextClientCycle();
 		drawFrame();
 
-		assertEquals(1, captured.size());
-		assertNotNull(captured.get(0));
-		assertTrue(waitingForNextClientCycle.isEmpty());
+		assertOneScreenshotPostedAndNoneLeftWaiting();
 	}
 
 	@Test
@@ -545,6 +538,13 @@ public class ScreenshotServiceTest
 		assertTrue(waitingForNextClientCycle.isEmpty());
 		verify(drawManager, never()).requestNextFrameListener(any());
 		assertTrue(captured.isEmpty());
+	}
+
+	private void assertOneScreenshotPostedAndNoneLeftWaiting()
+	{
+		assertEquals(1, captured.size());
+		assertNotNull(captured.get(0));
+		assertTrue(waitingForNextClientCycle.isEmpty());
 	}
 
 	private void turnEveryScreenshotOptionOff()

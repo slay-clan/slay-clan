@@ -1,5 +1,7 @@
 package com.slayclan.discord;
 
+import java.util.function.LongSupplier;
+import net.runelite.api.Client;
 import net.runelite.api.GameState;
 
 final class AreaLoadWait
@@ -14,8 +16,28 @@ final class AreaLoadWait
 		CAPTURE_ANYWAY
 	}
 
-	private AreaLoadWait()
+	private final Client client;
+	private final LongSupplier clockMs;
+
+	AreaLoadWait(Client client, LongSupplier clockMs)
 	{
+		this.client = client;
+		this.clockMs = clockMs;
+	}
+
+	long nowMs()
+	{
+		return clockMs.getAsLong();
+	}
+
+	long waitedMs(long askedAtMs)
+	{
+		return nowMs() - askedAtMs;
+	}
+
+	Decision decide(long askedAtMs)
+	{
+		return decide(client.getGameState(), waitedMs(askedAtMs));
 	}
 
 	static Decision decide(GameState state, long waitedMs)
