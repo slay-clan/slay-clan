@@ -52,7 +52,8 @@ public class PieceDropEvaluatorTest
 		DropJudgement judgement = evaluator.evaluate(List.of(unpriced("Noxious point")), entry, GE_PRICES);
 
 		assertTrue(judgement.getDrops().isEmpty());
-		assertEquals(List.of(new SkippedDrop("Noxious point", 0, "valueOf 'Noxious halbred' has no GE price")), judgement.getSkipped());
+		assertEquals(List.of(SkippedDrop.withoutGePrice("Noxious point", "Noxious halbred")), judgement.getSkipped());
+		assertEquals("valueOf 'Noxious halbred' has no GE price", judgement.getSkipped().get(0).logReason());
 	}
 
 	@Test

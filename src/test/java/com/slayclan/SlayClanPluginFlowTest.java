@@ -21,6 +21,10 @@ import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.PluginVersion;
+import com.slayclan.notsent.NotSentPost;
+import com.slayclan.notsent.NotSentPosts;
+import com.slayclan.notsent.NotSentRecorder;
+import com.slayclan.notsent.NotSentReason;
 import com.slayclan.panel.RetryRounds;
 import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
@@ -168,6 +172,8 @@ public class SlayClanPluginFlowTest
 
 	@Spy
 	private Gson gson = new Gson();
+	@Spy
+	private NotSentRecorder notSent = new NotSentRecorder(new NotSentPosts());
 
 	@InjectMocks
 	private SlayClanPlugin plugin;
@@ -459,7 +465,7 @@ public class SlayClanPluginFlowTest
 		CompletableFuture<BotReply> reply = new CompletableFuture<>();
 		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(reply);
 		ArgumentCaptor<RetryRounds> rounds = ArgumentCaptor.forClass(RetryRounds.class);
-		verify(sidePanel).startUp(rounds.capture());
+		verify(sidePanel).startUp(rounds.capture(), any());
 
 		login();
 		ticks(16);
@@ -2380,6 +2386,312 @@ public class SlayClanPluginFlowTest
 
 		assertEquals(1, posted("drop").size());
 		assertEquals(List.of(), valuableDropLogLines());
+	}
+
+	@Test
+	public void valuableStackableDropShowsAsNotSentBecauseStackablesNeverCount()
+	{
+		tasks(dropsFrom500k());
+
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void notSentListStaysEmptyWhenThePluginIsSwitchedOffWhileADropIsStillBeingHandled()
+	{
+		tasks(dropsFrom500k());
+		List<Runnable> gameThread = new ArrayList<>();
+		doAnswer(invocation ->
+		{
+			lootStackable("Vorkath", "Venator shard", 14_882_505L);
+			return gameThread.add(invocation.getArgument(0));
+		}).when(clientThread).invoke(any(Runnable.class));
+
+		plugin.shutDown();
+		gameThread.forEach(Runnable::run);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void aDropThatShowsAsNotSentRedrawsTheSidePanel()
+	{
+		tasks(dropsFrom500k());
+
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		verify(sidePanel).notSentChanged();
+	}
+
+	@Test
+	public void valuableDropWhileStaffHaveSetNoDropPointsShowsAsNotSent()
+	{
+		TaskDefinition drops = dropsFrom500k();
+		drops.setValuePerPoint(0);
+		tasks(drops);
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Dragonbone necklace", NotSentReason.NO_DROP_POINTS)), notSent.newestFirst());
+	}
+
+	@Test
+	public void dropBelowTheMinimumValueDoesNotShowAsNotSent()
+	{
+		tasks(dropsFrom500k());
+
+		loot("Vorkath", "Rune platebody", 38_000L);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void valuableDropOnADeadmanWorldShowsAsNotSentForTheWrongWorldType()
+	{
+		tasks(dropsFrom500k());
+		onADeadmanWorld();
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Dragonbone necklace", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	private void onADeadmanWorld()
+	{
+		when(client.getWorldType()).thenReturn(EnumSet.of(WorldType.MEMBERS, WorldType.DEADMAN));
+		login();
+	}
+
+	@Test
+	public void valuableDropWithoutAClanTokenDoesNotShowAsNotSentSinceTheChatAlreadyAsksForTheToken()
+	{
+		tasks(dropsFrom500k());
+		when(config.clanToken()).thenReturn("");
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidPurpleWithAnOutsiderShowsTheClanTaskAsNotSent()
+	{
+		tasks(withItems(task("clan-purple", "LOOT", null, 0, true), "Scythe of vitur*"));
+		raidPartyOf(ME, "Raidbuddy", OUTSIDER);
+
+		loot("Theatre of Blood", "Scythe of vitur (uncharged)", 1_000_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Clan Purple", NotSentReason.NOT_ALL_CLAN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidPurpleWithPartOfThePartyUnreadShowsTheClanTaskAsNotSentBecauseTheTeamCouldNotBeChecked()
+	{
+		tasks(withItems(task("clan-purple", "LOOT", null, 0, true), "Tome of fire"));
+		raidPartyOf(ME, "Raidbuddy");
+		when(participantReader.gamesTeamSize("RAID:Fractured Archive")).thenReturn(3);
+
+		loot("Fractured Archive", "Tome of fire", 1_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Clan Purple", NotSentReason.TEAM_UNKNOWN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void valuableStackableDropWithoutAClanTokenDoesNotShowAsNotSent()
+	{
+		tasks(dropsFrom500k());
+		when(config.clanToken()).thenReturn("");
+
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void valuableStackableDropOnADeadmanWorldShowsAsNotSentBecauseStackablesNeverCount()
+	{
+		tasks(dropsFrom500k());
+		onADeadmanWorld();
+
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidPurpleThatIsAlsoAValuableDropShowsOnceOnADeadmanWorld()
+	{
+		tasks(dropsFrom500k(), withItems(task("raid-purple", "LOOT", null, 0, false), "Twisted bow"));
+		onADeadmanWorld();
+
+		loot("Chambers of Xeric", "Twisted bow", 1_000_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Twisted bow", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	@Test
+	public void lootTaskOnADeadmanWorldShowsTheTaskAsNotSent()
+	{
+		tasks(withItems(task("raid-purple", "LOOT", null, 0, false), "Twisted bow"));
+		onADeadmanWorld();
+
+		loot("Chambers of Xeric", "Twisted bow", 1_000_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Raid Purple", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidCompletionOnADeadmanWorldShowsTheTaskItMetAsNotSent()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		onADeadmanWorld();
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Any Raid", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidCompletionOnADeadmanWorldWithoutAClanTokenDoesNotShowAsNotSent()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		onADeadmanWorld();
+		when(config.clanToken()).thenReturn("");
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void newBossPersonalBestOnADeadmanWorldShowsAsNotSent()
+	{
+		tasks();
+		onADeadmanWorld();
+
+		chat("Fight duration: <col=ff0000>0:55</col> (new personal best)");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Zulrah 0:55", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	@Test
+	public void pieceOfAnItemWithoutAGrandExchangePriceShowsAsNotSent()
+	{
+		TaskDefinition halberdPieces = withItems(task("halberd-pieces", "LOOT", null, 0, false), "Noxious point");
+		halberdPieces.setPoints(0);
+		halberdPieces.setValueOf("Noxious halberd");
+		halberdPieces.setPieces(3);
+		halberdPieces.setMinValue(1_000_000);
+		halberdPieces.setValuePerPoint(1_000_000);
+		tasks();
+		remoteConfig.setPieceDrops(List.of(halberdPieces));
+
+		loot("Araxxor", "Noxious point", 0L);
+
+		assertEquals(List.of(new NotSentPost("Noxious point", NotSentReason.NO_GE_PRICE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void turningThePluginOffEmptiesTheNotSentList()
+	{
+		tasks(dropsFrom500k());
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		plugin.shutDown();
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void newBossPersonalBestWithAStrangerInTheInstanceShowsAsNotSent()
+	{
+		tasks();
+		when(participantReader.read(anyString())).thenReturn(List.of(ME, OUTSIDER));
+
+		chat("Fight duration: <col=ff0000>0:55</col> (new personal best)");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Zulrah 0:55", NotSentReason.NOT_ALL_CLAN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void newBossPersonalBestOutsideAnInstanceShowsAsNotSentBecauseTheTeamCouldNotBeChecked()
+	{
+		tasks();
+		when(worldView.isInstance()).thenReturn(false);
+
+		chat("Fight duration: <col=ff0000>0:55</col> (new personal best)");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Zulrah 0:55", NotSentReason.TEAM_UNKNOWN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void anOrdinaryKillWithAStrangerInTheInstanceDoesNotShowAsNotSent()
+	{
+		tasks();
+		when(participantReader.read(anyString())).thenReturn(List.of(ME, OUTSIDER));
+
+		chat("Fight duration: <col=ff0000>1:10</col>. Personal best: 0:55");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void clanOnlyRaidTaskWithAnOutsiderShowsAsNotSentWhileTheSoloTaskIsPosted()
+	{
+		tasks(task("clan-raid", "RAID:*", null, 0, true), task("any-raid", "RAID:*", null, 0, false));
+		when(participantReader.read(anyString())).thenReturn(List.of(ME, OUTSIDER));
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Clan Raid", NotSentReason.NOT_ALL_CLAN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidTaskWithPartOfThePartyUnreadShowsAsNotSentBecauseTheTeamCouldNotBeChecked()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		when(participantReader.read(anyString())).thenReturn(List.of(ME));
+		when(participantReader.gamesTeamSize("RAID:Theatre of Blood")).thenReturn(3);
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Any Raid", NotSentReason.TEAM_UNKNOWN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void aKillThatMeetsNoTaskDoesNotShowAsNotSent()
+	{
+		tasks(task("cave-runner", "KILL:TzTok-Jad", null, 0, false));
+
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void loggingOutEmptiesTheNotSentList()
+	{
+		tasks(dropsFrom500k());
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		gameState(GameState.LOGIN_SCREEN);
+
+		assertEquals(List.of(), notSent.newestFirst());
 	}
 
 	@Test

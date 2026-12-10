@@ -2,11 +2,14 @@ package com.slayclan.panel;
 
 import com.slayclan.SlayClanConfig;
 import com.slayclan.config.RemoteConfig;
+import com.slayclan.notsent.NotSentPost;
 import java.awt.image.BufferedImage;
 import java.time.Instant;
+import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javax.inject.Inject;
@@ -66,8 +69,10 @@ public class SidePanel
 	private final RefreshGate gate;
 	private final LongSupplier clockMillis;
 	private final Timer ticker = new Timer(TICK_MILLIS, event -> tick());
+	private final AtomicBoolean notSentRedrawQueued = new AtomicBoolean();
 
 	private volatile RetryRounds retryRounds = NO_RETRY_ROUNDS;
+	private volatile Supplier<List<NotSentPost>> notSent = List::of;
 	private volatile boolean loggedIn;
 	// Right after login the game has no local player yet, so what was drawn then lacks the account
 	private volatile boolean redrawOnceThePlayerIsNamed;
@@ -107,9 +112,10 @@ public class SidePanel
 		this.clockMillis = clockMillis;
 	}
 
-	public void startUp(RetryRounds retryRounds)
+	public void startUp(RetryRounds retryRounds, Supplier<List<NotSentPost>> notSent)
 	{
 		this.retryRounds = retryRounds;
+		this.notSent = notSent;
 		loggedIn = game.isLoggedIn();
 		eventBus.register(this);
 		SwingUtilities.invokeLater(() ->
@@ -268,6 +274,25 @@ public class SidePanel
 	public void postRecorded()
 	{
 		SwingUtilities.invokeLater(() -> freshAnswerWanted = true);
+	}
+
+	/** Called on the client thread whenever the plugin itself left a drop or post unsent, or forgot those it had. */
+	public void notSentChanged()
+	{
+		if (notSentRedrawQueued.compareAndSet(false, true))
+		{
+			SwingUtilities.invokeLater(this::redrawForNotSent);
+		}
+	}
+
+	// A closed panel draws the list anyway when it opens
+	private void redrawForNotSent()
+	{
+		notSentRedrawQueued.set(false);
+		if (open)
+		{
+			draw();
+		}
 	}
 
 	void tick()
@@ -495,7 +520,7 @@ public class SidePanel
 	{
 		try
 		{
-			sources.game(progressWithStoredBests(read)).secondsUntilRetry(untilTheNextRetry()).now(Instant.now());
+			sources.game(progressWithStoredBests(read)).secondsUntilRetry(untilTheNextRetry()).notSent(notSent.get()).now(Instant.now());
 			addKeptPosts(sources, read);
 			PanelView view = PanelView.of(sources.build());
 			SwingUtilities.invokeLater(() -> show(view, request));

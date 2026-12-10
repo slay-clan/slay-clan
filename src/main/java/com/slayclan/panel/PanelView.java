@@ -3,6 +3,7 @@ package com.slayclan.panel;
 import com.slayclan.config.ClanRankDefinition;
 import com.slayclan.config.PanelSettings;
 import com.slayclan.config.RemoteConfig;
+import com.slayclan.notsent.NotSentPost;
 import com.slayclan.task.Names;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -38,6 +39,8 @@ public class PanelView
 	List<WaitingPosts.YourPost> yourPosts;
 	/** Null when the bot sends no decisions. */
 	List<StaffDecisions.Line> recentDecisions;
+	/** Newest first. */
+	List<NotSentPost> notSent;
 	ClosestToDone closestToDone;
 	boolean complete;
 
@@ -70,6 +73,7 @@ public class PanelView
 			parts.built("your posts", List.of(),
 				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
 			parts.built("recent decisions", null, () -> StaffDecisions.of(panel.getRecentDecisions())),
+			sources.getNotSent(),
 			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
