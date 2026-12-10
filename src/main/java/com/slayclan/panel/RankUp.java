@@ -48,8 +48,8 @@ public class RankUp
 	private static RankUp of(boolean ready, MemberPanel.NextRank next, PanelSettings settings)
 	{
 		String channel = PanelText.trimmed(settings.getRankUpChannel());
-		String requirement = PanelText.trimmed(next.getNote());
-		String note = requirement(requirementOrUnnamed(requirement, RankBar.missesTheRequirement(next)), channel);
+		String requirement = requirementOf(next);
+		String note = requirement(requirementOrUnnamed(next), channel);
 		String stats = note.isEmpty() ? "" : progressLine(next.getWiseOldMan());
 		if (!ready)
 		{
@@ -65,14 +65,19 @@ public class RankUp
 	}
 
 	// Without this a member with the points but no button would not be told why
-	private static String requirementOrUnnamed(String requirement, boolean missed)
+	private static String requirementOrUnnamed(MemberPanel.NextRank next)
 	{
-		return isMissedButUnnamed(requirement, missed) ? UNNAMED_REQUIREMENT : requirement;
+		return isMissedButUnnamed(next) ? UNNAMED_REQUIREMENT : requirementOf(next);
 	}
 
-	private static boolean isMissedButUnnamed(String requirement, boolean missed)
+	private static boolean isMissedButUnnamed(MemberPanel.NextRank next)
 	{
-		return missed && requirement.isEmpty();
+		return RankBar.missesTheRequirement(next) && requirementOf(next).isEmpty();
+	}
+
+	private static String requirementOf(MemberPanel.NextRank next)
+	{
+		return PanelText.trimmed(next.getNote());
 	}
 
 	private static String readyRequirement(String note)
