@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -73,6 +74,8 @@ public class ScreenshotServiceTest
 	private final List<Runnable> timeouts = new ArrayList<>();
 	private int chatView = ScreenshotChat.ALL_TAB;
 	private int framesDrawn;
+	private final List<BooleanSupplier> waitingForNextClientCycle = new ArrayList<>();
+	private long nowMs;
 
 	@Before
 	public void setUp()
@@ -82,6 +85,15 @@ public class ScreenshotServiceTest
 			invocation.<Runnable>getArgument(0).run();
 			return null;
 		}).when(clientThread).invokeLater(any(Runnable.class));
+		lenient().doAnswer(invocation ->
+		{
+			BooleanSupplier task = invocation.getArgument(0);
+			if (!task.getAsBoolean())
+			{
+				waitingForNextClientCycle.add(task);
+			}
+			return null;
+		}).when(clientThread).invokeLater(any(BooleanSupplier.class));
 		lenient().doAnswer(invocation ->
 		{
 			invocation.<Runnable>getArgument(0).run();
@@ -111,7 +123,7 @@ public class ScreenshotServiceTest
 		lenient().when(config.hidePrivateMessages()).thenReturn(true);
 		lenient().when(config.hidePlayerChat()).thenReturn(true);
 		lenient().when(config.showGameChat()).thenReturn(true);
-		service = new ScreenshotService(client, clientThread, drawManager, executor, config);
+		service = new ScreenshotService(client, clientThread, drawManager, executor, config, () -> nowMs);
 	}
 
 	@Test
@@ -432,6 +444,109 @@ public class ScreenshotServiceTest
 		verify(drawManager, times(1)).requestNextFrameListener(any());
 	}
 
+	@Test
+	public void aScreenshotAskedForWhileTheAreaLoadsIsTakenOnTheFirstFrameAfterTheLoad()
+	{
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+
+		service.capture(captured::add);
+		nowMs += 1000;
+		nextClientCycle();
+
+		verify(drawManager, never()).requestNextFrameListener(any());
+
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		nowMs += 1000;
+		nextClientCycle();
+		drawFrame();
+
+		assertTrue(waitingForNextClientCycle.isEmpty());
+		assertEquals(1, captured.size());
+		assertNotNull(captured.get(0));
+	}
+
+	@Test
+	public void theChatIsLeftAloneWhileTheScreenshotWaitsForTheAreaToLoad()
+	{
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+
+		service.capture(captured::add);
+
+		assertTrue(scriptsRun.isEmpty());
+		verify(privateMessages, never()).setHidden(true);
+		verify(executor, never()).schedule(any(Runnable.class), anyLong(), any(TimeUnit.class));
+	}
+
+	@Test
+	public void aScreenshotIsTakenAnywayWhenTheAreaIsStillLoadingAfterTheLimit()
+	{
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+
+		service.capture(captured::add);
+		nowMs += AreaLoadWait.LIMIT_MS;
+		nextClientCycle();
+		drawFrame();
+
+		assertTrue(waitingForNextClientCycle.isEmpty());
+		assertEquals(1, captured.size());
+		assertNotNull(captured.get(0));
+	}
+
+	@Test
+	public void anAreaLoadThatStartsAfterTheScreenshotWasAskedForPutsTheChatBackAndTakesTheShotOnTheFirstFrameAfterTheLoad()
+	{
+		service.capture(captured::add);
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+		nowMs += 600;
+		drawFrame();
+
+		assertTrue(captured.isEmpty());
+		verify(privateMessages).setHidden(false);
+		nextClientCycle();
+		verify(drawManager, times(1)).requestNextFrameListener(any());
+
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		nextClientCycle();
+		drawFrame();
+
+		assertEquals(1, captured.size());
+		assertNotNull(captured.get(0));
+		verify(privateMessages, times(2)).setHidden(true);
+		verify(privateMessages, times(2)).setHidden(false);
+		assertTrue(waitingForNextClientCycle.isEmpty());
+	}
+
+	@Test
+	public void aFrameDuringAnAreaLoadIsPostedAnywayFiveSecondsAfterTheScreenshotWasAskedFor()
+	{
+		service.capture(captured::add);
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+		nowMs += 1000;
+		drawFrame();
+		nowMs += AreaLoadWait.LIMIT_MS - 1000;
+		nextClientCycle();
+		drawFrame();
+
+		assertEquals(1, captured.size());
+		assertNotNull(captured.get(0));
+		assertTrue(waitingForNextClientCycle.isEmpty());
+	}
+
+	@Test
+	public void turningThePluginOffWhileTheAreaLoadsDropsTheWaitingScreenshot()
+	{
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+		service.capture(captured::add);
+
+		service.shutDown();
+		nowMs += AreaLoadWait.LIMIT_MS;
+		nextClientCycle();
+
+		assertTrue(waitingForNextClientCycle.isEmpty());
+		verify(drawManager, never()).requestNextFrameListener(any());
+		assertTrue(captured.isEmpty());
+	}
+
 	private void turnEveryScreenshotOptionOff()
 	{
 		when(config.hidePrivateMessages()).thenReturn(false);
@@ -457,6 +572,13 @@ public class ScreenshotServiceTest
 	private boolean shownInChat(ChatMessageType type)
 	{
 		return ChatLineCheck.shownInChat(client, service::onScriptCallbackEvent, type);
+	}
+
+	private void nextClientCycle()
+	{
+		List<BooleanSupplier> tasks = List.copyOf(waitingForNextClientCycle);
+		waitingForNextClientCycle.clear();
+		tasks.stream().filter(task -> !task.getAsBoolean()).forEach(waitingForNextClientCycle::add);
 	}
 
 	private void drawFrame()

@@ -13,7 +13,9 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import javax.imageio.ImageIO;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +32,8 @@ public class ScreenshotService
 	static final long CHAT_RESTORE_TIMEOUT_MS = 1000;
 	static final int FRAME_ATTEMPTS = 3;
 
+	private final Client client;
+	private final LongSupplier clockMs;
 	private final ClientThread clientThread;
 	private final DrawManager drawManager;
 	private final ScheduledExecutorService executor;
@@ -41,6 +45,14 @@ public class ScreenshotService
 	public ScreenshotService(Client client, ClientThread clientThread, DrawManager drawManager,
 		ScheduledExecutorService executor, SlayClanConfig config)
 	{
+		this(client, clientThread, drawManager, executor, config, System::currentTimeMillis);
+	}
+
+	ScreenshotService(Client client, ClientThread clientThread, DrawManager drawManager,
+		ScheduledExecutorService executor, SlayClanConfig config, LongSupplier clockMs)
+	{
+		this.client = client;
+		this.clockMs = clockMs;
 		this.clientThread = clientThread;
 		this.drawManager = drawManager;
 		this.executor = executor;
@@ -49,9 +61,32 @@ public class ScreenshotService
 
 	public void capture(Consumer<byte[]> onCaptured)
 	{
-		int generation = generations.get();
 		// Later rather than now, since the chat scripts must not run inside the game's own script or event that asked for the screenshot
-		clientThread.invokeLater(() -> takeFrame(onCaptured, FRAME_ATTEMPTS, generation));
+		takeFrameOnceLoaded(new Shot(onCaptured, generations.get(), clockMs.getAsLong()), FRAME_ATTEMPTS);
+	}
+
+	// Returning false runs the check again on the next client cycle, so a frame is not taken while the area is still black from loading
+	private void takeFrameOnceLoaded(Shot shot, int attemptsLeft)
+	{
+		BooleanSupplier takenOrDropped = () ->
+		{
+			if (shot.isStale())
+			{
+				return true;
+			}
+			AreaLoadWait.Decision decision = shot.areaLoad();
+			if (decision == AreaLoadWait.Decision.KEEP_WAITING)
+			{
+				return false;
+			}
+			if (decision == AreaLoadWait.Decision.CAPTURE_ANYWAY)
+			{
+				log.debug("The area was still loading after {} ms, taking the screenshot anyway", shot.waitedMs());
+			}
+			takeFrame(shot, attemptsLeft);
+			return true;
+		};
+		clientThread.invokeLater(takenOrDropped);
 	}
 
 	public void onScriptCallbackEvent(ScriptCallbackEvent event)
@@ -65,14 +100,10 @@ public class ScreenshotService
 		List.copyOf(held).forEach(heldChat -> heldChat.release(clientThread::invoke));
 	}
 
-	private void takeFrame(Consumer<byte[]> onCaptured, int attemptsLeft, int generation)
+	private void takeFrame(Shot shot, int attemptsLeft)
 	{
-		if (generation != generations.get())
-		{
-			return;
-		}
 		HeldChat heldChat = holdChat();
-		drawManager.requestNextFrameListener(image -> onFrame(image, heldChat, onCaptured, attemptsLeft, generation));
+		drawManager.requestNextFrameListener(image -> onFrame(image, heldChat, shot, attemptsLeft));
 	}
 
 	private HeldChat holdChat()
@@ -84,31 +115,65 @@ public class ScreenshotService
 		return heldChat;
 	}
 
-	private void onFrame(Image image, HeldChat heldChat, Consumer<byte[]> onCaptured, int attemptsLeft, int generation)
+	private void onFrame(Image image, HeldChat heldChat, Shot shot, int attemptsLeft)
 	{
-		if (generation != generations.get())
+		if (shot.isStale())
 		{
 			return;
 		}
 		boolean drawnWhileHeld = heldChat.release(clientThread::invokeLater);
-		if (showsTheChatAsPrepared(drawnWhileHeld, heldChat.changesTheChat))
+		if (shot.areaLoad() == AreaLoadWait.Decision.KEEP_WAITING)
 		{
-			executor.submit(() -> onCaptured.accept(toPng(image)));
+			// A frame of a loading area is black, and not a failed attempt
+			takeFrameOnceLoaded(shot, attemptsLeft);
+		}
+		else if (showsTheChatAsPrepared(drawnWhileHeld, heldChat.changesTheChat))
+		{
+			executor.submit(() -> shot.onCaptured.accept(toPng(image)));
 		}
 		else if (attemptsLeft > 1)
 		{
-			clientThread.invokeLater(() -> takeFrame(onCaptured, attemptsLeft - 1, generation));
+			takeFrameOnceLoaded(shot, attemptsLeft - 1);
 		}
 		else
 		{
 			log.debug("No frame came while the chat was prepared, posting without image");
-			executor.submit(() -> onCaptured.accept(null));
+			executor.submit(() -> shot.onCaptured.accept(null));
 		}
 	}
 
 	private static boolean showsTheChatAsPrepared(boolean drawnWhileHeld, boolean changesTheChat)
 	{
 		return drawnWhileHeld || !changesTheChat;
+	}
+
+	private final class Shot
+	{
+		private final Consumer<byte[]> onCaptured;
+		private final int generation;
+		private final long askedAtMs;
+
+		private Shot(Consumer<byte[]> onCaptured, int generation, long askedAtMs)
+		{
+			this.onCaptured = onCaptured;
+			this.generation = generation;
+			this.askedAtMs = askedAtMs;
+		}
+
+		boolean isStale()
+		{
+			return generation != generations.get();
+		}
+
+		long waitedMs()
+		{
+			return clockMs.getAsLong() - askedAtMs;
+		}
+
+		AreaLoadWait.Decision areaLoad()
+		{
+			return AreaLoadWait.decide(client.getGameState(), waitedMs());
+		}
 	}
 
 	private final class HeldChat
