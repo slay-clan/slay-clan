@@ -8,8 +8,11 @@ import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import com.slayclan.buyin.UnansweredTrade;
+import com.slayclan.buyin.WaitingTrades;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -47,6 +50,7 @@ class SlayClanPanel extends PluginPanel
 	private final MeTab meTab;
 	private final TasksTab tasksTab;
 	private final EventsTab eventsTab;
+	private JPanel unansweredTrades;
 
 	SlayClanPanel(BufferedImage headerIcon, PanelActions actions)
 	{
@@ -148,9 +152,26 @@ class SlayClanPanel extends PluginPanel
 		fixedTop.remove(notice);
 		if (!text.isEmpty())
 		{
-			fixedTop.add(notice, NOTICE_POSITION);
+			fixedTop.add(notice, unansweredTrades == null ? NOTICE_POSITION : NOTICE_POSITION + 1);
 		}
 		revalidate();
+	}
+
+	/** Right under the header, so a trade waiting for an answer is seen whichever tab is open. */
+	void showUnansweredTrades(WaitingTrades waiting, Consumer<UnansweredTrade> answer)
+	{
+		if (unansweredTrades != null)
+		{
+			fixedTop.remove(unansweredTrades);
+			unansweredTrades = null;
+		}
+		if (!waiting.getTrades().isEmpty())
+		{
+			unansweredTrades = UnansweredTradesBox.of(waiting, answer);
+			fixedTop.add(unansweredTrades, NOTICE_POSITION);
+		}
+		revalidate();
+		repaint();
 	}
 
 	private boolean alreadyShowsNotice(String text)

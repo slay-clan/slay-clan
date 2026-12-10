@@ -33,6 +33,7 @@ final class PanelParts
 	static final int CONTENT_WIDTH = PluginPanel.PANEL_WIDTH + PluginPanel.SCROLLBAR_WIDTH - 2 * PluginPanel.BORDER_OFFSET - RUNELITE_SCROLLBAR_WIDTH;
 	private static final int BOX_PADDING = 10;
 	static final int BOX_TEXT_WIDTH = CONTENT_WIDTH - 2 * BOX_PADDING;
+	static final int ROW_GAP = 6;
 	private static final int BOX_CORNER = 3;
 	private static final int CHIP_CORNER = 4;
 	private static final int ROW_CORNER = 2;
@@ -67,6 +68,16 @@ final class PanelParts
 		label.putClientProperty("html.disable", Boolean.TRUE);
 		label.setForeground(color);
 		label.setFont(font);
+		return label;
+	}
+
+	/** The tooltip keeps the whole text, since Swing cuts what does not fit with an ellipsis. */
+	static JLabel cutToFit(JLabel label, int width)
+	{
+		int height = label.getPreferredSize().height;
+		label.setToolTipText(label.getText());
+		label.setPreferredSize(new Dimension(Math.min(label.getPreferredSize().width, width), height));
+		label.setMinimumSize(new Dimension(0, height));
 		return label;
 	}
 
@@ -287,7 +298,7 @@ final class PanelParts
 
 		Row()
 		{
-			super(new BorderLayout(6, 0));
+			super(new BorderLayout(ROW_GAP, 0));
 			setOpaque(false);
 		}
 

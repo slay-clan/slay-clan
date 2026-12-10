@@ -16,7 +16,8 @@ public enum PostKind
 	CLOG_SNAPSHOT("clog-snapshot", true),
 	CA_SNAPSHOT("ca-snapshot", true),
 	PB("pb", false),
-	PB_SNAPSHOT("pb-snapshot", true);
+	PB_SNAPSHOT("pb-snapshot", true),
+	BUY_IN("buy-in", false);
 
 	@Getter
 	private final String name;
