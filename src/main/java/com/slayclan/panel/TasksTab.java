@@ -99,7 +99,7 @@ class TasksTab extends JPanel
 	private JPanel tierBox(TaskList.Tier tier)
 	{
 		JPanel box = PanelParts.box();
-		JComponent left = hasOneTimeTasks(tier) ? hideDoneEye() : PanelParts.small(tier.getKind(), PanelColors.MUTED);
+		JComponent left = hasOneTimeTasks(tier) ? hideDoneEye() : null;
 		box.add(PanelParts.row(left, summaryLabel(tier), null));
 		List<TaskList.Row> rows = visibleRows(tier);
 		if (rows.isEmpty())
@@ -149,8 +149,9 @@ class TasksTab extends JPanel
 		task.setBorder(BorderFactory.createCompoundBorder(
 			last ? BorderFactory.createEmptyBorder() : new DividerLine(PanelColors.DIVIDER),
 			new EmptyBorder(10, TASK_SIDE_PADDING, 10, TASK_SIDE_PADDING)));
-		task.add(PanelParts.row(new PanelParts.Tick(row.isDone()), PanelParts.small(row.getName(), PanelColors.TEXT),
-			PanelParts.small(row.getTrailing(), PanelColors.MUTED)));
+		JLabel name = PanelParts.small(row.getName(), PanelColors.TEXT);
+		name.setToolTipText(row.getName());
+		task.add(PanelParts.row(new PanelParts.Tick(row.isDone()), name, PanelParts.small(row.getTrailing(), PanelColors.MUTED)));
 
 		JPanel sub = PanelParts.stack(3);
 		sub.setBorder(new EmptyBorder(0, SUB_INDENT, 0, 0));

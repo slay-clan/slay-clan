@@ -182,7 +182,7 @@ public final class TaskList
 		List<Counted> oneTime = tasks.stream().filter(task -> !task.isRepeatable()).collect(Collectors.toList());
 		if (oneTime.isEmpty())
 		{
-			return "done " + Numbers.whole(tasks.stream().mapToInt(Counted::getTimesDone).sum()) + " times" + PanelText.SEPARATOR + points;
+			return "Done " + Numbers.whole(tasks.stream().mapToInt(Counted::getTimesDone).sum()) + " times" + PanelText.SEPARATOR + points;
 		}
 		return oneTime.stream().filter(Counted::isDone).count() + " of " + oneTime.size() + " done" + PanelText.SEPARATOR + points;
 	}

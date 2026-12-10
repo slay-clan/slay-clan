@@ -158,6 +158,32 @@ public class TasksTabHideDoneTest
 		assertEquals("Show completed tasks", eye(tab).getAccessibleContext().getAccessibleName());
 	}
 
+	@Test
+	public void hoveringATaskNameShowsTheWholeNameInCaseItIsCutShort()
+	{
+		JLabel name = labelNamed(tab(() -> false), "Trial by Fire");
+
+		assertEquals("Trial by Fire", name.getToolTipText());
+	}
+
+	@Test
+	public void theRepeatableTierSummaryStartsWithDoneInsteadOfRepeatingTheTierName()
+	{
+		TasksTab tab = tab(() -> false);
+		button(tab, "Repeatable").doClick();
+
+		assertTrue(labels(tab).contains("Done 2 times · 60 points"));
+	}
+
+	@Test
+	public void theRepeatableTierHeaderShowsOnlyTheSummaryWithoutAnotherTierNameLabel()
+	{
+		TasksTab tab = tab(() -> false);
+		button(tab, "Repeatable").doClick();
+
+		assertFalse(labels(tab).contains("Repeatable"));
+	}
+
 	private static JLabel laidOutSummary(TasksTab tab)
 	{
 		JLabel summary = labelNamed(tab, "1 of 2 done · 50 points");

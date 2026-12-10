@@ -112,7 +112,7 @@ public class TaskListTest
 		TaskList.Row jar = row(repeatable, "Jar Collector");
 		assertFalse(jar.isDone());
 		assertEquals("30", jar.getTrailing());
-		assertEquals("done 31 times · 310 points", repeatable.getSummary());
+		assertEquals("Done 31 times · 310 points", repeatable.getSummary());
 	}
 
 	@Test
