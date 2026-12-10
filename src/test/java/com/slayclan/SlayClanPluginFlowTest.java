@@ -52,6 +52,7 @@ import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.VarbitChanged;
@@ -997,6 +998,69 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void postsAYamaContractWhenTheGameSaysItIsFulfilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		chat("Contract of divine severance, fulfilled.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsAYamaContractThatLeftTheInventoryWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventory("Contract of Divine Severance", "Shark");
+		inventory("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsAYamaContractTakenFromANotedStackWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventoryStack("Contract of Divine Severance", 2);
+		inventoryStack("Contract of Divine Severance", 1);
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsNothingWhenYamaIsKilledAfterUsingAContractTheClanHasSwitchedOff()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
+
+		inventory("Contract of Divine Severance", "Shark");
+		inventory("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of(), postedTasks());
+	}
+
+	@Test
+	public void postsNothingForAYamaContractTheClanHasSwitchedOff()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
+
+		chat("Contract of divine severance, fulfilled.");
+		ticks(2);
+
+		assertEquals(List.of(), postedTasks());
+	}
+
+	@Test
 	public void keepsPostingOtherContentWhenOneRaidIsSwitchedOff()
 	{
 		tasks(task("any-raid", "RAID:*", null, 0, false));
@@ -1654,21 +1718,41 @@ public class SlayClanPluginFlowTest
 		}
 	}
 
+	private void inventory(String... itemNames)
+	{
+		ItemContainer inventory = containerHolding(2000, itemNames);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
+	private void inventoryStack(String itemName, int quantity)
+	{
+		ItemContainer inventory = containerHolding(2000, itemName);
+		when(inventory.getItems()).thenReturn(new Item[]{new Item(2000, quantity)});
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
 	private void wearing(String... itemNames)
 	{
-		ItemContainer worn = mock(ItemContainer.class);
+		ItemContainer worn = containerHolding(1000, itemNames);
+		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(null);
+	}
+
+	// Each container gets its own id range, so items worn and carried at once keep their own names
+	private ItemContainer containerHolding(int firstItemId, String... itemNames)
+	{
+		ItemContainer container = mock(ItemContainer.class);
 		Item[] items = new Item[itemNames.length];
 		for (int i = 0; i < itemNames.length; i++)
 		{
-			int id = 1000 + i;
+			int id = firstItemId + i;
 			items[i] = new Item(id, 1);
 			ItemComposition composition = mock(ItemComposition.class);
 			when(composition.getName()).thenReturn(itemNames[i]);
 			when(itemManager.getItemComposition(id)).thenReturn(composition);
 		}
-		when(worn.getItems()).thenReturn(items);
-		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
-		when(client.getItemContainer(InventoryID.INV)).thenReturn(null);
+		when(container.getItems()).thenReturn(items);
+		return container;
 	}
 
 	private void tasks(TaskDefinition... tasks)
