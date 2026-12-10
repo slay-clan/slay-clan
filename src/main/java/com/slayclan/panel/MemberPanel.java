@@ -73,6 +73,8 @@ public class MemberPanel
 	{
 		/** The member's progress on the requirement as a finished sentence, shown as written. */
 		private String line;
+		/** Whether the member meets the requirement; null when the bot cannot tell, or from an older bot. */
+		private Boolean met;
 	}
 
 	@Data

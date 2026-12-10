@@ -19,7 +19,10 @@ public class RankBar
 	String need;
 	/** Empty once the points are reached. */
 	String pointsToGo;
-	/** The points for the next rank are reached, and the rank changes when staff approve it. */
+	/**
+	 * The points for the next rank are reached and the bot does not say the requirement is unmet, so the rank
+	 * changes when staff approve it.
+	 */
 	boolean ready;
 
 	public static Optional<RankBar> of(MemberPanel panel)
@@ -32,15 +35,27 @@ public class RankBar
 		double total = panel.getPoints().getTotal();
 		boolean startKnown = saysWhereTheCurrentRankStarts(next);
 		double start = startKnown ? next.getCurrentRankPoints() : 0;
-		boolean ready = hasReachedThePoints(total, next);
+		boolean pointsReached = hasReachedThePoints(total, next);
 		return Optional.of(RankBar.builder()
 			.nextRank(PanelText.trimmed(next.getName()))
-			.fraction(ready ? 1 : Numbers.fraction(total - start, next.getPoints() - start))
+			.fraction(pointsReached ? 1 : Numbers.fraction(total - start, next.getPoints() - start))
 			.from(Numbers.whole(startKnown ? start : total))
 			.need(Numbers.whole(next.getPoints()))
-			.pointsToGo(ready ? "" : Numbers.whole(next.getPointsToGo()))
-			.ready(ready)
+			.pointsToGo(pointsReached ? "" : Numbers.whole(next.getPointsToGo()))
+			.ready(isReadyToRankUp(pointsReached, next))
 			.build());
+	}
+
+	private static boolean isReadyToRankUp(boolean pointsReached, MemberPanel.NextRank next)
+	{
+		return pointsReached && !missesTheRequirement(next);
+	}
+
+	// No verdict from the bot leaves the points to decide, as before the bot judged the requirement
+	static boolean missesTheRequirement(MemberPanel.NextRank next)
+	{
+		MemberPanel.WiseOldMan progress = next.getWiseOldMan();
+		return progress != null && Boolean.FALSE.equals(progress.getMet());
 	}
 
 	// The total is checked too: an answer that leaves the points to go out reads as 0, which is not a member who got there
