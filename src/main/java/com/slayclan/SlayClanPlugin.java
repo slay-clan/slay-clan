@@ -20,6 +20,7 @@ import com.slayclan.activity.PersonalBestReader;
 import com.slayclan.activity.ScaleBestStore;
 import com.slayclan.activity.StoredPersonalBest;
 import com.slayclan.activity.ToaTotalBestStore;
+import com.slayclan.clan.ClanInInstance;
 import com.slayclan.clan.ClanMembershipChecker;
 import com.slayclan.clan.ClanTeam;
 import com.slayclan.clan.MainGameWorld;
@@ -30,6 +31,7 @@ import com.slayclan.config.TaskDefinition;
 import com.slayclan.discord.BotClient;
 import com.slayclan.discord.BotReply;
 import com.slayclan.discord.BotTarget;
+import com.slayclan.discord.DropOrigin;
 import com.slayclan.discord.GameViewWatch;
 import com.slayclan.discord.KeptScreenshots;
 import com.slayclan.discord.MessageFormatter;
@@ -118,6 +120,7 @@ import net.runelite.api.events.ScriptCallbackEvent;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.PlayerSpawned;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InterfaceID;
@@ -251,6 +254,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final TaskMatcher taskMatcher = new TaskMatcher();
 	private final GameDataTaskEvaluator gameDataTaskEvaluator = new GameDataTaskEvaluator(taskMatcher, timedTaskFilter);
 	private final ClanMembershipChecker membershipChecker = new ClanMembershipChecker();
+	private final ClanInInstance clanInInstance = new ClanInInstance(() -> remoteConfigService.current());
 	private final MessageFormatter messageFormatter = new MessageFormatter();
 	private final LootRouter lootRouter = new LootRouter(this::gePriceOfItemNamed);
 	private final CollectionLogDetector collectionLogDetector = new CollectionLogDetector();
@@ -308,6 +312,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		collectionLogReader = new CollectionLogReader(client);
 		collectionLogCapture = new CollectionLogCapture(client, itemManager, this::canPostForClan);
 		gameViewWatch = new GameViewWatch(this::welcomeScreenOpen);
+		clanInInstance.forget(Instant.now());
 		personalBestReader = new PersonalBestReader(configManager);
 		activityFormatter = new ActivityFormatter(gson);
 		deliveredSnapshots = new DeliveredSnapshots(configManager);
@@ -326,6 +331,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
 		{
+			clientThread.invoke(this::noteWhetherInInstance);
 			scheduleLoginChecks();
 		}
 		else if (client.getGameState() == GameState.LOADING)
@@ -475,15 +481,20 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				loginPending = true;
 				break;
 			case HOPPING:
+				clanInInstance.forget(Instant.now());
+				endSessionUntilLoggedInAgain();
+				break;
 			case CONNECTION_LOST:
-				loginPending = true;
-				onSessionEnd();
+				clanInInstance.onConnectionLost();
+				endSessionUntilLoggedInAgain();
 				break;
 			case LOGIN_SCREEN:
+				clanInInstance.forget(Instant.now());
 				onSessionEnd();
 				notSent.forget();
 				break;
 			case LOGGED_IN:
+				noteWhetherInInstance();
 				if (loginPending)
 				{
 					loginPending = false;
@@ -493,6 +504,17 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			default:
 				break;
 		}
+	}
+
+	private void noteWhetherInInstance()
+	{
+		clanInInstance.onInstanceState(client.getTopLevelWorldView().isInstance(), Instant.now());
+	}
+
+	private void endSessionUntilLoggedInAgain()
+	{
+		loginPending = true;
+		onSessionEnd();
 	}
 
 	private void onSessionEnd()
@@ -546,6 +568,50 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				.map(inventory -> inventoryGains.gained(inventory.getItems()))
 				.ifPresent(gained -> gained.forEach(id -> clogUnlockPairing.onReceived(id, tick)));
 		}
+	}
+
+	@Subscribe
+	public void onPlayerSpawned(PlayerSpawned event)
+	{
+		if (clanInInstance.isInside())
+		{
+			seeInInstance(event.getPlayer());
+		}
+	}
+
+	// A player already standing in the instance when it loaded may never spawn again
+	private void seePlayersAlreadyInInstance()
+	{
+		for (Player player : client.getTopLevelWorldView().players())
+		{
+			seeInInstance(player);
+		}
+	}
+
+	private void seeInInstance(Player player)
+	{
+		if (!isOtherPlayer(player))
+		{
+			return;
+		}
+		RemoteConfig remoteConfig = remoteConfigService.current();
+		ClanSettings clan = client.getClanSettings();
+		if (cannotCheckClanOf(player, clan, remoteConfig))
+		{
+			clanInInstance.onUncheckedPlayer();
+			return;
+		}
+		clanInInstance.onOtherPlayer(!membershipChecker.membersAmong(clan, remoteConfig.getClanName(), List.of(player.getName())).isEmpty());
+	}
+
+	private boolean isOtherPlayer(Player player)
+	{
+		return player != null && player != client.getLocalPlayer();
+	}
+
+	private boolean cannotCheckClanOf(Player player, ClanSettings clan, RemoteConfig remoteConfig)
+	{
+		return remoteConfig == null || player.getName() == null || !membershipChecker.isClan(clan, remoteConfig.getClanName());
 	}
 
 	@Subscribe
@@ -719,6 +785,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		if (clanInInstance.onTick())
+		{
+			seePlayersAlreadyInInstance();
+		}
 		if (clogSettingCheckPending)
 		{
 			warnIfCollectionLogChatDisabled();
@@ -1688,7 +1758,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		for (ValuableDrop drop : drops)
 		{
 			posts.add(team
-				.map(clanTeam -> messageFormatter.buildDrop(account, drop, source, clanTeam, completedAt))
+				.map(clanTeam -> messageFormatter.buildDrop(account, drop, new DropOrigin(source, clanTeam,
+					clanInInstance.withoutClanMembers(account, clanTeam.getClanMembers())), completedAt))
 				.orElseGet(() -> messageFormatter.buildDrop(account, drop, source, completedAt)));
 		}
 		for (LootMatch match : lootMatches)

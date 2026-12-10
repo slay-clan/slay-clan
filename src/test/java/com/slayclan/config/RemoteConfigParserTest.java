@@ -77,6 +77,44 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
+	public void theMinutesAReturnToAnInstanceCountsAsTheSameFightAreTakenFromTheClanConfig()
+	{
+		assertEquals(25, sameFightMinutesWrittenAs("25"));
+	}
+
+	@Test
+	public void aClanConfigWithoutSameFightMinutesGivesTenMinutes()
+	{
+		assertEquals(10, parser.parse(TestConfigs.VALID_JSON).orElseThrow().getSameFightMinutes());
+	}
+
+	@Test
+	public void sameFightMinutesThatAreNotAWholeNumberGiveTenMinutes()
+	{
+		assertEquals(10, sameFightMinutesWrittenAs("\"soon\""));
+		assertEquals(10, sameFightMinutesWrittenAs("2.5"));
+	}
+
+	@Test
+	public void sameFightMinutesOfZeroOrLessGiveTenMinutesSoTheRuleCannotBeSwitchedOffByMistake()
+	{
+		assertEquals(10, sameFightMinutesWrittenAs("0"));
+		assertEquals(10, sameFightMinutesWrittenAs("-5"));
+	}
+
+	@Test
+	public void sameFightMinutesWrittenAsAListGiveTenMinutesInsteadOfBreakingTheConfig()
+	{
+		assertEquals(10, sameFightMinutesWrittenAs("[3]"));
+	}
+
+	private int sameFightMinutesWrittenAs(String value)
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"sameFightMinutes\":" + value + ",\"tasks\"");
+		return parser.parse(json).orElseThrow().getSameFightMinutes();
+	}
+
+	@Test
 	public void aSeasonStartThatIsNotTextCountsAsNoSeasonInsteadOfBreakingTheConfig()
 	{
 		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pbSeasonStart\":[\"2026-11-16\"],\"tasks\"");
