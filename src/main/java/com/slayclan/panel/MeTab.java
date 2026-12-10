@@ -23,6 +23,8 @@ class MeTab extends JPanel
 	private static final int STAR_COLUMN = 10;
 	private static final float POINTS_FONT_SIZE = 26f;
 	private static final String READY_LINE = "Your rank changes when staff approve your request.";
+	private static final String WAITING_HEADING = "Rank-up request sent, waiting for staff";
+	private static final String SENDING_LABEL = "Sending...";
 	private static final int POSTS_SHOWN = 5;
 	private static final String NOTHING_WAITING = "Nothing is waiting. New posts show here until staff review them.";
 	private static final String OPENS_THE_FORM = ", opens the post in Discord where you answer it";
@@ -190,7 +192,7 @@ class MeTab extends JPanel
 	private JPanel readyBox(RankUp rankUp)
 	{
 		JPanel box = PanelParts.readyBox();
-		JLabel heading = PanelParts.label(view.getAccounts().rankUpHeading(), PanelColors.GOOD_GREEN, PanelParts.headingFont());
+		JLabel heading = PanelParts.label(readyHeading(rankUp), PanelColors.GOOD_GREEN, PanelParts.headingFont());
 		heading.setIcon(PanelIcons.readyTick(PanelColors.GOOD_GREEN, PanelColors.TICK_MARK));
 		heading.setIconTextGap(7);
 		box.add(heading);
@@ -200,13 +202,30 @@ class MeTab extends JPanel
 			box.add(PanelParts.wrapped(rankUp.getReadyNote(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
 			addStats(box, rankUp);
 		}
-		if (rankUp.getButtonLabel() != null)
+		if (showsAskButton(rankUp))
 		{
-			JButton ask = PanelParts.chip(rankUp.getButtonLabel(), ChipLook.LINK_IN_THE_READY_BOX, () -> askToRankUp.accept(rankUp));
-			ask.setToolTipText("Sends your rank-up request to staff, the answer shows in the game chat");
-			box.add(PanelParts.row(ask, null, null));
+			box.add(PanelParts.row(askButton(rankUp), null, null));
 		}
 		return box;
+	}
+
+	private String readyHeading(RankUp rankUp)
+	{
+		return rankUp.getProgress() == RankUp.Progress.WAITING ? WAITING_HEADING : view.getAccounts().rankUpHeading();
+	}
+
+	private static boolean showsAskButton(RankUp rankUp)
+	{
+		return rankUp.getButtonLabel() != null && rankUp.getProgress() != RankUp.Progress.WAITING;
+	}
+
+	private JButton askButton(RankUp rankUp)
+	{
+		boolean sending = rankUp.getProgress() == RankUp.Progress.SENDING;
+		JButton ask = PanelParts.chip(sending ? SENDING_LABEL : rankUp.getButtonLabel(), ChipLook.LINK_IN_THE_READY_BOX, () -> askToRankUp.accept(rankUp));
+		ask.setEnabled(!sending);
+		ask.setToolTipText("Sends your rank-up request to staff, the answer shows in the game chat");
+		return ask;
 	}
 
 	private JPanel yourPostsBox(List<WaitingPosts.YourPost> posts)

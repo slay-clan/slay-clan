@@ -149,7 +149,7 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void pressingAskStaffAgainWhileTheFirstRankUpRequestIsOnItsWaySendsOnlyOneRequest() throws Exception
+	public void whileTheRankUpRequestIsOnItsWayTheBoxShowsASendingButtonThatCannotBePressed() throws Exception
 	{
 		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
 		when(rankUpClient.request(any())).thenReturn(new CompletableFuture<>());
@@ -157,9 +157,123 @@ public class SidePanelTest
 		open(button);
 
 		press(button, "Ask staff for a rank up");
+
+		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+		assertTrue(visibleButtonTexts(button).contains("Sending..."));
+		assertFalse(buttonSaying(button, "Sending...").isEnabled());
+	}
+
+	@Test
+	public void afterTheBotTookTheRankUpRequestTheBoxSaysItIsWaitingForStaffAlsoAfterARefresh() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.sent("Your rank-up request to Legend was sent to staff.")));
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+		clock.addAndGet(60_000);
+		sidePanel.tick();
+		settle();
+
+		assertTrue(texts(button).contains("Rank-up request sent, waiting for staff"));
+		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+	}
+
+	@Test
+	public void whenTheBotSaysARequestIsAlreadyWaitingTheBoxShowsTheWaitingState() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(
+			RankUpAnswer.refused("Your rank-up request is still waiting for staff in #request-to-rankup.")));
+		NavigationButton button = started();
+		open(button);
+
 		press(button, "Ask staff for a rank up");
 
+		assertTrue(texts(button).contains("Rank-up request sent, waiting for staff"));
+		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+	}
+
+	@Test
+	public void whenTheBotRefusesTheRankUpRequestTheAskButtonComesBack() throws Exception
+	{
+		String refused = "You have 1400 points and Legend needs 1500, so 100 to go.";
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.refused(refused)));
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+
+		assertTrue(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+		assertFalse(visibleButtonTexts(button).contains("Sending..."));
+	}
+
+	@Test
+	public void pressingAskStaffTwiceBeforeTheBoxRedrawsSendsOnlyOneRequest() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		when(rankUpClient.request(any())).thenReturn(new CompletableFuture<>());
+		NavigationButton button = started();
+		open(button);
+
+		SwingUtilities.invokeAndWait(() ->
+		{
+			JButton ask = buttons(button.getPanel()).stream().filter(candidate -> "Ask staff for a rank up".equals(candidate.getText())).findFirst().orElseThrow();
+			ask.doClick(0);
+			ask.doClick(0);
+		});
+		settle();
+
 		verify(rankUpClient, times(1)).request(any());
+	}
+
+	@Test
+	public void aRankUpRequestAnsweredAfterSwitchingAccountMarksTheAccountThatAskedAsWaitingAndNotTheOtherOne() throws Exception
+	{
+		CompletableFuture<RankUpAnswer> answer = new CompletableFuture<>();
+		when(client.getAccountHash()).thenReturn(7L);
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		when(rankUpClient.request(any())).thenReturn(answer);
+		NavigationButton button = started();
+		open(button);
+		press(button, "Ask staff for a rank up");
+
+		when(client.getAccountHash()).thenReturn(8L);
+		answer.complete(RankUpAnswer.sent("Your rank-up request to Legend was sent to staff."));
+		settle();
+		clock.addAndGet(60_000);
+		sidePanel.tick();
+		settle();
+		assertFalse(texts(button).contains("Rank-up request sent, waiting for staff"));
+		assertTrue(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+
+		when(client.getAccountHash()).thenReturn(7L);
+		clock.addAndGet(60_000);
+		sidePanel.tick();
+		settle();
+		assertTrue(texts(button).contains("Rank-up request sent, waiting for staff"));
+	}
+
+	@Test
+	public void aRankUpRequestStaffNeverAnsweredBringsTheAskButtonBackAfterHalfAnHour() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.sent("Your rank-up request to Legend was sent to staff.")));
+		NavigationButton button = started();
+		open(button);
+		press(button, "Ask staff for a rank up");
+
+		clock.addAndGet(29 * 60_000);
+		sidePanel.tick();
+		settle();
+		assertTrue(texts(button).contains("Rank-up request sent, waiting for staff"));
+
+		clock.addAndGet(60_000);
+		sidePanel.tick();
+		settle();
+		assertTrue(visibleButtonTexts(button).contains("Ask staff for a rank up"));
 	}
 
 	@Test
@@ -1017,6 +1131,22 @@ public class SidePanelTest
 		{
 			SwingUtilities.invokeAndWait(() -> { });
 		}
+	}
+
+	private static List<String> visibleButtonTexts(NavigationButton button) throws Exception
+	{
+		List<String> texts = new ArrayList<>();
+		SwingUtilities.invokeAndWait(() -> buttons(button.getPanel()).stream()
+			.filter(Component::isVisible).forEach(candidate -> texts.add(candidate.getText())));
+		return texts;
+	}
+
+	private static JButton buttonSaying(NavigationButton button, String text) throws Exception
+	{
+		List<JButton> found = new ArrayList<>();
+		SwingUtilities.invokeAndWait(() -> buttons(button.getPanel()).stream()
+			.filter(candidate -> text.equals(candidate.getText())).forEach(found::add));
+		return found.get(0);
 	}
 
 	private static List<String> texts(NavigationButton button) throws Exception

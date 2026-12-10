@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -28,6 +29,26 @@ public class MeTabRankUpButtonTest
 		assertEquals(1, asked.size());
 		assertTrue(asked.get(0).isReady());
 		assertEquals(List.of(), opened);
+	}
+
+	@Test
+	public void whileTheRequestIsBeingSentTheButtonSaysSendingAndCannotBePressedAgain()
+	{
+		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.withRankUp("", null, true)).rankUpProgress(RankUp.Progress.SENDING));
+
+		assertEquals(Optional.empty(), button(tab, BUTTON));
+		assertFalse(button(tab, "Sending...").orElseThrow().isEnabled());
+	}
+
+	@Test
+	public void afterStaffWereAskedTheBoxSaysTheRequestIsWaitingAndHasNoButton()
+	{
+		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.withRankUp("", null, true)).rankUpProgress(RankUp.Progress.WAITING));
+
+		assertEquals(Optional.empty(), button(tab, BUTTON));
+		assertEquals(Optional.empty(), button(tab, "Sending..."));
+		assertTrue(PanelTexts.visible(tab).contains("Rank-up request sent, waiting for staff"));
+		assertFalse(PanelTexts.visible(tab).contains("Ready to rank up"));
 	}
 
 	@Test
