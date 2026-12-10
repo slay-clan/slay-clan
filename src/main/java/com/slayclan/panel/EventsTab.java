@@ -3,7 +3,9 @@ package com.slayclan.panel;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
+import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -75,7 +77,7 @@ class EventsTab extends JPanel
 	private static JPanel header(EventCard event, RankIcons icons)
 	{
 		JLabel label = PanelParts.bold(event.getLabel());
-		label.setIcon(icons.icon(event.getIconTitle(), ICON_SIZE));
+		label.setIcon(eventSign(event, icons));
 		label.setIconTextGap(8);
 		PanelParts.Pill pill = new PanelParts.Pill(event.getPill(), event.isRunning() ? PillLook.LIVE : PillLook.QUIET);
 		if (event.getName().isEmpty())
@@ -83,6 +85,11 @@ class EventsTab extends JPanel
 			return PanelParts.row(null, label, pill);
 		}
 		return PanelParts.row(label, PanelParts.small(event.getName(), PanelColors.MUTED), pill);
+	}
+
+	private static Icon eventSign(EventCard event, RankIcons icons)
+	{
+		return Optional.ofNullable(icons.icon(event.getIconTitle(), ICON_SIZE)).orElseGet(() -> PanelIcons.trophy(PanelColors.RANK_GOLD, ICON_SIZE));
 	}
 
 	// Every other line is shaded as in the design, counted over the lines as drawn, the gap line included

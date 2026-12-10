@@ -533,7 +533,8 @@ public class SidePanel
 		drawnAtMillis = clockMillis.getAsLong();
 		retryRoundsFinishedWhenDrawn = retryRounds.finished();
 		MemberPanel shown = numbers;
-		game.onClientThread(() -> readTheGameThenBuild(shown, request));
+		boolean botReached = latestAnswerWasLoaded();
+		game.onClientThread(() -> readTheGameThenBuild(shown, botReached, request));
 	}
 
 	private void showNotice()
@@ -550,7 +551,12 @@ public class SidePanel
 		}
 	}
 
-	private void readTheGameThenBuild(MemberPanel shown, int request)
+	private boolean latestAnswerWasLoaded()
+	{
+		return latest != null && latest.getOutcome() == PanelFetch.Outcome.LOADED;
+	}
+
+	private void readTheGameThenBuild(MemberPanel shown, boolean botReached, int request)
 	{
 		try
 		{
@@ -559,6 +565,7 @@ public class SidePanel
 			redrawOnceThePlayerIsNamed |= !read.isOfANamedPlayer();
 			PanelSources.PanelSourcesBuilder sources = PanelSources.builder()
 				.member(shown)
+				.botReached(botReached)
 				.clanConfig(clanConfig)
 				.loggedInName(read.getPlayerName())
 				.showClanRanking(bot.showsClanRanking());

@@ -1,8 +1,10 @@
 package com.slayclan.panel;
 
 import com.slayclan.config.ClanRankDefinition;
+import com.slayclan.config.PanelSettings;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -13,6 +15,7 @@ import org.junit.Test;
 public class EventCardsTest
 {
 	private static final List<String> ONE_OFF_KINDS = List.of("unique", "none");
+	private static final PanelSettings SETTINGS = settings(ONE_OFF_KINDS, Map.of());
 	private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
 	private static final String TOP3 = "[{\"rank\":1,\"name\":\"MlLF MILKERS\",\"gained\":189},"
 		+ "{\"rank\":2,\"name\":\"I Aizen\",\"gained\":65},{\"rank\":3,\"name\":\"Booty Crumb\",\"gained\":51}]";
@@ -54,6 +57,29 @@ public class EventCardsTest
 	{
 		assertEquals("Paladin", card(botw(TOP3, OWN_NINTH, "50")).getIconTitle());
 		assertNull(card(notRunning("rotm", "null")).getIconTitle());
+	}
+
+	@Test
+	public void anEventKindGivenAPictureInTheClanConfigTakesThatPicture()
+	{
+		PanelSettings settings = settings(ONE_OFF_KINDS, Map.of("rotm", "Raider", "unique", "Wizard"));
+
+		assertEquals("Raider", cards("[" + notRunning("rotm", "null") + "]", settings, true).get(0).getIconTitle());
+		assertEquals("Wizard", cards("[" + sweatfest("null") + "]", settings, true).get(0).getIconTitle());
+	}
+
+	@Test
+	public void thePictureTheClanConfigGivesAKindGoesBeforeTheRankNamedAfterIt()
+	{
+		PanelSettings settings = settings(ONE_OFF_KINDS, Map.of("botw", "Skulled"));
+
+		assertEquals("Skulled", cards("[" + botw(TOP3, OWN_NINTH, "50") + "]", settings, true).get(0).getIconTitle());
+	}
+
+	@Test
+	public void anEventKindWithNoPictureAnywhereGetsNoneSoThePanelDrawsItsOwnSign()
+	{
+		assertNull(card(sweatfest("null")).getIconTitle());
 	}
 
 	@Test
@@ -219,11 +245,52 @@ public class EventCardsTest
 	}
 
 	@Test
+	public void standingsTheBotCouldNotGetFromWiseOldManAreSaidToBeNotFetched()
+	{
+		EventCard card = card(botw("null", "null", "50").replace("\"resultsLoaded\":true", "\"resultsLoaded\":false,\"resultsFailed\":true"));
+
+		assertEquals("Standings could not be fetched", card.getNote());
+	}
+
+	@Test
+	public void standingsNotLoadedWhileTheBotCannotBeReachedAreSaidToBeNotFetchedInsteadOfLoading()
+	{
+		String notLoaded = botw("null", "null", "50").replace("\"resultsLoaded\":true", "\"resultsLoaded\":false");
+
+		assertEquals("Standings could not be fetched", cards("[" + notLoaded + "]", SETTINGS, false).get(0).getNote());
+	}
+
+	@Test
+	public void theLastStandingsTheBotGaveStayShownWhileItCannotBeReached()
+	{
+		EventCard card = cards("[" + botw(TOP3, OWN_NINTH, "50") + "]", SETTINGS, false).get(0);
+
+		assertEquals("", card.getNote());
+		assertEquals(5, card.getRows().size());
+	}
+
+	@Test
+	public void theNoActiveCardIsHiddenWhileAnEventOfThatKindRuns()
+	{
+		List<EventCard> cards = cards("[" + notRunning("botw", "null") + "," + botw(TOP3, OWN_NINTH, "50") + "]", SETTINGS, true);
+
+		assertEquals(List.of("BOTW 3d 20h"), labelsAndPills(cards));
+	}
+
+	@Test
+	public void theNoActiveCardIsHiddenWhileARunningEventIsTitledAfterThatKind()
+	{
+		String obor = sweatfest("null").replace("Sweatfest - PvM Bingo", "BOTW - Obor");
+
+		List<EventCard> cards = cards("[" + notRunning("botw", "null") + "," + notRunning("sotw", "null") + "," + obor + "]", SETTINGS, true);
+
+		assertEquals(List.of("SOTW No active SOTW", "BOTW - Obor 2d 4h"), labelsAndPills(cards));
+	}
+
+	@Test
 	public void everyEventTheBotSendsGetsACardInTheBotsOrder()
 	{
-		List<EventCard> cards = EventCards.of(
-			PanelJson.withEvents("[" + botw(TOP3, OWN_NINTH, "50") + "," + notRunning("sotw", "null") + "," + sweatfest("null") + "]"),
-			ranks(), ONE_OFF_KINDS, NOW);
+		List<EventCard> cards = cards("[" + botw(TOP3, OWN_NINTH, "50") + "," + notRunning("sotw", "null") + "," + sweatfest("null") + "]", SETTINGS, true);
 
 		assertEquals(List.of("BOTW", "SOTW", "Sweatfest - PvM Bingo"), cards.stream().map(EventCard::getLabel).collect(Collectors.toList()));
 	}
@@ -231,16 +298,31 @@ public class EventCardsTest
 	@Test
 	public void whichKindsGoByTheirOwnTitleComesFromTheClanConfig()
 	{
-		List<EventCard> cards = EventCards.of(
-			PanelJson.withEvents("[" + sweatfest("null") + "," + sweatfest("null").replace("\"kind\":\"unique\"", "\"kind\":\"Seasonal\"") + "]"),
-			ranks(), List.of("seasonal"), NOW);
+		List<EventCard> cards = cards("[" + sweatfest("null") + "," + sweatfest("null").replace("\"kind\":\"unique\"", "\"kind\":\"Seasonal\"") + "]",
+			settings(List.of("seasonal"), Map.of()), true);
 
 		assertEquals(List.of("UNIQUE", "Sweatfest - PvM Bingo"), cards.stream().map(EventCard::getLabel).collect(Collectors.toList()));
 	}
 
 	private static EventCard card(String eventJson)
 	{
-		return EventCards.of(PanelJson.withEvents("[" + eventJson + "]"), ranks(), ONE_OFF_KINDS, NOW).get(0);
+		return cards("[" + eventJson + "]", SETTINGS, true).get(0);
+	}
+
+	private static List<EventCard> cards(String eventsJson, PanelSettings settings, boolean botReached)
+	{
+		PanelSources sources = PanelSources.builder().member(PanelJson.withEvents(eventsJson)).now(NOW).botReached(botReached).build();
+		return EventCards.of(sources, ranks(), settings);
+	}
+
+	private static PanelSettings settings(List<String> oneOffKinds, Map<String, String> eventIcons)
+	{
+		return new PanelSettings("Manual", oneOffKinds, "", null, eventIcons);
+	}
+
+	private static List<String> labelsAndPills(List<EventCard> cards)
+	{
+		return cards.stream().map(card -> card.getLabel() + " " + card.getPill()).collect(Collectors.toList());
 	}
 
 	private static List<ClanRankDefinition> ranks()

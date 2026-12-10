@@ -73,7 +73,7 @@ public class PanelView
 			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
 			tiers,
-			parts.built("events", List.of(), () -> EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow())),
+			parts.built("events", List.of(), () -> EventCards.of(sources, ranks, names)),
 			parts.built("your posts", List.of(),
 				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
 			parts.built("recent decisions", null, () -> StaffDecisions.sentBy(panel)),

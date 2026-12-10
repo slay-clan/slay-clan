@@ -36,4 +36,7 @@ public class PanelSources
 	/** False when the kept posts could not be read, so the panel can say something is missing. */
 	@Builder.Default
 	boolean keptPostsRead = true;
+	/** False when the bot's latest answer could not be had, so what is shown is from an earlier one. */
+	@Builder.Default
+	boolean botReached = true;
 }

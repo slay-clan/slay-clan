@@ -1,6 +1,9 @@
 package com.slayclan.config;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import lombok.Value;
 
 /**
@@ -10,7 +13,7 @@ import lombok.Value;
 @Value
 public class PanelSettings
 {
-	public static final PanelSettings DEFAULTS = new PanelSettings("Manual", List.of("unique", "none"), "", null);
+	public static final PanelSettings DEFAULTS = new PanelSettings("Manual", List.of("unique", "none"), "", null, Map.of());
 
 	/** The bot's point category for points staff award by hand. */
 	String manualCategory;
@@ -20,4 +23,16 @@ public class PanelSettings
 	String rankUpChannel;
 	/** A link to that channel on Discord over https, or null when the clan gave none that can be trusted. */
 	String rankUpUrl;
+	/** In-game clan title names by the bot's event kind in lower case; they go before the clan rank named after the kind. */
+	Map<String, String> eventIcons;
+
+	public Optional<String> eventIconOf(String kind)
+	{
+		return Optional.ofNullable(kind).map(PanelSettings::kindKey).map(eventIcons::get);
+	}
+
+	public static String kindKey(String kind)
+	{
+		return kind.trim().toLowerCase(Locale.ROOT);
+	}
 }

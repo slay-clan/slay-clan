@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import com.slayclan.config.PanelSettings;
 import java.util.List;
+import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -10,7 +11,7 @@ import org.junit.Test;
 
 public class RankUpWiseOldManRequirementTest
 {
-	private static final PanelSettings SETTINGS = new PanelSettings("Manual", List.of("unique", "none"), "#request-to-rankup", "https://discord.com/channels/1/2");
+	private static final PanelSettings SETTINGS = new PanelSettings("Manual", List.of("unique", "none"), "#request-to-rankup", "https://discord.com/channels/1/2", Map.of());
 	private static final String MET = "{\"line\":\"You have 160 EHB and 250 EHP\",\"met\":true}";
 	private static final String NOT_MET = "{\"line\":\"You have 91 EHB and 250 EHP, still 59 EHB or 200 EHP to go\",\"met\":false}";
 	private static final String UNDECIDED = "{\"line\":\"You have 91 EHB and 250 EHP\"}";
