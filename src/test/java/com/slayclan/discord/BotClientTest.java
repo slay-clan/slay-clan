@@ -95,6 +95,26 @@ public class BotClientTest
 	}
 
 	@Test
+	public void aPbWaitingForTheMembersAnswerInDiscordCountsAsRecordedAndAsksTheMemberToAct() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"awaiting\",\"message\":\"Personal best 1:00.00 at Zulrah: answer the bot's question in Discord to finish.\"}"));
+
+		BotReply reply = send(pb, null);
+
+		assertTrue(reply.isRecorded());
+		assertTrue(reply.asksTheMemberToAct());
+		assertEquals("Personal best 1:00.00 at Zulrah: answer the bot's question in Discord to finish.", reply.getMessage());
+	}
+
+	@Test
+	public void aRecordedPbAsksNothingOfTheMember() throws Exception
+	{
+		server.enqueue(recorded());
+
+		assertFalse(send(pb, null).asksTheMemberToAct());
+	}
+
+	@Test
 	public void saysNothingAboutADuplicate() throws Exception
 	{
 		server.enqueue(json(200, "{\"status\":\"duplicate\",\"message\":\"Already recorded.\"}"));
@@ -364,6 +384,113 @@ public class BotClientTest
 
 		assertTrue(reply.isRecorded());
 		assertFalse(reply.isPbTooSlowForTheBoard());
+	}
+
+	@Test
+	public void aPbTheBotSentToStaffCanBeKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(recorded());
+
+		assertTrue(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aRefusalOfAPbCanBeKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"refused\",\"message\":\"Personal best not recorded: the screenshot is missing.\",\"reason\":\"the screenshot is missing.\"}"));
+
+		assertTrue(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aPbTheBotRejectedWithAnErrorCanBeKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(json(400, "{\"status\":\"error\",\"message\":\"Personal best rejected.\"}"));
+
+		assertTrue(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aPbWithATooLargeScreenshotIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(json(413, "{\"status\":\"error\",\"message\":\"The post is too large.\"}"));
+
+		assertFalse(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aClanTaskSentToStaffIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(recorded());
+
+		assertFalse(send(task, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aClanTaskRefusalIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(json(200, "{\"status\":\"refused\",\"message\":\"Not recorded: already completed.\"}"));
+
+		assertFalse(send(task, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aRejectedTokenOnAPbIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(401));
+
+		assertFalse(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aMissingClanBotPageOnAPbIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(404));
+
+		assertFalse(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aRedirectOnAPbIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(307).setHeader("Location", "https://elsewhere.example/stolen"));
+
+		assertFalse(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aBotErrorOnAPbIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(500));
+
+		assertFalse(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aPbThatStaysRateLimitedIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(429).setHeader("Retry-After", "0"));
+		server.enqueue(new MockResponse().setResponseCode(429).setHeader("Retry-After", "0"));
+
+		assertFalse(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void aPbAnswerReceivedAfterARateLimitRetryCanStillBeKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		server.enqueue(new MockResponse().setResponseCode(429).setHeader("Retry-After", "0"));
+		server.enqueue(recorded());
+
+		assertTrue(send(pb, null).isAnswerToPbPost());
+	}
+
+	@Test
+	public void anUnreadableAnswerToAPbIsNeverKeptOutOfTheChatByThePbAnswersSetting() throws Exception
+	{
+		client = new BotClient(new OkHttpClient(), gsonThatFailsOnEveryAnswer(), executor);
+		server.enqueue(recorded());
+
+		assertFalse(send(pb, null).isAnswerToPbPost());
 	}
 
 	@Test

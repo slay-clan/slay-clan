@@ -7,8 +7,25 @@ public class SlayClanConfigTest
 {
 	// Renaming a key after a hub release silently resets the setting for every member
 	@Test
-	public void theSettingForPbsTooSlowForTheBoardIsSavedAsShowPbTooSlow()
+	public void theSettingForPbAnswersInChatIsSavedAsPbAnswersInChat()
 	{
-		assertEquals("showPbTooSlow", SlayClanConfig.SHOW_PB_TOO_SLOW_KEY);
+		assertEquals("pbAnswersInChat", SlayClanConfig.PB_ANSWERS_IN_CHAT_KEY);
+	}
+
+	@Test
+	public void thePbAnswersDropdownShowsReadableChoices()
+	{
+		assertEquals("All", PbAnswersInChat.ALL.toString());
+		assertEquals("Hide too slow", PbAnswersInChat.SENT_FOR_REVIEW_ONLY.toString());
+		assertEquals("None", PbAnswersInChat.NONE.toString());
+	}
+
+	// Profiles store the choice by its constant name, so a renamed constant would reset every member's choice
+	@Test
+	public void thePbAnswersChoicesKeepTheNamesStoredInProfiles()
+	{
+		assertEquals("ALL", PbAnswersInChat.ALL.name());
+		assertEquals("SENT_FOR_REVIEW_ONLY", PbAnswersInChat.SENT_FOR_REVIEW_ONLY.name());
+		assertEquals("NONE", PbAnswersInChat.NONE.name());
 	}
 }

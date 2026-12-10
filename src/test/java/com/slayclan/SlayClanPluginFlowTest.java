@@ -173,6 +173,7 @@ public class SlayClanPluginFlowTest
 		when(remoteConfigService.current()).thenReturn(remoteConfig);
 		when(remoteConfigService.refresh(any())).thenReturn(CompletableFuture.completedFuture(null));
 		when(config.enabled()).thenReturn(true);
+		when(config.pbAnswersInChat()).thenReturn(PbAnswersInChat.SENT_FOR_REVIEW_ONLY);
 		when(config.configUrl()).thenReturn("https://example.test/config.json");
 		when(config.botUrl()).thenReturn(API);
 		when(config.clanToken()).thenReturn(TOKEN);
@@ -1300,7 +1301,7 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void aPbTooSlowForTheBoardStaysOutOfTheChat()
+	public void aPbTooSlowForTheBoardStaysOutOfTheChatByDefault()
 	{
 		tasks();
 		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
@@ -1314,25 +1315,22 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void aPbTooSlowForTheBoardShowsWhenTheSettingIsOn()
+	public void aPbTooSlowForTheBoardShowsWhenAllPbAnswersAreChosen()
 	{
-		tasks();
-		when(config.showPbTooSlow()).thenReturn(true);
+		choosingPbAnswers(PbAnswersInChat.ALL);
 		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
 
-		login();
-		killWithNewPersonalBest();
+		loginAndKillWithNewPersonalBest();
 
-		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
-			contains("Slay Clan: Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum."), isNull());
+		assertChatShows("Slay Clan: Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
 	}
 
 	@Test
-	public void aPbRefusedForAMissingScreenshotShowsEvenWhenTooSlowPbsAreHidden()
+	public void aPbRefusedForAMissingScreenshotShowsByDefault()
 	{
 		tasks();
 		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(CompletableFuture.completedFuture(
-			BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing.")));
+			BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing.").withAnswerToPbPost(true)));
 
 		login();
 		killWithNewPersonalBest();
@@ -1342,11 +1340,187 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void aPbSentForReviewIsConfirmedInTheChatByDefault()
+	{
+		tasks();
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah sent for review."));
+
+		login();
+		killWithNewPersonalBest();
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Personal best 0:55.00 at Zulrah sent for review."), isNull());
+	}
+
+	@Test
+	public void noPbAnswerShowsInTheChatWhenNoneIsChosenNotEvenTheReceiptForAPbSentForReview()
+	{
+		tasks();
+		when(config.pbAnswersInChat()).thenReturn(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah sent for review."));
+
+		login();
+		killWithNewPersonalBest();
+
+		assertEquals(1, posted("pb").size());
+		verify(client, never()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Personal best 0:55.00 at Zulrah sent for review."), isNull());
+	}
+
+	@Test
+	public void aPbTooSlowForTheBoardStaysOutOfTheChatWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatNeverShows("under the board minimum.");
+	}
+
+	@Test
+	public void aPbAtABossWithoutABoardStaysOutOfTheChatWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatNeverShows("Zulrah is not on the PB board.");
+	}
+
+	@Test
+	public void aPbRefusedForAMissingScreenshotStillShowsWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best not recorded: the screenshot is missing.");
+	}
+
+	@Test
+	public void aPbRefusedBecauseTheNameIsNotInTheClanSheetStillShowsWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.refused("Personal best not recorded: Clanmate is not in the clan sheet.", "Clanmate is not in the clan sheet."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best not recorded: Clanmate is not in the clan sheet.");
+	}
+
+	@Test
+	public void aPbWaitingForTheMembersAnswerInDiscordStillShowsWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.awaitingMember("Personal best 0:55.00 at Zulrah: answer the bot's question in Discord to finish."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best 0:55.00 at Zulrah: answer the bot's question in Discord to finish.");
+	}
+
+	@Test
+	public void aClanTaskAnswerStillShowsInTheChatWhenNoneIsChosen()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		when(config.pbAnswersInChat()).thenReturn(PbAnswersInChat.NONE);
+		botRecordsEveryPostSaying("Clan task Any raid (Easy) sent for review.");
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Clan task Any raid (Easy) sent for review."), isNull());
+	}
+
+	@Test
+	public void aRejectedTokenOnAPbIsStillSaidOnceInTheChatWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind())
+			? BotReply.blocked(BotReply.Blocker.TOKEN_REJECTED, "Token not accepted.") : BotReply.recorded(null));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Token not accepted.");
+	}
+
+	@Test
+	public void aPbWithATooLargeScreenshotStillTellsToSubmitItByHandWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind())
+			? BotReply.refused("Not sent: the screenshot was too large for the clan bot. Submit it by hand in Discord.", null) : BotReply.recorded(null));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Submit it by hand in Discord.");
+	}
+
+	@Test
+	public void aPbRefusedForAMissingScreenshotShowsWhenAllPbAnswersAreChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.ALL);
+		botAnswersEveryPbSaying(BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("the screenshot is missing.");
+	}
+
+	@Test
+	public void aPbSentForReviewIsConfirmedInTheChatWhenAllPbAnswersAreChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.ALL);
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah sent for review."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Personal best 0:55.00 at Zulrah sent for review.");
+	}
+
+	@Test
+	public void aPbAtABossWithoutABoardShowsWhyWhenAllPbAnswersAreChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.ALL);
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Zulrah is not on the PB board.");
+	}
+
+	private void choosingPbAnswers(PbAnswersInChat choice)
+	{
+		tasks();
+		when(config.pbAnswersInChat()).thenReturn(choice);
+	}
+
+	private void loginAndKillWithNewPersonalBest()
+	{
+		login();
+		killWithNewPersonalBest();
+	}
+
+	private void assertChatShows(String text)
+	{
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains(text), isNull());
+	}
+
+	private void assertChatNeverShows(String text)
+	{
+		verify(client, never()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains(text), isNull());
+	}
+
+	@Test
 	public void aPbAtABossWithoutABoardShowsWhyInTheChat()
 	{
 		tasks();
 		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(CompletableFuture.completedFuture(
-			BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board.")));
+			BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board.").withAnswerToPbPost(true)));
 
 		login();
 		killWithNewPersonalBest();
@@ -1387,6 +1561,11 @@ public class SlayClanPluginFlowTest
 	private void botFindsEveryPbTooSlowForTheBoard(String message)
 	{
 		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind()) ? BotReply.pbTooSlowForTheBoard(message) : BotReply.recorded(null));
+	}
+
+	private void botAnswersEveryPbSaying(BotReply pbAnswer)
+	{
+		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind()) ? pbAnswer.withAnswerToPbPost(true) : BotReply.recorded(null));
 	}
 
 	private void botRecordsEveryPostSaying(String message)
