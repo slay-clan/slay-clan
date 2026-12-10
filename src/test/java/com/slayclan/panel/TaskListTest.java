@@ -223,6 +223,44 @@ public class TaskListTest
 	}
 
 	@Test
+	public void aTaskNeedingSeveralLogItemsHasNoBarWhileTheGameHasReportedNothing()
+	{
+		assertNull(row(tier("Clogging", GameProgress.UNKNOWN), "Gone Fishing").getBar());
+	}
+
+	@Test
+	public void aTaskNeedingSeveralLogItemsShowsAnEmptyBarOnceTheCollectionLogWasReadWithoutAnyOfThem()
+	{
+		TaskList.Row fish = row(tier("Clogging", game(Map.of(), 0, Map.of("fish", 0))), "Gone Fishing");
+
+		assertEquals(0.0, fish.getBar().getFraction(), 0.0001);
+		assertEquals("0", fish.getBar().getHave());
+		assertEquals("3 items", fish.getBar().getNeed());
+	}
+
+	@Test
+	public void aSpeedTaskIsAsFarAlongAsTheTimeLimitIsOfTheStoredBestTime()
+	{
+		TaskList.Row slow = row(tier("Speed", bests(new StoredPersonalBest("zulrah", 80, "1:20"))), "Serpent Sprint");
+
+		assertEquals(TaskList.GoalKind.TIME, slow.getGoal());
+		assertEquals(0.75, slow.getBest().getFraction(), 0.001);
+		assertEquals("limit 1:00", slow.getBest().getLimitText());
+	}
+
+	@Test
+	public void aSpeedTaskWithAStoredTimeWithinTheLimitIsAllTheWayAlong()
+	{
+		assertEquals(1.0, row(tier("Speed", bests(new StoredPersonalBest("zulrah", 58, "0:58"))), "Serpent Sprint").getBest().getFraction(), 0.001);
+	}
+
+	@Test
+	public void aSpeedTaskWithoutAStoredTimeHasNotStarted()
+	{
+		assertEquals(0.0, row(tier("Speed", GameProgress.UNKNOWN), "Serpent Sprint").getBest().getFraction(), 0.001);
+	}
+
+	@Test
 	public void aSpeedTaskWithoutAStoredTimeSaysSo()
 	{
 		TaskList.Row zulrah = row(tier("Speed", GameProgress.UNKNOWN), "Serpent Sprint");
@@ -254,6 +292,28 @@ public class TaskListTest
 	public void tasksWithoutATimeLimitShowNoBestTime()
 	{
 		assertNull(row(tier("Social", GameProgress.UNKNOWN), "Trial by Fire").getBest());
+	}
+
+	@Test
+	public void eachOneTimeTaskWithANumberToReachHasTheGoalItIsMeasuredBy()
+	{
+		TaskList.Tier clogging = tier("Clogging", GameProgress.UNKNOWN);
+
+		assertEquals(TaskList.GoalKind.EXPERIENCE, row(tier("Social", GameProgress.UNKNOWN), "Slayer Veteran").getGoal());
+		assertEquals(TaskList.GoalKind.LOG_SLOTS, row(clogging, "Log Enthusiast").getGoal());
+		assertEquals(TaskList.GoalKind.LOG_ITEMS, row(clogging, "Gone Fishing").getGoal());
+	}
+
+	@Test
+	public void aOneTimeTaskWithoutANumberToReachIsNeverListedInClosestToDone()
+	{
+		assertFalse(row(tier("Social", GameProgress.UNKNOWN), "Trial by Fire").isMeasurable());
+	}
+
+	@Test
+	public void aRepeatableTaskIsNeverListedInClosestToDone()
+	{
+		assertFalse(row(tier("Repeatable", GameProgress.UNKNOWN), "Clan Raid").isMeasurable());
 	}
 
 	@Test

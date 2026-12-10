@@ -38,6 +38,7 @@ public class PanelView
 	List<WaitingPosts.YourPost> yourPosts;
 	/** Null when the bot sends no decisions. */
 	List<StaffDecisions.Line> recentDecisions;
+	ClosestToDone closestToDone;
 	boolean complete;
 
 	/**
@@ -54,6 +55,7 @@ public class PanelView
 		AccountList accounts = AccountList.of(panel, sources.getLoggedInName(), altRankName(ranks));
 		RankBar rankBar = RankBar.of(panel).orElse(null);
 		Parts parts = new Parts();
+		Map<String, TaskList.Tier> tiers = tiers(sources, parts);
 		return new PanelView(
 			accounts,
 			Numbers.whole(panel.getPoints().getTotal()),
@@ -63,11 +65,12 @@ public class PanelView
 			RankUp.of(panel, names).orElse(null),
 			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
-			tiers(sources, parts),
+			tiers,
 			parts.built("events", List.of(), () -> EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow())),
 			parts.built("your posts", List.of(),
 				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
 			parts.built("recent decisions", null, () -> StaffDecisions.of(panel.getRecentDecisions())),
+			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 

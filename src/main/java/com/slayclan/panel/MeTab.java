@@ -24,6 +24,13 @@ class MeTab extends JPanel
 	private static final String NOTHING_WAITING = "Nothing is waiting. New posts show here until staff review them.";
 	private static final String OPENS_THE_FORM = ", opens the post in Discord where you answer it";
 	private static final String NOBODY_REVIEWED = "Staff have not reviewed any of your posts yet.";
+	private static final String NO_PROGRESS_KNOWN = "Log in to see your progress.";
+	private static final String NO_LOG_PROGRESS_KNOWN = "Log in and open the collection log to see your progress.";
+	private static final String NO_GOALS = "No tasks with a goal yet.";
+	private static final String TASKS_NOT_LOADED = "The clan's task list has not loaded yet.";
+	private static final String NO_STORED_TIME = "Finish a timed task to see it here.";
+	private static final String ONLY_TIMES_WITHIN_LIMIT = "Your stored times are already within the limits. A timed task is done once staff approve a posted run.";
+	private static final String ALL_GOALS_DONE = "Every task with a goal is done. The rest are on the Tasks tab.";
 
 	private final Consumer<String> openLink;
 	private PanelView view;
@@ -63,6 +70,7 @@ class MeTab extends JPanel
 		{
 			add(recentDecisionsBox(view.getRecentDecisions()));
 		}
+		add(closestToDoneBox(view.getClosestToDone()));
 		add(categoriesBox(view.getCategories()));
 		revalidate();
 		repaint();
@@ -199,6 +207,54 @@ class MeTab extends JPanel
 		decisions.forEach(decision -> lines.add(decisionRow(decision)));
 		box.add(lines);
 		return box;
+	}
+
+	private static JPanel closestToDoneBox(ClosestToDone closest)
+	{
+		JPanel box = PanelParts.box();
+		box.add(PanelParts.small("Closest to done", PanelColors.MUTED));
+		if (closest.getLines().isEmpty())
+		{
+			String line = emptyLine(closest.getEmpty());
+			box.add(PanelParts.wrapped(line, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+			return box;
+		}
+		JPanel lines = PanelParts.stack(8);
+		closest.getLines().forEach(line -> lines.add(closestToDoneRow(line)));
+		box.add(lines);
+		return box;
+	}
+
+	private static String emptyLine(ClosestToDone.Empty empty)
+	{
+		switch (empty)
+		{
+			case TASKS_NOT_LOADED:
+				return TASKS_NOT_LOADED;
+			case NO_GOALS:
+				return NO_GOALS;
+			case ALL_DONE:
+				return ALL_GOALS_DONE;
+			case NO_STORED_TIME:
+				return NO_STORED_TIME;
+			case NO_LOG_PROGRESS_KNOWN:
+				return NO_LOG_PROGRESS_KNOWN;
+			case ONLY_TIMES_WITHIN_LIMIT:
+				return ONLY_TIMES_WITHIN_LIMIT;
+			default:
+				return NO_PROGRESS_KNOWN;
+		}
+	}
+
+	private static JPanel closestToDoneRow(ClosestToDone.Line line)
+	{
+		JPanel row = PanelParts.stack(3);
+		JLabel name = PanelParts.small(line.getName(), PanelColors.TEXT);
+		name.setToolTipText(line.getName());
+		row.add(name);
+		row.add(new PanelParts.Bar(line.getFraction(), BarLook.GOOD_THIN));
+		row.add(PanelParts.row(PanelParts.small(line.getHave(), PanelColors.MUTED), null, PanelParts.small(line.getNeed(), PanelColors.MUTED)));
+		return row;
 	}
 
 	private static JPanel decisionRow(StaffDecisions.Line decision)
