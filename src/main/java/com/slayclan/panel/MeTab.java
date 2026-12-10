@@ -170,8 +170,17 @@ class MeTab extends JPanel
 		if (!rankUp.getBarNote().isEmpty())
 		{
 			box.add(PanelParts.wrapped(rankUp.getBarNote(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+			addStats(box, rankUp);
 		}
 		return box;
+	}
+
+	private static void addStats(JPanel box, RankUp rankUp)
+	{
+		if (!rankUp.getStats().isEmpty())
+		{
+			box.add(PanelParts.wrapped(rankUp.getStats(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+		}
 	}
 
 	private JPanel readyBox(RankUp rankUp)
@@ -185,6 +194,7 @@ class MeTab extends JPanel
 		if (!rankUp.getReadyNote().isEmpty())
 		{
 			box.add(PanelParts.wrapped(rankUp.getReadyNote(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+			addStats(box, rankUp);
 		}
 		if (rankUp.getButtonLabel() != null)
 		{

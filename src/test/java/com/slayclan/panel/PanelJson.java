@@ -30,6 +30,17 @@ final class PanelJson
 		return new PanelReplyParser(new Gson()).parse(replyJson).getPanel();
 	}
 
+	static final String RANK_UP_NOTE = "Also needs 150 EHB or 450 EHP";
+
+	/** The next rank with an extra requirement and what the bot sends about Wise Old Man as JSON (null for a bot that sends none); reached puts the points over the requirement. */
+	static MemberPanel withRankUp(String note, String wiseOldManJson, boolean reached)
+	{
+		String nextRank = "\"nextRank\":{\"name\":\"Legend\",\"points\":10000,\"pointsToGo\":" + (reached ? "0" : "193")
+			+ ",\"note\":\"" + note + "\"" + (wiseOldManJson == null ? "" : ",\"wiseOldMan\":" + wiseOldManJson) + "}";
+		String member = MEMBER.replace("\"nextRank\":{\"name\":\"Legend\",\"points\":10000,\"pointsToGo\":193}", nextRank);
+		return panel(reached ? member.replace("\"total\":9807", "\"total\":11240") : member);
+	}
+
 	static MemberPanel withAnswersInDiscord(String answersJson)
 	{
 		return panel(MEMBER.replace("\"events\":[]", "\"events\":[],\"answerInDiscord\":" + answersJson));

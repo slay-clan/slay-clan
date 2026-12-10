@@ -118,7 +118,7 @@ The side panel recognises a few things by the name the bot gives them. They are 
 | `rankUpChannel` | The Discord channel where members ask staff for a rank up, written as members know it. The panel names it in "Ask staff in #request-to-rankup once you meet it." and on the button "Open #request-to-rankup". Without it the panel says "Ask staff for a rank up" instead. No default |
 | `rankUpUrl` | The link the button opens in the member's browser. It must be an `https` link to `discord.com`, `ptb.discord.com` or `canary.discord.com`, anything else is dropped. Without it the ready box has no button. No default |
 
-A rank changes only when staff approve it, so the panel always shows the rank the bot gives. When the bot says the points for the next rank are reached, the bar turns green and a "Ready to rank up" box appears with the button. When the bot sends a note for the next rank, such as "Also 150 EHB or 450 EHP" from the clan's rank sheet, the panel shows it as written, followed by where to ask.
+A rank changes only when staff approve it, so the panel always shows the rank the bot gives. When the bot says the points for the next rank are reached, the bar turns green and a "Ready to rank up" box appears with the button. When the bot sends a note for the next rank, such as "Also 150 EHB or 450 EHP" from the clan's rank sheet, the panel shows it as written, followed by where to ask. The bot can also send a finished line about the member's own progress on that note, such as "You have 120 EHB and 300 EHP" from Wise Old Man, and the panel shows it under the note as written. The plugin does not know what the line is about, so a new kind of requirement needs no plugin update.
 
 ## The side panel
 

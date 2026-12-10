@@ -64,6 +64,15 @@ public class MemberPanel
 		private Double currentRankPoints;
 		/** What the next rank asks for besides points, in the clan sheet's own words; empty or missing for none. */
 		private String note;
+		/** Null when the bot has nothing to say about the member's progress on the requirement, or from an older bot. */
+		private WiseOldMan wiseOldMan;
+	}
+
+	@Data
+	public static class WiseOldMan
+	{
+		/** The member's progress on the requirement as a finished sentence, shown as written. */
+		private String line;
 	}
 
 	@Data
