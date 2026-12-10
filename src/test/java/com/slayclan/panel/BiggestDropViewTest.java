@@ -19,19 +19,22 @@ public class BiggestDropViewTest
 
 		assertEquals("Dragon warhammer", view.getItem());
 		assertEquals("45m", view.getValue());
-		assertEquals("28 Nov", view.getDate());
+		assertEquals("Nov 28", view.getDate());
 	}
 
 	@Test
-	public void aSplitDropShowsTheWholeValueAndTheMembersOwnShare()
+	public void aSplitDropShowsTheWholeValueAndKeepsTheMembersShareForTheHoverText()
 	{
-		assertEquals("1.1b, your share 275m", BiggestDropView.of(PanelJson.withBiggestDrop(SPLIT_DROP)).getValue());
+		BiggestDropView view = BiggestDropView.of(PanelJson.withBiggestDrop(SPLIT_DROP));
+
+		assertEquals("1.1b", view.getValue());
+		assertEquals("Your share 275m", view.getShareNote());
 	}
 
 	@Test
 	public void theShareIsLeftOutWhenItEqualsTheWholeValue()
 	{
-		assertFalse(BiggestDropView.of(PanelJson.withBiggestDrop(WHOLE_DROP)).getValue().contains("share"));
+		assertEquals("", BiggestDropView.of(PanelJson.withBiggestDrop(WHOLE_DROP)).getShareNote());
 	}
 
 	@Test
@@ -40,7 +43,7 @@ public class BiggestDropViewTest
 		BiggestDropView view = BiggestDropView.of(PanelJson.withBiggestDrop(RAID_DROP));
 
 		assertEquals("Tombs of Amascut", view.getSource());
-		assertEquals("18 Nov", view.getDate());
+		assertEquals("Nov 18", view.getDate());
 	}
 
 	@Test

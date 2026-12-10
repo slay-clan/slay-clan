@@ -36,6 +36,13 @@ public class StaffDecisionsTest
 	}
 
 	@Test
+	public void anApprovedDropThatGaveNoPointsStillShowsItsPointsLikeEveryOtherRow()
+	{
+		assertEquals("+0", StaffDecisions.of(decisions("[{\"kind\":\"drop\",\"title\":\"Cowhide\",\"approved\":true,\"points\":0}]"))
+			.get(0).getOutcome());
+	}
+
+	@Test
 	public void aRejectedPostSaysRejected()
 	{
 		assertEquals(List.of(new StaffDecisions.Line("New Pet New Boss (Social)", "rejected", false)),

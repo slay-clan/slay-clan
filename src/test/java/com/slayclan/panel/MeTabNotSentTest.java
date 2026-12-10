@@ -2,7 +2,9 @@ package com.slayclan.panel;
 
 import com.slayclan.notsent.NotSentPost;
 import com.slayclan.notsent.NotSentReason;
+import java.time.Instant;
 import java.util.List;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -69,6 +71,36 @@ public class MeTabNotSentTest
 	public void withASkippedPostTheEverythingWentOutLineIsHidden()
 	{
 		assertFalse(PanelTexts.of(tabShowing(PanelJson.member(), STACKABLE_SHARD)).contains(EVERYTHING_WENT_OUT));
+	}
+
+	@Test
+	public void aPostNotSentEarlierTodayShowsTheTimeItHappened()
+	{
+		NotSentPost earlierToday = new NotSentPost("Venator shard", NotSentReason.STACKABLE, Instant.parse("2026-11-28T08:05:00Z"));
+
+		assertTrue(PanelTexts.of(tabShowing(PanelJson.member(), earlierToday)).contains("08:05"));
+	}
+
+	@Test
+	public void aPostNotSentOnAnEarlierDayShowsTheDateItHappened()
+	{
+		NotSentPost yesterday = new NotSentPost("Venator shard", NotSentReason.STACKABLE, Instant.parse("2026-11-27T23:59:00Z"));
+
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), yesterday));
+
+		assertTrue(texts.contains("Nov 27"));
+		assertFalse(texts.contains("23:59"));
+	}
+
+	@Test
+	public void theWhenSitsOnTheLineOfTheItemAndTheReasonUnderIt()
+	{
+		NotSentPost post = new NotSentPost("Venator shard", NotSentReason.STACKABLE, Instant.parse("2026-11-28T08:05:00Z"));
+
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member(), post));
+		int item = texts.indexOf("Venator shard");
+
+		assertEquals(List.of("Venator shard", "08:05", "stackable, never counts"), texts.subList(item, item + 3));
 	}
 
 	private static MeTab tabShowing(MemberPanel member, NotSentPost... newestFirst)

@@ -17,7 +17,26 @@ public class WaitingPostsTest
 	{
 		MemberPanel panel = PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Tanzanite fang\",\"url\":\"" + FORM_URL + "\"}]");
 
-		assertEquals(List.of(needsYou("Drop · Tanzanite fang", FORM_URL)), WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
+		assertEquals(List.of(needsYou("Tanzanite fang", FORM_URL)), WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
+	}
+
+	@Test
+	public void aDropWaitingForTheMemberReadsAsTheActionToTakeAndKeepsItsItemForTheHoverText()
+	{
+		MemberPanel panel = PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Cowhide\",\"url\":\"" + FORM_URL + "\"}]");
+
+		WaitingPosts.YourPost post = WaitingPosts.inDiscord(panel.getAnswerInDiscord()).get(0);
+
+		assertEquals("Cowhide · splitters to pick", post.getLabel());
+		assertEquals("Drop · Cowhide", post.getHover());
+	}
+
+	@Test
+	public void aWaitingAnswerThatIsNotADropIsNamedByItsTitle()
+	{
+		MemberPanel panel = PanelJson.withAnswersInDiscord("[{\"kind\":\"bingo\",\"title\":\"Square 4\",\"url\":\"" + FORM_URL + "\"}]");
+
+		assertEquals("Square 4", WaitingPosts.inDiscord(panel.getAnswerInDiscord()).get(0).getLabel());
 	}
 
 	@Test
@@ -27,7 +46,7 @@ public class WaitingPostsTest
 			+ "{\"kind\":\"drop\",\"title\":\"Zenyte shard\",\"url\":\"http://discord.com/channels/1/2/3\"},"
 			+ "{\"kind\":\"drop\",\"title\":\"Onyx\"}]");
 
-		assertEquals(List.of(needsYou("Drop · Tanzanite fang", null), needsYou("Drop · Zenyte shard", null), needsYou("Drop · Onyx", null)),
+		assertEquals(List.of(needsYou("Tanzanite fang", null), needsYou("Zenyte shard", null), needsYou("Onyx", null)),
 			WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
 	}
 
@@ -53,7 +72,7 @@ public class WaitingPostsTest
 		List<WaitingPosts.YourPost> posts = WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(),
 			List.of(post("pb", Map.of("Boss", "Zulrah", "Time", "0:58"))), OptionalLong.of(120));
 
-		assertEquals(List.of(needsYou("Drop · Tanzanite fang", FORM_URL),
+		assertEquals(List.of(needsYou("Tanzanite fang", FORM_URL),
 			inReview("Clan Raid (Repeatable)"), inReview("Drop · Dragon warhammer"), inReview("PB · Vardorvis 1:02"),
 			new WaitingPosts.YourPost("PB · Zulrah 0:58", null, WaitingPosts.Stage.IN_PLUGIN, "retry 2 min")), posts);
 	}
@@ -111,9 +130,9 @@ public class WaitingPostsTest
 		assertEquals("will retry", WaitingPosts.retryText(OptionalLong.of(-5)));
 	}
 
-	private static WaitingPosts.YourPost needsYou(String label, String url)
+	private static WaitingPosts.YourPost needsYou(String item, String url)
 	{
-		return new WaitingPosts.YourPost(label, url, WaitingPosts.Stage.NEEDS_YOU, "needs you");
+		return new WaitingPosts.YourPost(item + " · splitters to pick", url, WaitingPosts.Stage.NEEDS_YOU, "needs you", "Drop · " + item);
 	}
 
 	private static WaitingPosts.YourPost inReview(String label)

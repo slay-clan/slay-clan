@@ -12,13 +12,15 @@ import lombok.Value;
 @Builder(access = AccessLevel.PRIVATE)
 class BiggestDropView
 {
-	private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+	private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
 	private static final String UNKNOWN_ITEM = "Unknown item";
 	private static final BiggestDropView NONE = builder().none(true).build();
 
 	boolean none;
 	String item;
 	String value;
+	/** Empty when the member kept the whole drop. */
+	String shareNote;
 	/** Empty when an older bot sent none or the drop was saved before the bot kept it. */
 	String source;
 	String date;
@@ -37,7 +39,8 @@ class BiggestDropView
 		}
 		return builder()
 			.item(itemText(PanelText.trimmed(drop.getItem())))
-			.value(valueText(drop))
+			.value(Numbers.compact(drop.getValue()))
+			.shareNote(shareNote(drop))
 			.source(PanelText.trimmed(drop.getSource()))
 			.date(dateText(PanelText.trimmed(drop.getDate())))
 			.build();
@@ -53,10 +56,9 @@ class BiggestDropView
 		return item.isEmpty() ? UNKNOWN_ITEM : item;
 	}
 
-	private static String valueText(MemberPanel.BiggestDrop drop)
+	private static String shareNote(MemberPanel.BiggestDrop drop)
 	{
-		String whole = Numbers.compact(drop.getValue());
-		return isSplit(drop) ? whole + ", your share " + Numbers.compact(drop.getShare()) : whole;
+		return isSplit(drop) ? "Your share " + Numbers.compact(drop.getShare()) : "";
 	}
 
 	private static boolean isSplit(MemberPanel.BiggestDrop drop)
