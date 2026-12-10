@@ -2,9 +2,11 @@ package com.slayclan.drop;
 
 import com.slayclan.notsent.LootTaskMatch;
 import com.slayclan.notsent.NotSentPost;
+import com.slayclan.notsent.NotSentReason;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.Value;
 
 @Value
@@ -24,6 +26,23 @@ public class LootRouting
 			.flatMap(judgement -> judgement.getDrops().stream())
 			.collect(Collectors.toList());
 		this.leftOut = notPostedByAnyTask(judgements, Set.copyOf(itemNames(drops)));
+	}
+
+	private LootRouting(List<SkippedDrop> leftOut)
+	{
+		this.judgements = List.of();
+		this.lootMatches = List.of();
+		this.drops = List.of();
+		this.leftOut = leftOut;
+	}
+
+	/** Nothing is posted. Items already left out keep their reason, and every drop that would have been posted joins them. */
+	public LootRouting fromSourceThatNeverCounts()
+	{
+		return new LootRouting(Stream.concat(
+			leftOut.stream(),
+			drops.stream().map(drop -> new SkippedDrop(drop.getItemName(), drop.getValue(), NotSentReason.SOURCE_NEVER_COUNTS)))
+			.collect(Collectors.toList()));
 	}
 
 	private static List<SkippedDrop> notPostedByAnyTask(List<DropJudgement> judgements, Set<String> postedItems)

@@ -2,6 +2,7 @@ package com.slayclan.drop;
 
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.TaskDefinition;
+import com.slayclan.notsent.NotSentPost;
 import com.slayclan.notsent.NotSentReason;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +34,55 @@ public class LootRouterTest
 
 		assertEquals(List.of("Tanzanite fang"), dropNames(routing));
 		assertEquals(List.of("pet:Pet snakeling"), matches(routing));
+	}
+
+	@Test
+	public void ownGearPickedUpAfterPolishingATarnishedItemIsNotPostedAndShowsAsNotSentBecauseTheSourceNeverCounts()
+	{
+		RemoteConfig config = config(List.of(dropTask()), List.of());
+		config.setIgnoredLootSources(List.of("Tarnished necklace"));
+
+		LootRouting routing = router.route(config, "Tarnished necklace", List.of(priced("Bandos tassets", 12_000_000)), EVERY_TASK_OPEN);
+
+		assertTrue(routing.getDrops().isEmpty());
+		assertEquals(List.of(new NotSentPost("Bandos tassets", NotSentReason.SOURCE_NEVER_COUNTS)), routing.leftOutAsNotSent());
+	}
+
+	@Test
+	public void aStackableInTheSameLootFromASourceThatNeverCountsStillShowsAsNotSentBecauseItIsStackable()
+	{
+		RemoteConfig config = config(List.of(dropTask()), List.of());
+		config.setIgnoredLootSources(List.of("Tarnished necklace"));
+		PricedItem oneShard = new PricedItem("Venator shard", 1, 14_882_505, true);
+
+		LootRouting routing = router.route(config, "Tarnished necklace", List.of(oneShard, priced("Bandos tassets", 12_000_000)), EVERY_TASK_OPEN);
+
+		assertEquals(List.of(
+			new NotSentPost("Venator shard", NotSentReason.STACKABLE),
+			new NotSentPost("Bandos tassets", NotSentReason.SOURCE_NEVER_COUNTS)), routing.leftOutAsNotSent());
+	}
+
+	@Test
+	public void aLootTaskItemFromASourceThatNeverCountsIsNotPosted()
+	{
+		RemoteConfig config = config(List.of(lootTask("pet", "Pet snakeling")), List.of());
+		config.setIgnoredLootSources(List.of("Tarnished necklace"));
+
+		LootRouting routing = router.route(config, "Tarnished necklace", List.of(priced("Pet snakeling", 0)), EVERY_TASK_OPEN);
+
+		assertTrue(routing.getLootMatches().isEmpty());
+	}
+
+	@Test
+	public void aValuableDropFromAnotherSourceIsStillPostedWhenSomeSourcesNeverCount()
+	{
+		RemoteConfig config = config(List.of(dropTask()), List.of());
+		config.setIgnoredLootSources(List.of("Tarnished necklace"));
+
+		LootRouting routing = route(config, List.of(priced("Araxyte fang", 40_000_000)));
+
+		assertEquals(List.of("Araxyte fang"), dropNames(routing));
+		assertTrue(routing.leftOutAsNotSent().isEmpty());
 	}
 
 	@Test
