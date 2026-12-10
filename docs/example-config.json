@@ -104,7 +104,7 @@
     ],
 
     "Valuable drops": [
-      { "id": "drops", "name": "Valuable drop", "trigger": "DROP", "tier": "Repeatable", "minValue": 500000, "valuePerPoint": 1000000, "includeStackable": false }
+      { "id": "drops", "name": "Valuable drop", "trigger": "DROP", "tier": "Repeatable", "minValue": 500000, "valuePerPoint": 1000000, "includeStackable": false, "singleStackableCounts": true }
     ]
   },
 

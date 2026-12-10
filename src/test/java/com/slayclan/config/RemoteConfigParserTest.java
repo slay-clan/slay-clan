@@ -114,6 +114,26 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
+	public void singleStackableSwitchSetInTheClanConfigLetsASingleStackableDropCount()
+	{
+		String json = "{\"clanName\":\"SlayClan\","
+			+ "\"tasks\":[{\"id\":\"drops\",\"name\":\"Valuable drop\",\"trigger\":\"DROP\",\"tier\":\"Repeatable\","
+			+ "\"minValue\":10000,\"valuePerPoint\":10000,\"singleStackableCounts\":true}]}";
+
+		assertTrue(parser.parse(json).orElseThrow().getTasks().get(0).isSingleStackableCounts());
+	}
+
+	@Test
+	public void clanConfigWithoutTheSingleStackableSwitchLeavesSingleStackableDropsUncounted()
+	{
+		String json = "{\"clanName\":\"SlayClan\","
+			+ "\"tasks\":[{\"id\":\"drops\",\"name\":\"Valuable drop\",\"trigger\":\"DROP\",\"tier\":\"Repeatable\","
+			+ "\"minValue\":10000,\"valuePerPoint\":10000}]}";
+
+		assertFalse(parser.parse(json).orElseThrow().getTasks().get(0).isSingleStackableCounts());
+	}
+
+	@Test
 	public void parsesCollectionLogTaskFields()
 	{
 		String json = "{\"clanName\":\"SlayClan\","

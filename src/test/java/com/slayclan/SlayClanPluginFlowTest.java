@@ -20,6 +20,7 @@ import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
+import com.slayclan.drop.PricedItem;
 import com.slayclan.PluginVersion;
 import com.slayclan.notsent.NotSentPost;
 import com.slayclan.notsent.NotSentPosts;
@@ -31,6 +32,7 @@ import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -63,6 +65,7 @@ import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.gameval.VarPlayerID;
@@ -77,6 +80,7 @@ import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.loottracker.LootReceived;
 import net.runelite.http.api.item.ItemPrice;
 import net.runelite.http.api.loottracker.LootRecordType;
+import static com.slayclan.drop.DropTasks.countingSingleStackables;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -2399,6 +2403,80 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void singleVenatorShardIsPostedAsADropWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(1, 1);
+
+		assertEquals("Venator shard", postedDrop().get("Item"));
+	}
+
+	@Test
+	public void pileOfVenatorShardsIsNotPostedAndShowsAsMoreThanOneWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(2, 1);
+
+		assertEquals(List.of(), posted("drop"));
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE_PILE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void twoSingleVenatorShardsFromOneKillAreNotPostedAndShowAsMoreThanOneWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(1, 2);
+
+		assertEquals(List.of(), posted("drop"));
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE_PILE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void aSingleVenatorShardFromEachOfTwoKillsIsPostedTwiceWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(1, 1);
+		lootVenatorShards(1, 1);
+
+		assertEquals(2, posted("drop").size());
+	}
+
+	@Test
+	public void venatorShardReportedWithoutAQuantityIsPostedAsASingleWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(0, 1);
+
+		assertEquals("Venator shard", postedDrop().get("Item"));
+	}
+
+	@Test
+	public void pileOfVenatorShardsShowsAsStackableNeverCountingWhileSingleStackablesDoNotCount()
+	{
+		tasks(dropsFrom500k());
+
+		lootVenatorShards(2, 1);
+
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void singleStackableBelowTheMinimumIsNotPostedAndDoesNotShowAsNotSent()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootStackable("Vorkath", "Zulrah's scales", 150L);
+
+		assertEquals(List.of(), posted("drop"));
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
 	public void notSentListStaysEmptyWhenThePluginIsSwitchedOffWhileADropIsStillBeingHandled()
 	{
 		tasks(dropsFrom500k());
@@ -2776,23 +2854,39 @@ public class SlayClanPluginFlowTest
 
 	private void lootStackable(String source, String itemName, long price)
 	{
-		loot(source, itemName, price, true);
+		loot(source, new PricedItem(itemName, 1, price, true));
 	}
 
 	private void loot(String source, String itemName, long price)
 	{
-		loot(source, itemName, price, false);
+		loot(source, new PricedItem(itemName, 1, price, false));
 	}
 
-	private void loot(String source, String itemName, long price, boolean stackable)
+	private void loot(String source, PricedItem dropped)
+	{
+		lootInStacks(source, HORN_OF_BRAN, dropped, 1);
+	}
+
+	private void lootVenatorShards(int quantityEach, int stacks)
+	{
+		lootInStacks("Vorkath", ItemID.VENATOR_SHARD, venatorShards(quantityEach), stacks);
+	}
+
+	private void lootInStacks(String source, int itemId, PricedItem eachStack, int stacks)
 	{
 		ItemComposition item = mock(ItemComposition.class);
-		when(item.getName()).thenReturn(itemName);
-		when(item.isStackable()).thenReturn(stackable);
-		when(itemManager.getItemComposition(HORN_OF_BRAN)).thenReturn(item);
-		when(itemManager.canonicalize(HORN_OF_BRAN)).thenReturn(HORN_OF_BRAN);
-		when(itemManager.getItemPriceWithSource(HORN_OF_BRAN, false)).thenReturn(price);
-		plugin.onLootReceived(new LootReceived(source, 0, LootRecordType.EVENT, List.of(new ItemStack(HORN_OF_BRAN, 1)), 1, null));
+		when(item.getName()).thenReturn(eachStack.getName());
+		when(item.isStackable()).thenReturn(eachStack.isStackable());
+		when(itemManager.getItemComposition(itemId)).thenReturn(item);
+		when(itemManager.canonicalize(itemId)).thenReturn(itemId);
+		when(itemManager.getItemPriceWithSource(itemId, false)).thenReturn(eachStack.getUnitPrice());
+		List<ItemStack> event = Collections.nCopies(stacks, new ItemStack(itemId, eachStack.getQuantity()));
+		plugin.onLootReceived(new LootReceived(source, 0, LootRecordType.EVENT, event, 1, null));
+	}
+
+	private static PricedItem venatorShards(int quantity)
+	{
+		return new PricedItem("Venator shard", quantity, 14_882_505L, true);
 	}
 
 	private static TaskDefinition dropsFrom500k()
