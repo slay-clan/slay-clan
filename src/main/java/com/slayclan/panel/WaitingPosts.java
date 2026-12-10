@@ -78,7 +78,7 @@ public final class WaitingPosts
 		return seconds > 0 ? "retry " + (seconds + 59) / 60 + " min" : "will retry";
 	}
 
-	private static String labelled(String kind, String title)
+	static String labelled(String kind, String title)
 	{
 		switch (kind)
 		{

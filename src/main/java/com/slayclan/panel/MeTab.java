@@ -23,6 +23,7 @@ class MeTab extends JPanel
 	private static final int POSTS_SHOWN = 5;
 	private static final String NOTHING_WAITING = "Nothing is waiting. New posts show here until staff review them.";
 	private static final String OPENS_THE_FORM = ", opens the post in Discord where you answer it";
+	private static final String NOBODY_REVIEWED = "Staff have not reviewed any of your posts yet.";
 
 	private final Consumer<String> openLink;
 	private PanelView view;
@@ -58,6 +59,10 @@ class MeTab extends JPanel
 			add(readyBox(view.getRankUp()));
 		}
 		add(yourPostsBox(view.getYourPosts()));
+		if (view.getRecentDecisions() != null)
+		{
+			add(recentDecisionsBox(view.getRecentDecisions()));
+		}
 		add(categoriesBox(view.getCategories()));
 		revalidate();
 		repaint();
@@ -179,6 +184,28 @@ class MeTab extends JPanel
 				PanelColors.ACCENT, this::togglePosts));
 		}
 		return box;
+	}
+
+	private static JPanel recentDecisionsBox(List<StaffDecisions.Line> decisions)
+	{
+		JPanel box = PanelParts.box();
+		box.add(PanelParts.small("Recent decisions", PanelColors.MUTED));
+		if (decisions.isEmpty())
+		{
+			box.add(PanelParts.wrapped(NOBODY_REVIEWED, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+			return box;
+		}
+		JPanel lines = PanelParts.stack(3);
+		decisions.forEach(decision -> lines.add(decisionRow(decision)));
+		box.add(lines);
+		return box;
+	}
+
+	private static JPanel decisionRow(StaffDecisions.Line decision)
+	{
+		JLabel title = PanelParts.small(decision.getLabel(), PanelColors.TEXT);
+		title.setToolTipText(decision.getLabel());
+		return PanelParts.row(null, title, new PanelParts.Pill(decision.getOutcome(), decision.isGain() ? PillLook.LIVE : PillLook.QUIET));
 	}
 
 	private JPanel postRow(WaitingPosts.YourPost post)
