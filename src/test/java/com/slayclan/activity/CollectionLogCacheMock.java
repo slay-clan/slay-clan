@@ -8,7 +8,7 @@ import net.runelite.client.game.ItemManager;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-final class CollectionLogCacheMock
+public final class CollectionLogCacheMock
 {
 	private static final int TAB = 471;
 	private static final int TAB_PAGES = 2103;
@@ -18,14 +18,14 @@ final class CollectionLogCacheMock
 	private final Client client;
 	private final ItemManager itemManager;
 
-	CollectionLogCacheMock(Client client, ItemManager itemManager)
+	public CollectionLogCacheMock(Client client, ItemManager itemManager)
 	{
 		this.client = client;
 		this.itemManager = itemManager;
 	}
 
 	/** One log tab whose pages hold the given item ids, page by page. */
-	void logPages(int[]... pages)
+	public void logPages(int[]... pages)
 	{
 		EnumComposition tabs = mock(EnumComposition.class);
 		when(tabs.getIntVals()).thenReturn(new int[]{TAB});
