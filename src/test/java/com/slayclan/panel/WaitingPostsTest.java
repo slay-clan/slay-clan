@@ -10,6 +10,44 @@ import org.junit.Test;
 
 public class WaitingPostsTest
 {
+	private static final String FORM_URL = "https://discord.com/channels/1049805003453386822/1059059296521949255/1446000000000000000";
+
+	@Test
+	public void aDropWaitingForTheMemberInDiscordIsNamedAndOpensItsForm()
+	{
+		MemberPanel panel = PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Tanzanite fang\",\"url\":\"" + FORM_URL + "\"}]");
+
+		assertEquals(List.of(new WaitingPosts.AnswerInDiscord("Drop · Tanzanite fang", FORM_URL)),
+			WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
+	}
+
+	@Test
+	public void aWaitingAnswerWhoseLinkLeadsAnywhereButDiscordIsShownWithoutALink()
+	{
+		MemberPanel panel = PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Tanzanite fang\",\"url\":\"https://discord.com.example.org/x\"},"
+			+ "{\"kind\":\"drop\",\"title\":\"Zenyte shard\",\"url\":\"http://discord.com/channels/1/2/3\"},"
+			+ "{\"kind\":\"drop\",\"title\":\"Onyx\"}]");
+
+		assertEquals(List.of(new WaitingPosts.AnswerInDiscord("Drop · Tanzanite fang", null),
+				new WaitingPosts.AnswerInDiscord("Drop · Zenyte shard", null),
+				new WaitingPosts.AnswerInDiscord("Drop · Onyx", null)),
+			WaitingPosts.inDiscord(panel.getAnswerInDiscord()));
+	}
+
+	@Test
+	public void aDiscordLinkWithSpacesAroundItOpensTheCheckedLinkWithoutThem()
+	{
+		MemberPanel panel = PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Tanzanite fang\",\"url\":\"  " + FORM_URL + " \"}]");
+
+		assertEquals(FORM_URL, WaitingPosts.inDiscord(panel.getAnswerInDiscord()).get(0).getUrl());
+	}
+
+	@Test
+	public void aBotThatDoesNotSendAnswersInDiscordLeavesTheListEmpty()
+	{
+		assertEquals(List.of(), WaitingPosts.inDiscord(PanelJson.member().getAnswerInDiscord()));
+	}
+
 	@Test
 	public void postsWaitingForStaffAreNamedByWhatWasSubmitted()
 	{

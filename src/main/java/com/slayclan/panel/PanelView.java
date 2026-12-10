@@ -38,6 +38,7 @@ public class PanelView
 	List<String> postsInPlugin;
 	String retryText;
 	List<String> postsForStaff;
+	List<WaitingPosts.AnswerInDiscord> answersInDiscord;
 	boolean complete;
 
 	/**
@@ -68,6 +69,7 @@ public class PanelView
 			parts.built("posts in the plugin", List.of(), () -> WaitingPosts.inPlugin(sources.getKeptPosts())),
 			WaitingPosts.retryText(sources.getSecondsUntilRetry()),
 			parts.built("posts for staff", List.of(), () -> WaitingPosts.forStaff(panel.getWaitingForStaff())),
+			parts.built("answers in Discord", List.of(), () -> WaitingPosts.inDiscord(panel.getAnswerInDiscord())),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 

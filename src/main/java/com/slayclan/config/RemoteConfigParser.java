@@ -40,8 +40,6 @@ public class RemoteConfigParser
 	private static final String ORDER = "order";
 	private static final String ONCE = "once";
 	private static final List<String> PIECE_FIELDS = List.of("valueOf", "pieces");
-	private static final int HTTPS_PORT = 443;
-	private static final Set<String> DISCORD_HOSTS = Set.of("discord.com", "ptb.discord.com", "canary.discord.com");
 	private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d{1,9}");
 
 	private final Gson gson;
@@ -542,18 +540,12 @@ public class RemoteConfigParser
 			return fallback;
 		}
 		HttpUrl link = isText(value) ? HttpUrl.parse(value.getAsString().trim()) : null;
-		if (leadsOnlyToDiscord(link))
+		if (DiscordLink.leadsOnlyToDiscord(link))
 		{
 			return link.toString();
 		}
 		log.debug("Clan config: rankUpUrl left out, it is not a plain https link to Discord");
 		return fallback;
-	}
-
-	private static boolean leadsOnlyToDiscord(HttpUrl link)
-	{
-		return link != null && link.isHttps() && link.port() == HTTPS_PORT && DISCORD_HOSTS.contains(link.host())
-			&& link.username().isEmpty() && link.password().isEmpty();
 	}
 
 	private static List<String> textEntries(JsonArray entries)

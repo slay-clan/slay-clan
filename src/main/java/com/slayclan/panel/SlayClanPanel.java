@@ -47,7 +47,7 @@ class SlayClanPanel extends PluginPanel
 	private final MeTab meTab;
 	private final TasksTab tasksTab;
 	private final EventsTab eventsTab;
-	private final PostsTab postsTab = new PostsTab();
+	private final PostsTab postsTab;
 
 	SlayClanPanel(BufferedImage headerIcon, PanelActions actions)
 	{
@@ -57,6 +57,7 @@ class SlayClanPanel extends PluginPanel
 		tasksTab = new TasksTab(actions.getHidesDoneTasks(), actions.getRememberHidesDoneTasks());
 		meTab = new MeTab(actions.getOpenLink());
 		eventsTab = new EventsTab(actions.getOpenLink());
+		postsTab = new PostsTab(actions.getOpenLink());
 		setBackground(PanelColors.PANEL);
 		setLayout(new BorderLayout());
 		fixedTop.setBackground(PanelColors.PANEL);
