@@ -20,11 +20,13 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 /**
- * Asks the bot which events collect buy-ins right now. A bot from before buy-ins answers 404 and gives an empty
- * answer. A bot that cannot be reached, answers with any other error or with something unreadable fails the
- * future instead, so a qualifying trade is kept for a later try rather than read as made while no event was open.
- * Neither is the same as a bot saying that no event is open: a trade kept from earlier must not be dismissed as
- * "no buy-in" only because the bot was away. The token is never logged.
+ * Asks the bot which events collect buy-ins right now and which have payouts to make. A bot from before payouts
+ * names neither payout events nor events to pass buy-ins on for, which reads as none. A bot from before buy-ins
+ * answers 404 and gives an empty answer. A bot that cannot be reached, answers with any other error or with
+ * something unreadable fails the future with {@link EventsNotAnswered} or the connection's own failure, so a
+ * qualifying trade is kept for a later try rather than read as made while no event was open. Neither is the same as
+ * a bot saying that no event is open: a trade kept from earlier must not be dismissed as "no buy-in" only because
+ * the bot was away. The token is never logged.
  */
 @Slf4j
 @Singleton
@@ -48,9 +50,9 @@ public class BuyInEventsClient
 		this.gson = gson;
 	}
 
-	public CompletableFuture<Optional<List<BuyInEvent>>> openEvents(BotTarget target)
+	public CompletableFuture<Optional<OpenEvents>> openEvents(BotTarget target)
 	{
-		CompletableFuture<Optional<List<BuyInEvent>>> result = new CompletableFuture<>();
+		CompletableFuture<Optional<OpenEvents>> result = new CompletableFuture<>();
 		Optional<Request> request = requestFor(target);
 		if (request.isEmpty())
 		{
@@ -102,7 +104,7 @@ public class BuyInEventsClient
 		}
 	}
 
-	private Optional<List<BuyInEvent>> read(Response response) throws IOException
+	private Optional<OpenEvents> read(Response response) throws IOException
 	{
 		if (response.code() == HTTP_NOT_FOUND)
 		{
@@ -119,7 +121,7 @@ public class BuyInEventsClient
 		{
 			throw new IOException("No buy-in events in the answer");
 		}
-		return Optional.of(reply.usableEvents());
+		return Optional.of(reply.openEvents());
 	}
 
 	private static EventsNotAnswered.Why whyNotAnswered(int code)
@@ -143,8 +145,15 @@ public class BuyInEventsClient
 	private static final class Reply
 	{
 		private List<Event> events;
+		private List<Event> payoutEvents;
+		private List<Event> passOnEvents;
 
-		private List<BuyInEvent> usableEvents()
+		private OpenEvents openEvents()
+		{
+			return new OpenEvents(usable(events), usable(payoutEvents), usable(passOnEvents));
+		}
+
+		private static List<BuyInEvent> usable(List<Event> events)
 		{
 			List<BuyInEvent> usable = new ArrayList<>();
 			if (events != null)

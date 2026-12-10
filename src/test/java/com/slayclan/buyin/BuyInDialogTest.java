@@ -43,6 +43,30 @@ public class BuyInDialogTest
 		assertEquals(BuyInDialog.NO_EVENTS, ((JLabel) partsOf(noEvents, JLabel.class).get(1)).getText());
 	}
 
+	@Test
+	public void aQuestionAboutGpTheMemberGaveAwayAsksWhetherItWasAPayout()
+	{
+		BuyInTrade trade = new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account("Xalchs", 7L));
+		OpenEvents open = new OpenEvents(List.of(), List.of(new BuyInEvent("100", "Sweatfest")), List.of());
+		Container payout = BuyInDialog.content(new BuyInQuestion(new UnansweredTrade(trade, Instant.EPOCH), BuyInChoices.of(trade, open)), answer ->
+		{
+		});
+
+		assertEquals("You gave Muse 100m. Was this a payout?", ((JLabel) partsOf(payout, JLabel.class).get(0)).getText());
+		assertEquals(List.of("Sweatfest", "No, not a payout"), textsOf(partsOf(payout, AbstractButton.class)));
+	}
+
+	@Test
+	public void aPayoutQuestionAskedWhileNoPayoutListIsOpenSaysSo()
+	{
+		BuyInTrade trade = new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account("Xalchs", 7L));
+		Container payout = BuyInDialog.content(new BuyInQuestion(new UnansweredTrade(trade, Instant.EPOCH), List.of()), answer ->
+		{
+		});
+
+		assertEquals("No event has an open payout list right now.", ((JLabel) partsOf(payout, JLabel.class).get(1)).getText());
+	}
+
 	private static List<String> textsOf(List<JComponent> buttons)
 	{
 		List<String> texts = new ArrayList<>();
@@ -91,6 +115,6 @@ public class BuyInDialogTest
 	private static BuyInQuestion question(List<BuyInEvent> events)
 	{
 		BuyInTrade trade = new BuyInTrade(new CompletedTrade("<html>Muse", 100_000_000), false, new Account("Xalchs", 7L));
-		return new BuyInQuestion(new UnansweredTrade(trade, Instant.EPOCH), BuyInChoices.of("Muse", false, events));
+		return new BuyInQuestion(new UnansweredTrade(trade, Instant.EPOCH), BuyInChoices.of(trade, new OpenEvents(events, List.of(), List.of())));
 	}
 }

@@ -31,6 +31,8 @@ public class BuyInsTest
 	private static final BuyInTrade MUSE_PAYS = new BuyInTrade(new CompletedTrade("Muse", 100_000_000), false, new Account("Xalchs", 7L));
 	private static final BuyInTrade IMVE_PAYS = new BuyInTrade(new CompletedTrade("Imve", 50_000_000), false, new Account("Xalchs", 7L));
 	private static final BuyInTrade IMVE_PAYS_THE_ALT = new BuyInTrade(new CompletedTrade("Imve", 50_000_000), false, new Account("Xalchs alt", 8L));
+	private static final BuyInTrade MUSE_IS_PAID = new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account("Xalchs", 7L));
+	private static final BuyInTrade WOO_PAYS = new BuyInTrade(new CompletedTrade("Woo", 200_000_000), true, new Account("Xalchs", 7L));
 	private static final Instant LAST_WEEK = Instant.parse("2026-11-27T20:15:00Z");
 	private static final String POSTING_OFF = "Not sent: plugin turned off. The trade stays here until you answer again.";
 	private static final String NOT_ASKED = "The clan bot could not be reached after this trade, so nothing was asked. The trade stays here until you answer.";
@@ -41,6 +43,8 @@ public class BuyInsTest
 	private final FakePosting posting = new FakePosting();
 	private WaitingTrades waiting = WaitingTrades.NONE;
 	private CompletableFuture<List<BuyInEvent>> openEvents = CompletableFuture.completedFuture(List.of(SWEATFEST));
+	private List<BuyInEvent> payoutEvents = List.of();
+	private List<BuyInEvent> passOnEvents = List.of();
 	private boolean botUnreachable;
 	private boolean botWithoutBuyIns;
 	private EventsNotAnswered.Why botRefuses;
@@ -72,6 +76,72 @@ public class BuyInsTest
 	}
 
 	@Test
+	public void gpGivenAwayWhileAnEventHasAnOpenPayoutListAsksWhichEventThePayoutWasFor()
+	{
+		payoutEvents = List.of(BINGO);
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of("Bingo"), asker.offered());
+	}
+
+	@Test
+	public void gpGivenAwayWhileNoEventHasAnOpenPayoutListAsksNothing()
+	{
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertTrue(asker.asked.isEmpty());
+		assertEquals(List.of(), waiting.getTrades());
+	}
+
+	@Test
+	public void choosingAnEventForGpGivenAwaySendsItAsAPayoutForThatEvent()
+	{
+		payoutEvents = List.of(BINGO);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		asker.chooseFirst();
+
+		assertEquals(List.of("200 payout"), sentEventsAndKinds());
+	}
+
+	@Test
+	public void gpFromStaffAfterAnEventEndedAsksWhetherTheyPassedOnTheBuyInsTheyHeld()
+	{
+		openEvents = CompletableFuture.completedFuture(List.of());
+		passOnEvents = List.of(BINGO);
+
+		buyIns.tradeCompleted(WOO_PAYS);
+
+		assertEquals(List.of("Buy-ins Woo was holding: Bingo"), asker.offered());
+	}
+
+	@Test
+	public void gpFromAMemberAfterAnEventEndedAsksNothing()
+	{
+		openEvents = CompletableFuture.completedFuture(List.of());
+		payoutEvents = List.of(BINGO);
+		passOnEvents = List.of(BINGO);
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertTrue(asker.asked.isEmpty());
+	}
+
+	@Test
+	public void pressingAnswerOnAPayoutWhileTheBotCannotBeReachedSaysItIsNotKnownWhichPayoutListsAreOpen()
+	{
+		payoutEvents = List.of(BINGO);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+		asker.answer(BuyInAnswer.CLOSED);
+		botUnreachable = true;
+
+		buyIns.ask(waiting.getTrades().get(0));
+
+		assertEquals("The clan bot could not be reached, so it is not known which events have an open payout list. The trade stays here until you answer again.", waiting.getNotice());
+	}
+
+	@Test
 	public void aTradeWhileTheBotCannotBeReachedOpensNoQuestionButKeepsTheTradeInThePanelAndSaysWhy()
 	{
 		botUnreachable = true;
@@ -81,6 +151,27 @@ public class BuyInsTest
 		assertTrue(asker.asked.isEmpty());
 		assertEquals(List.of("Muse gave you 100m"), gaveYou(waiting.getTrades()));
 		assertEquals(NOT_ASKED, waiting.getNotice());
+	}
+
+	@Test
+	public void aTradeWhileTheBotCannotBeReachedIsKeptForTheNextSession()
+	{
+		botUnreachable = true;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(1, profile.all().size());
+	}
+
+	@Test
+	public void aTradeWhileTheBotIsFromBeforeBuyInsAsksNothingAndKeepsNothing()
+	{
+		botWithoutBuyIns = true;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertTrue(asker.asked.isEmpty());
+		assertEquals(List.of(), waiting.getTrades());
 	}
 
 	@Test
@@ -121,24 +212,39 @@ public class BuyInsTest
 	}
 
 	@Test
-	public void aTradeWhileTheBotCannotBeReachedIsKeptForTheNextSession()
+	public void gpGivenAwayAtTheBuyInMinimumWhileTheBotCannotBeReachedIsKeptInThePanel()
 	{
 		botUnreachable = true;
+		posting.minimum = 100_000_000;
 
-		buyIns.tradeCompleted(MUSE_PAYS);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
 
-		assertEquals(1, profile.all().size());
+		assertEquals(List.of("You gave Muse 100m"), gaveYou(waiting.getTrades()));
+		assertEquals(NOT_ASKED, waiting.getNotice());
 	}
 
 	@Test
-	public void aTradeWhileTheBotIsFromBeforeBuyInsAsksNothingAndKeepsNothing()
+	public void gpGivenAwayBelowTheBuyInMinimumWhileTheBotCannotBeReachedIsNotKeptAndRemindsOfNothing()
 	{
-		botWithoutBuyIns = true;
+		botUnreachable = true;
+		posting.minimum = 100_000_001;
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of(), waiting.getTrades());
+		assertEquals(List.of(), profile.all());
+		assertEquals(0, reminders);
+	}
+
+	@Test
+	public void gpReceivedWhileTheBotCannotBeReachedIsKeptWhateverTheBuyInMinimumSinceOnlyBuyInSizedGpIsAskedAbout()
+	{
+		botUnreachable = true;
+		posting.minimum = 200_000_000;
 
 		buyIns.tradeCompleted(MUSE_PAYS);
 
-		assertTrue(asker.asked.isEmpty());
-		assertEquals(List.of(), waiting.getTrades());
+		assertEquals(List.of("Muse gave you 100m"), gaveYou(waiting.getTrades()));
 	}
 
 	@Test
@@ -160,56 +266,6 @@ public class BuyInsTest
 
 		assertEquals(1, waiting.getTrades().size());
 		assertTrue(posting.sent.isEmpty());
-	}
-
-	@Test
-	public void closingTheQuestionRemindsThatTheTradeWaits()
-	{
-		buyIns.tradeCompleted(MUSE_PAYS);
-
-		asker.answer(BuyInAnswer.CLOSED);
-
-		assertEquals(1, reminders);
-	}
-
-	@Test
-	public void answeringNoRemindsOfNothing()
-	{
-		buyIns.tradeCompleted(MUSE_PAYS);
-
-		asker.answer(BuyInAnswer.NO);
-
-		assertEquals(0, reminders);
-	}
-
-	@Test
-	public void aTradeWhileTheBotCannotBeReachedRemindsThatTheTradeWaits()
-	{
-		botUnreachable = true;
-
-		buyIns.tradeCompleted(MUSE_PAYS);
-
-		assertEquals(1, reminders);
-	}
-
-	@Test
-	public void tradesLeftUnansweredLastSessionRemindThatTheyWaitAtLogin()
-	{
-		buyIns.tradeCompleted(MUSE_PAYS);
-		asker.answer(BuyInAnswer.CLOSED);
-		reminders = 0;
-
-		start();
-
-		assertEquals(1, reminders);
-	}
-
-	@Test
-	public void aLoginWithoutWaitingTradesRemindsOfNothing()
-	{
-		start();
-
-		assertEquals(0, reminders);
 	}
 
 	@Test
@@ -521,6 +577,56 @@ public class BuyInsTest
 	}
 
 	@Test
+	public void closingTheQuestionRemindsThatTheTradeWaits()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		asker.answer(BuyInAnswer.CLOSED);
+
+		assertEquals(1, reminders);
+	}
+
+	@Test
+	public void answeringNoRemindsOfNothing()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		asker.answer(BuyInAnswer.NO);
+
+		assertEquals(0, reminders);
+	}
+
+	@Test
+	public void aTradeWhileTheBotCannotBeReachedRemindsThatTheTradeWaits()
+	{
+		botUnreachable = true;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(1, reminders);
+	}
+
+	@Test
+	public void tradesLeftUnansweredLastSessionRemindThatTheyWaitAtLogin()
+	{
+		buyIns.tradeCompleted(MUSE_PAYS);
+		asker.answer(BuyInAnswer.CLOSED);
+		reminders = 0;
+
+		start();
+
+		assertEquals(1, reminders);
+	}
+
+	@Test
+	public void aLoginWithoutWaitingTradesRemindsOfNothing()
+	{
+		start();
+
+		assertEquals(0, reminders);
+	}
+
+	@Test
 	public void aTradeTheAltClientOnTheSameProfileKeptSurvivesAnsweringATradeOnTheMain()
 	{
 		UnansweredTrade altsTrade = new UnansweredTrade(IMVE_PAYS_THE_ALT, LAST_WEEK);
@@ -747,7 +853,7 @@ public class BuyInsTest
 		buyIns.start(posting, trades -> waiting = trades, () -> reminders++);
 	}
 
-	private CompletableFuture<Optional<List<BuyInEvent>>> openEventsAsTheBotAnswers()
+	private CompletableFuture<Optional<OpenEvents>> openEventsAsTheBotAnswers()
 	{
 		if (botUnreachable)
 		{
@@ -757,7 +863,8 @@ public class BuyInsTest
 		{
 			return CompletableFuture.failedFuture(new EventsNotAnswered(botRefuses));
 		}
-		return botWithoutBuyIns ? CompletableFuture.completedFuture(Optional.empty()) : openEvents.thenApply(Optional::of);
+		return botWithoutBuyIns ? CompletableFuture.completedFuture(Optional.empty())
+			: openEvents.thenApply(events -> Optional.of(new OpenEvents(events, payoutEvents, passOnEvents)));
 	}
 
 	private List<String> sentEventsAndAccounts()
@@ -767,10 +874,17 @@ public class BuyInsTest
 		return shown;
 	}
 
+	private List<String> sentEventsAndKinds()
+	{
+		List<String> shown = new ArrayList<>();
+		posting.sent.forEach(post -> shown.add(post.getFields().get("Event") + " " + post.getFields().get("Kind")));
+		return shown;
+	}
+
 	private static List<String> gaveYou(List<UnansweredTrade> trades)
 	{
 		List<String> shown = new ArrayList<>();
-		trades.forEach(trade -> shown.add(trade.getTrade().getTrade().gaveYou()));
+		trades.forEach(trade -> shown.add(trade.getTrade().getTrade().summary()));
 		return shown;
 	}
 
@@ -780,6 +894,7 @@ public class BuyInsTest
 		private final List<BotTarget> sentTo = new ArrayList<>();
 		private Optional<BotTarget> target = Optional.of(TARGET);
 		private CompletableFuture<BotReply> reply = CompletableFuture.completedFuture(BotReply.recorded(null));
+		private long minimum;
 
 		@Override
 		public Optional<BotTarget> target()
@@ -791,6 +906,12 @@ public class BuyInsTest
 		public String whyNothingIsPosted()
 		{
 			return "plugin turned off";
+		}
+
+		@Override
+		public long buyInMinimum()
+		{
+			return minimum;
 		}
 
 		@Override

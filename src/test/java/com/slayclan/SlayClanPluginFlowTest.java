@@ -3299,6 +3299,47 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void aCaptainGivingEnoughGpToAClanMemberIsAskedWhetherItWasAPayout()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		assertEquals(CompletedTrade.givenTo("Muse", 100_000_000), askedAbout().getTrade());
+	}
+
+	@Test
+	public void gpGivenAwayBelowTheBuyInMinimumIsStillAskedAboutAsAPayout()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 0, 999_999);
+
+		assertEquals(CompletedTrade.givenTo("Muse", 999_999), askedAbout().getTrade());
+	}
+
+	@Test
+	public void gpGivenToAPlayerOutsideTheClanAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Stranger", 0, 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
+	public void aMemberBelowTheBuyInRanksGivingGpAwayAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+		titled(ME, 10, "Recruit");
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
 	public void aTradeBelowTheBuyInMinimumAsksNothing()
 	{
 		captainsLogBuyInsFrom(1_000_000);
@@ -3401,7 +3442,7 @@ public class SlayClanPluginFlowTest
 
 		remindOfWaitingTrades().run();
 
-		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains("1 trade(s) wait for a buy-in answer"), isNull());
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains("1 trade(s) wait for a buy-in or payout answer"), isNull());
 	}
 
 	@Test
@@ -3413,7 +3454,7 @@ public class SlayClanPluginFlowTest
 
 		remindOfWaitingTrades().run();
 
-		verify(client, never()).addChatMessage(any(), any(), contains("buy-in answer"), any());
+		verify(client, never()).addChatMessage(any(), any(), contains("payout answer"), any());
 	}
 
 	@Test
@@ -3490,6 +3531,15 @@ public class SlayClanPluginFlowTest
 		ArgumentCaptor<Runnable> remind = ArgumentCaptor.forClass(Runnable.class);
 		verify(buyIns).start(any(), any(), remind.capture());
 		return remind.getValue();
+	}
+
+
+	@Test
+	public void tradesMadeWhileTheBotIsAwayAreMeasuredAgainstTheClansBuyInMinimum()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		assertEquals(1_000_000L, buyInPosting().buyInMinimum());
 	}
 
 	private void captainsLogBuyInsFrom(long minimum)

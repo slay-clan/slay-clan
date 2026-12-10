@@ -32,7 +32,47 @@ public class BuyInEventsClientTest
 	{
 		server.enqueue(new MockResponse().setBody(SWEATFEST));
 
-		assertEquals(Optional.of(List.of(new BuyInEvent("100", "Sweatfest"))), openEvents());
+		assertEquals(Optional.of(List.of(new BuyInEvent("100", "Sweatfest"))), openEvents().map(OpenEvents::getBuyIns));
+	}
+
+	@Test
+	public void theEventsWithAnOpenPayoutListComeFromTheBotToo() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody("{\"status\":\"ok\",\"events\":[],\"payoutEvents\":[{\"id\":\"90\",\"title\":\"Raid Race\"}]}"));
+
+		assertEquals(Optional.of(new OpenEvents(List.of(), List.of(new BuyInEvent("90", "Raid Race")), List.of())), openEvents());
+	}
+
+	@Test
+	public void theEndedEventsStaffMayStillPassBuyInsOnForComeFromTheBotToo() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody("{\"status\":\"ok\",\"events\":[],\"payoutEvents\":[],\"passOnEvents\":[{\"id\":\"90\",\"title\":\"Raid Race\"}]}"));
+
+		assertEquals(Optional.of(new OpenEvents(List.of(), List.of(), List.of(new BuyInEvent("90", "Raid Race")))), openEvents());
+	}
+
+	@Test
+	public void aBotFromBeforePayoutsNamesNoEndedEventToPassBuyInsOnFor() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody(SWEATFEST));
+
+		assertEquals(Optional.of(List.of()), openEvents().map(OpenEvents::getPassOn));
+	}
+
+	@Test
+	public void aBotFromBeforePayoutsHasNoEventWithAnOpenPayoutList() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody(SWEATFEST));
+
+		assertEquals(Optional.of(List.of()), openEvents().map(OpenEvents::getPayouts));
+	}
+
+	@Test
+	public void aPayoutEventWithoutATitleIsLeftOut() throws Exception
+	{
+		server.enqueue(new MockResponse().setBody("{\"status\":\"ok\",\"events\":[],\"payoutEvents\":[{\"id\":\"90\"}]}"));
+
+		assertEquals(Optional.of(OpenEvents.NONE), openEvents());
 	}
 
 	@Test
@@ -91,7 +131,7 @@ public class BuyInEventsClientTest
 	{
 		server.enqueue(new MockResponse().setBody("{\"status\":\"ok\",\"events\":[]}"));
 
-		assertEquals(Optional.of(List.of()), openEvents());
+		assertEquals(Optional.of(OpenEvents.NONE), openEvents());
 	}
 
 	@Test
@@ -107,10 +147,10 @@ public class BuyInEventsClientTest
 	{
 		server.enqueue(new MockResponse().setBody("{\"status\":\"ok\",\"events\":[{\"title\":\"Sweatfest\"}]}"));
 
-		assertEquals(Optional.of(List.of()), openEvents());
+		assertEquals(Optional.of(OpenEvents.NONE), openEvents());
 	}
 
-	private Optional<List<BuyInEvent>> openEvents() throws Exception
+	private Optional<OpenEvents> openEvents() throws Exception
 	{
 		String botUrl = "http://localhost:" + server.getPort() + "/api/v1/posts";
 		return client.openEvents(new BotTarget(botUrl, TOKEN)).get(5, TimeUnit.SECONDS);

@@ -24,14 +24,15 @@ import javax.swing.SwingUtilities;
  * answer stays in the side panel, also after a restart, so a trade made mid-fight can be answered later. So does a
  * trade made while the bot could not be reached, and an answer that could not be sent or that the bot refused:
  * the trade only leaves once the bot has the buy-in or the member says it was none. Whether and where posts may
- * go is read when the answer is given, never when the trade was made. Only the trades of the account logged in
- * are shown, asked about and counted; the other accounts' trades stay stored until their account logs in, in this
- * client or another. The list of unanswered trades is only touched on the Swing thread.
+ * go is read when the answer is given, never when the trade was made. Gp the member gave away is asked about in
+ * the same way, as a payout. Only the trades of the account logged in are shown, asked about and counted; the
+ * other accounts' trades stay stored until their account logs in, in this client or another. The list of
+ * unanswered trades is only touched on the Swing thread.
  */
 @Singleton
 public class BuyIns
 {
-	private final Function<BotTarget, CompletableFuture<Optional<List<BuyInEvent>>>> openEvents;
+	private final Function<BotTarget, CompletableFuture<Optional<OpenEvents>>> openEvents;
 	private final BuyInAsker asker;
 	private final Executor ui;
 	private final TradeMemory memory;
@@ -61,7 +62,7 @@ public class BuyIns
 		this(events::openEvents, dialog, SwingUtilities::invokeLater, memory);
 	}
 
-	BuyIns(Function<BotTarget, CompletableFuture<Optional<List<BuyInEvent>>>> openEvents, BuyInAsker asker, Executor ui, TradeMemory memory)
+	BuyIns(Function<BotTarget, CompletableFuture<Optional<OpenEvents>>> openEvents, BuyInAsker asker, Executor ui, TradeMemory memory)
 	{
 		this.openEvents = openEvents;
 		this.asker = asker;
@@ -154,8 +155,8 @@ public class BuyIns
 
 	/**
 	 * The events are asked for again, since the ones open when the trade was made may have closed since. With
-	 * none open the question still comes, so the member can say it was no buy-in. When the bot cannot say which
-	 * are open no question comes: its only answer would be "no", which would throw a real buy-in away.
+	 * none open the question still comes, so the member can say it was no buy-in or no payout. When the bot cannot
+	 * say which are open no question comes: its only answer would be "no", which would throw a real buy-in away.
 	 */
 	public void ask(UnansweredTrade trade)
 	{
@@ -173,12 +174,12 @@ public class BuyIns
 			.whenComplete((events, notReached) -> ui.execute(() -> askIfStillWaiting(trade, knownEvents(events, notReached), EventsNotAnswered.whyOf(notReached))));
 	}
 
-	private static Optional<List<BuyInEvent>> knownEvents(Optional<List<BuyInEvent>> events, Throwable notReached)
+	private static Optional<OpenEvents> knownEvents(Optional<OpenEvents> events, Throwable notReached)
 	{
 		return notReached == null ? events : Optional.empty();
 	}
 
-	private void askIfStillWaiting(UnansweredTrade trade, Optional<List<BuyInEvent>> events, EventsNotAnswered.Why why)
+	private void askIfStillWaiting(UnansweredTrade trade, Optional<OpenEvents> events, EventsNotAnswered.Why why)
 	{
 		if (!isStillWaiting(trade))
 		{
@@ -186,10 +187,15 @@ public class BuyIns
 		}
 		if (events.isEmpty())
 		{
-			tell(trade, "The clan bot " + why.getSaid() + ", so it is not known which events take buy-ins" + STAYS);
+			tell(trade, "The clan bot " + why.getSaid() + ", so it is not known which events " + whatIsOpenFor(trade) + STAYS);
 			return;
 		}
-		ask(trade, events.get());
+		ask(trade, BuyInChoices.of(trade.getTrade(), events.get()));
+	}
+
+	private static String whatIsOpenFor(UnansweredTrade trade)
+	{
+		return trade.getTrade().getTrade().isGivenAway() ? "have an open payout list" : "take buy-ins";
 	}
 
 	private boolean isStillWaiting(UnansweredTrade trade)
@@ -197,49 +203,49 @@ public class BuyIns
 		return running && unanswered.contains(trade);
 	}
 
-	private void ask(UnansweredTrade trade, List<BuyInEvent> events)
+	private void ask(UnansweredTrade trade, List<BuyInChoice> choices)
 	{
-		BuyInTrade made = trade.getTrade();
-		List<BuyInChoice> choices = BuyInChoices.of(made.getTrade().getPartner(), made.isPartnerHoldsBuyIns(), events);
 		asker.ask(new BuyInQuestion(trade, choices), answer -> answered(trade, answer));
 	}
 
-	private void eventsAnswered(UnansweredTrade trade, Optional<List<BuyInEvent>> events, Throwable notReached)
+	private void eventsAnswered(UnansweredTrade trade, Optional<OpenEvents> events, Throwable notReached)
 	{
 		if (notReached != null)
 		{
 			keepUnasked(trade, EventsNotAnswered.whyOf(notReached));
 			return;
 		}
-		eventsArrived(trade, events.orElse(List.of()));
+		eventsArrived(trade, events.orElse(OpenEvents.NONE));
 	}
 
-	private void eventsArrived(UnansweredTrade trade, List<BuyInEvent> events)
+	private void eventsArrived(UnansweredTrade trade, OpenEvents events)
 	{
-		if (isWorthAsking(events))
+		List<BuyInChoice> choices = BuyInChoices.of(trade.getTrade(), events);
+		if (isWorthAsking(choices))
 		{
 			startsWaiting(trade);
-			askIfShown(trade, events);
+			askIfShown(trade, choices);
 		}
 	}
 
-	private void askIfShown(UnansweredTrade trade, List<BuyInEvent> events)
+	private void askIfShown(UnansweredTrade trade, List<BuyInChoice> choices)
 	{
 		if (isStillWaiting(trade))
 		{
 			waitingChanged();
-			ask(trade, events);
+			ask(trade, choices);
 		}
 	}
 
-	private boolean isWorthAsking(List<BuyInEvent> events)
+	// Gp given away while no payout list is open is an ordinary trade, and so is gp received while nothing collects
+	private boolean isWorthAsking(List<BuyInChoice> choices)
 	{
-		return running && !events.isEmpty();
+		return running && !choices.isEmpty();
 	}
 
 	private void keepUnasked(UnansweredTrade trade, EventsNotAnswered.Why why)
 	{
-		if (running)
+		if (isWorthKeepingUnasked(trade))
 		{
 			startsWaiting(trade);
 			sayWhyUnaskedIfShown(trade, why);
@@ -253,6 +259,19 @@ public class BuyIns
 			tell(trade, "The clan bot " + why.getSaid() + " after this trade, so nothing was asked. The trade stays here until you answer.");
 			remindOfWaitingTrades.run();
 		}
+	}
+
+	private boolean isWorthKeepingUnasked(UnansweredTrade trade)
+	{
+		return running && isBuyInSized(trade);
+	}
+
+	// Gp received only gets here from the buy-in minimum up. Gp given away has no minimum of its own, so without the
+	// bot saying whether a payout list is open only gp given away of buy-in size is kept
+	private boolean isBuyInSized(UnansweredTrade trade)
+	{
+		CompletedTrade made = trade.getTrade().getTrade();
+		return !made.isGivenAway() || made.getGp() >= posting.buyInMinimum();
 	}
 
 	private void answered(UnansweredTrade trade, BuyInAnswer answer)

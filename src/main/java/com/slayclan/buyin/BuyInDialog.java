@@ -32,6 +32,7 @@ import net.runelite.api.Client;
 public class BuyInDialog implements BuyInAsker
 {
 	static final String NO_EVENTS = "No event takes buy-ins right now.";
+	private static final String NO_PAYOUT_EVENTS = "No event has an open payout list right now.";
 
 	private final Client client;
 	// Only touched on the Swing thread
@@ -47,7 +48,7 @@ public class BuyInDialog implements BuyInAsker
 	public void ask(BuyInQuestion question, Consumer<BuyInAnswer> answered)
 	{
 		Window game = SwingUtilities.getWindowAncestor(client.getCanvas());
-		JDialog dialog = new JDialog(game, "Slay Clan buy-in");
+		JDialog dialog = new JDialog(game, "Slay Clan " + question.getTrade().getTrade().getTrade().mayBe());
 		AtomicBoolean done = new AtomicBoolean();
 		Consumer<BuyInAnswer> answerOnce = answer ->
 		{
@@ -84,16 +85,17 @@ public class BuyInDialog implements BuyInAsker
 
 	static JPanel content(BuyInQuestion question, Consumer<BuyInAnswer> answer)
 	{
+		CompletedTrade trade = question.getTrade().getTrade().getTrade();
 		JPanel choices = new JPanel(new GridLayout(0, 1, 0, 4));
 		question.getChoices().forEach(choice -> choices.add(button(choice.getLabel(), () -> answer.accept(BuyInAnswer.chose(choice)))));
-		choices.add(button("No, not a buy-in", () -> answer.accept(BuyInAnswer.NO)));
+		choices.add(button("No, not a " + trade.mayBe(), () -> answer.accept(BuyInAnswer.NO)));
 		JPanel content = new JPanel(new BorderLayout(0, 10));
 		content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 		JPanel asked = new JPanel(new GridLayout(0, 1, 0, 4));
-		asked.add(plainText(new JLabel(question.getTrade().getTrade().getTrade().gaveYou() + ". Was this a buy-in?")));
+		asked.add(plainText(new JLabel(trade.summary() + ". Was this a " + trade.mayBe() + "?")));
 		if (question.getChoices().isEmpty())
 		{
-			asked.add(plainText(new JLabel(NO_EVENTS)));
+			asked.add(plainText(new JLabel(trade.isGivenAway() ? NO_PAYOUT_EVENTS : NO_EVENTS)));
 		}
 		content.add(asked, BorderLayout.NORTH);
 		content.add(choices, BorderLayout.CENTER);

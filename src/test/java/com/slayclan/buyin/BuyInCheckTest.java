@@ -13,31 +13,31 @@ public class BuyInCheckTest
 	@Test
 	public void aCaptainReceivingEnoughFromAClanMemberIsAsked()
 	{
-		assertTrue(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("captain", "Recruit"), ENOUGH));
+		assertTrue(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("captain", "Recruit"), received(ENOUGH)));
 	}
 
 	@Test
 	public void aPlayerWhoseRankLogsNoBuyInsIsNeverAsked()
 	{
-		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Recruit", "Recruit"), ENOUGH));
+		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Recruit", "Recruit"), received(ENOUGH)));
 	}
 
 	@Test
 	public void aTradeWithSomeoneOutsideTheClanIsNeverAsked()
 	{
-		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Captain", null), ENOUGH));
+		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Captain", null), received(ENOUGH)));
 	}
 
 	@Test
 	public void aTradeBelowTheMinimumIsNeverAsked()
 	{
-		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Captain", "Recruit"), ENOUGH - 1));
+		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Captain", "Recruit"), received(ENOUGH - 1)));
 	}
 
 	@Test
 	public void nobodyIsAskedWhileTheClanHasBuyInsSwitchedOff()
 	{
-		assertFalse(BuyInCheck.asks(BuyInSettings.OFF, new TradeRanks("Captain", "Recruit"), ENOUGH));
+		assertFalse(BuyInCheck.asks(BuyInSettings.OFF, new TradeRanks("Captain", "Recruit"), received(ENOUGH)));
 	}
 
 	@Test
@@ -49,6 +49,29 @@ public class BuyInCheckTest
 	@Test
 	public void aTradeGivingNoGpIsNeverAskedEvenWithoutAMinimum()
 	{
-		assertFalse(BuyInCheck.asks(new BuyInSettings(List.of("Captain"), 0), new TradeRanks("Captain", "Recruit"), 0));
+		assertFalse(BuyInCheck.asks(new BuyInSettings(List.of("Captain"), 0), new TradeRanks("Captain", "Recruit"), received(0)));
+	}
+
+	@Test
+	public void aCaptainGivingGpBelowTheBuyInMinimumToAClanMemberIsStillAsked()
+	{
+		assertTrue(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Captain", "Recruit"), CompletedTrade.givenTo("Muse", 1)));
+	}
+
+	@Test
+	public void aPlayerWhoseRankLogsNoBuyInsIsNeverAskedAboutGpTheyGaveAway()
+	{
+		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Recruit", "Recruit"), CompletedTrade.givenTo("Muse", ENOUGH)));
+	}
+
+	@Test
+	public void gpGivenToSomeoneOutsideTheClanIsNeverAsked()
+	{
+		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Captain", null), CompletedTrade.givenTo("Stranger", ENOUGH)));
+	}
+
+	private static CompletedTrade received(long gp)
+	{
+		return new CompletedTrade("Muse", gp);
 	}
 }

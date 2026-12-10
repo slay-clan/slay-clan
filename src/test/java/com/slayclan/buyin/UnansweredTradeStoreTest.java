@@ -13,7 +13,9 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import net.runelite.client.config.ConfigManager;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import org.junit.Before;
 import org.junit.Test;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -29,6 +31,7 @@ public class UnansweredTradeStoreTest
 	private static final Account MAIN = new Account("Xalchs", 7L);
 	private static final Account ALT = new Account("Xalchs alt", 8L);
 	private static final String MAIN_KEY = "unansweredTrades.7";
+	private static final String MAIN_GIVEN_AWAY_KEY = "unansweredTradesGivenAway.7";
 
 	private final ConfigManager configManager = mock(ConfigManager.class);
 	private final Map<String, String> settings = new HashMap<>();
@@ -68,23 +71,62 @@ public class UnansweredTradeStoreTest
 	@Test
 	public void eachAccountsTradesAreKeptUnderTheirOwnKeySoAClientOnAnotherAccountNeverRewritesThem()
 	{
-		store.keep(7L, List.of(tradeFrom(MAIN, NOW)));
-		store.keep(8L, List.of(tradeFrom(ALT, NOW)));
+		store.keep(7L, List.of(tradeFrom(MAIN, NOW), paidOutFrom(MAIN, NOW)));
+		store.keep(8L, List.of(tradeFrom(ALT, NOW), paidOutFrom(ALT, NOW)));
 
 		store.keep(7L, List.of());
 
 		assertNull(settings.get(MAIN_KEY));
-		assertEquals(List.of(tradeFrom(ALT, NOW)), store.restore());
+		assertNull(settings.get(MAIN_GIVEN_AWAY_KEY));
+		assertEquals(List.of(tradeFrom(ALT, NOW), paidOutFrom(ALT, NOW)), store.restore());
 	}
 
 	@Test
-	public void tradesKeptUnderTheOldSharedKeyMoveToTheirAccountsKeysAndNoneIsLost()
+	public void gpTheMemberGaveAwayComesBackAsGpGivenAwayAfterARestart()
 	{
-		settings.put(UnansweredTradeStore.KEY, new Gson().toJson(List.of(kept(MAIN), kept(ALT))));
+		store.keep(7L, List.of(paidOutFrom(MAIN, NOW)));
 
-		assertEquals(List.of(tradeFrom(MAIN, NOW), tradeFrom(ALT, NOW)), store.restore());
+		assertEquals(List.of(paidOutFrom(MAIN, NOW)), store.restore());
+	}
+
+	@Test
+	public void gpTheMemberGaveAwayIsKeptWhereAVersionFromBeforePayoutsNeverReadsItAsGpReceived()
+	{
+		store.keep(7L, List.of(paidOutFrom(MAIN, NOW), tradeFrom(MAIN, NOW)));
+
+		assertFalse(settings.get(MAIN_KEY).contains("Imve"));
+		assertTrue(settings.get(MAIN_GIVEN_AWAY_KEY).contains("Imve"));
+	}
+
+	@Test
+	public void tradesKeptInBothPlacesComeBackInTheOrderTheyWereMade()
+	{
+		UnansweredTrade paidOutEarlier = paidOutFrom(MAIN, NOW.minusSeconds(60));
+
+		store.keep(7L, List.of(tradeFrom(MAIN, NOW), paidOutEarlier));
+
+		assertEquals(List.of(paidOutEarlier, tradeFrom(MAIN, NOW)), store.restore());
+	}
+
+	@Test
+	public void aTradeKeptByAVersionFromBeforePayoutsComesBackAsGpTheMemberReceived()
+	{
+		settings.put(UnansweredTradeStore.KEY, "[{\"partner\":\"Muse\",\"gp\":100000000,\"partnerHoldsBuyIns\":true,\"account\":\"Xalchs\",\"accountHash\":7,\"atMillis\":" + NOW.toEpochMilli() + "}]");
+
+		assertEquals(List.of(tradeFrom(MAIN, NOW)), store.restore());
+	}
+
+	@Test
+	public void tradesKeptUnderTheOldSharedKeysMoveToTheirAccountsKeysAndNoneIsLost()
+	{
+		settings.put(UnansweredTradeStore.KEY, new Gson().toJson(List.of(kept(MAIN, "Muse", 100_000_000), kept(ALT, "Muse", 100_000_000))));
+		settings.put(UnansweredTradeStore.GIVEN_AWAY_KEY, new Gson().toJson(List.of(kept(ALT, "Imve", 50_000_000))));
+
+		List<UnansweredTrade> expected = List.of(tradeFrom(MAIN, NOW), tradeFrom(ALT, NOW), paidOutFrom(ALT, NOW));
+		assertEquals(expected, store.restore());
 		assertNull(settings.get(UnansweredTradeStore.KEY));
-		assertEquals(List.of(tradeFrom(MAIN, NOW), tradeFrom(ALT, NOW)), store.restore());
+		assertNull(settings.get(UnansweredTradeStore.GIVEN_AWAY_KEY));
+		assertEquals(expected, store.restore());
 	}
 
 	@Test
@@ -125,9 +167,14 @@ public class UnansweredTradeStoreTest
 		return new UnansweredTrade(trade, at);
 	}
 
-	private static Map<String, Object> kept(Account account)
+	private static UnansweredTrade paidOutFrom(Account account, Instant at)
 	{
-		return Map.of("partner", "Muse", "gp", 100_000_000, "partnerHoldsBuyIns", true, "account", account.getName(),
+		return new UnansweredTrade(new BuyInTrade(CompletedTrade.givenTo("Imve", 50_000_000), false, account), at);
+	}
+
+	private static Map<String, Object> kept(Account account, String partner, long gp)
+	{
+		return Map.of("partner", partner, "gp", gp, "partnerHoldsBuyIns", "Muse".equals(partner), "account", account.getName(),
 			"accountHash", account.getHash(), "atMillis", NOW.toEpochMilli());
 	}
 }

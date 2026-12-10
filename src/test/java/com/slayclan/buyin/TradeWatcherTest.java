@@ -23,6 +23,14 @@ public class TradeWatcherTest
 	}
 
 	@Test
+	public void anAcceptedTradeWhereTheMemberGaveGpAwayNamesThePartnerAndTheGpTheyGot()
+	{
+		watcher.confirmScreenShown(CONFIRM_TITLE, -50_000_000, 10);
+
+		assertEquals(Optional.of(CompletedTrade.givenTo("Muse", 50_000_000)), watcher.tradeAccepted(11));
+	}
+
+	@Test
 	public void anAcceptedTradeIsReportedOnce()
 	{
 		watcher.confirmScreenShown(CONFIRM_TITLE, 100_000_000, 10);
@@ -61,16 +69,16 @@ public class TradeWatcherTest
 		List<Item> theirs = List.of(new Item(ItemID.COINS, 100_000_000));
 		List<Item> own = List.of(new Item(ItemID.COINS, 10_000_000));
 
-		assertEquals(90_000_000L, TradeWatcher.gpReceived(theirs, own));
+		assertEquals(90_000_000L, TradeWatcher.netGp(theirs, own));
 	}
 
 	@Test
-	public void aTradeWhereTheMemberGaveMoreGpThanTheyGotReceivedNoGp()
+	public void aTradeWhereTheMemberGaveMoreGpThanTheyGotCountsAsGpTheyGaveAway()
 	{
 		List<Item> theirs = List.of(new Item(ItemID.COINS, 1_000));
 		List<Item> own = List.of(new Item(ItemID.PLATINUM, 5));
 
-		assertEquals(0L, TradeWatcher.gpReceived(theirs, own));
+		assertEquals(-4_000L, TradeWatcher.netGp(theirs, own));
 	}
 
 	@Test
