@@ -44,7 +44,7 @@ public class MeTabRankUpStatsTest
 
 	private static MeTab tabShowing(MemberPanel member)
 	{
-		MeTab tab = new MeTab(link -> { });
+		MeTab tab = new MeTab(link -> { }, rankUp -> { });
 		tab.show(PanelView.of(PanelSources.builder().member(member)
 			.clanConfig(new RemoteConfigParser(new Gson()).parse("{\"clanName\":\"SlayClan\",\"tasks\":{}}").orElseThrow())
 			.loggedInName("Amu2e").now(Instant.parse("2026-11-28T10:00:00Z")).build()), mock(RankIcons.class));

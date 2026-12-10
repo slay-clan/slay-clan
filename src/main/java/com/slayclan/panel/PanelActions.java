@@ -12,6 +12,7 @@ class PanelActions
 	Runnable opened;
 	Runnable closed;
 	Consumer<String> openLink;
+	Consumer<RankUp> askToRankUp;
 	BooleanSupplier hidesDoneTasks;
 	Consumer<Boolean> rememberHidesDoneTasks;
 }

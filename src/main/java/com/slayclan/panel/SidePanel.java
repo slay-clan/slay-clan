@@ -84,6 +84,7 @@ public class SidePanel
 	private NavigationButton navigationButton;
 	private boolean open;
 	private boolean asking;
+	private boolean rankUpOnItsWay;
 	private boolean freshAnswerWanted;
 	private CompletableFuture<PanelFetch> onItsWay;
 	private boolean numbersDrawn;
@@ -234,6 +235,7 @@ public class SidePanel
 			.opened(this::opened)
 			.closed(this::closed)
 			.openLink(LinkBrowser::browse)
+			.askToRankUp(this::askToRankUp)
 			.hidesDoneTasks(bot::hidesDoneTasks)
 			.rememberHidesDoneTasks(game::rememberHidesDoneTasks)
 			.build());
@@ -280,6 +282,29 @@ public class SidePanel
 	{
 		open = false;
 		ticker.stop();
+	}
+
+	private void askToRankUp(RankUp rankUp)
+	{
+		if (!mayAskToRankUpNow())
+		{
+			return;
+		}
+		rankUpOnItsWay = true;
+		bot.askToRankUp().thenAccept(answer -> SwingUtilities.invokeLater(() -> rankUpAnswered(answer, rankUp)));
+	}
+
+	// One request at a time, so a double click sends it once
+	private boolean mayAskToRankUpNow()
+	{
+		return !rankUpOnItsWay && setup().mayAskTheBot();
+	}
+
+	private void rankUpAnswered(RankUpAnswer answer, RankUp rankUp)
+	{
+		rankUpOnItsWay = false;
+		log.debug("Rank-up request answered by the clan bot, older bot: {}", answer.isFromABotWithoutRankUpRequests());
+		RankUpRequest.handle(answer, rankUp, new RankUpRequest.Replies(LinkBrowser::browse, game::sayInChat, game::warnInChat));
 	}
 
 	/** Called on the Swing thread whenever a trade starts or stops waiting for a buy-in answer. */

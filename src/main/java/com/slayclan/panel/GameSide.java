@@ -1,5 +1,6 @@
 package com.slayclan.panel;
 
+import com.slayclan.GameChat;
 import com.slayclan.SlayClanConfig;
 import com.slayclan.activity.PersonalBestReader;
 import com.slayclan.activity.StoredPersonalBest;
@@ -58,6 +59,17 @@ public class GameSide
 	void onClientThread(Runnable work)
 	{
 		clientThread.invoke(work);
+	}
+
+	// Lines go to the chat from the client thread, whichever thread calls these
+	void sayInChat(String line)
+	{
+		clientThread.invoke(() -> GameChat.say(client, "Slay Clan: " + line));
+	}
+
+	void warnInChat(String line)
+	{
+		clientThread.invoke(() -> GameChat.warn(client, "Slay Clan: " + line));
 	}
 
 	RankIcons rankIcons()

@@ -12,6 +12,7 @@ final class NoPanelActions
 			.opened(() -> { })
 			.closed(() -> { })
 			.openLink(url -> { })
+			.askToRankUp(rankUp -> { })
 			.hidesDoneTasks(() -> false)
 			.rememberHidesDoneTasks(hides -> { })
 			.build();

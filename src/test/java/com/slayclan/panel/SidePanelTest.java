@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Player;
@@ -49,6 +50,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
@@ -81,6 +84,8 @@ public class SidePanelTest
 	private RemoteConfigService remoteConfigService;
 	@Mock
 	private PanelClient panelClient;
+	@Mock
+	private RankUpClient rankUpClient;
 	@Mock
 	private PendingPostStore pendingPostStore;
 	@Mock
@@ -115,7 +120,7 @@ public class SidePanelTest
 		doAnswer(call -> runNow(call.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
 		doAnswer(call -> runNow(call.getArgument(0))).when(executor).execute(any());
 		GameSide game = new GameSide(client, clientThread, spriteManager, configManager, progressStore);
-		BotSide bot = new BotSide(config, panelClient, remoteConfigService, pendingPostStore, executor);
+		BotSide bot = new BotSide(config, new BotClients(panelClient, rankUpClient), remoteConfigService, pendingPostStore, executor);
 		sidePanel = new SidePanel(game, bot, clientToolbar, eventBus, clock::get);
 	}
 
@@ -124,6 +129,50 @@ public class SidePanelTest
 	{
 		sidePanel.shutDown();
 		settle();
+	}
+
+	@Test
+	public void askingStaffForARankUpSendsTheRequestWithTheMembersTokenAndShowsTheBotsAnswerInTheChatInTheUsualColour() throws Exception
+	{
+		String sent = "Your rank-up request to Legend was sent to staff.";
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.sent(sent)));
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+
+		ArgumentCaptor<BotTarget> target = ArgumentCaptor.forClass(BotTarget.class);
+		verify(rankUpClient).request(target.capture());
+		assertEquals("sc_token", target.getValue().getToken());
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), eq("Slay Clan: " + sent), isNull());
+	}
+
+	@Test
+	public void pressingAskStaffAgainWhileTheFirstRankUpRequestIsOnItsWaySendsOnlyOneRequest() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		when(rankUpClient.request(any())).thenReturn(new CompletableFuture<>());
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+		press(button, "Ask staff for a rank up");
+
+		verify(rankUpClient, times(1)).request(any());
+	}
+
+	@Test
+	public void askingStaffForARankUpAfterEnablePostingWasTurnedOffSendsNothingWithTheToken() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		NavigationButton button = started();
+		open(button);
+		when(config.enabled()).thenReturn(false);
+
+		press(button, "Ask staff for a rank up");
+
+		verify(rankUpClient, never()).request(any());
 	}
 
 	@Test

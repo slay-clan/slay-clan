@@ -58,7 +58,7 @@ class SlayClanPanel extends PluginPanel
 		this.onOpened = actions.getOpened();
 		this.onClosed = actions.getClosed();
 		tasksTab = new TasksTab(actions.getHidesDoneTasks(), actions.getRememberHidesDoneTasks());
-		meTab = new MeTab(actions.getOpenLink());
+		meTab = new MeTab(actions.getOpenLink(), actions.getAskToRankUp());
 		eventsTab = new EventsTab(actions.getOpenLink());
 		setBackground(PanelColors.PANEL);
 		setLayout(new BorderLayout());
