@@ -30,6 +30,9 @@ public class PanelSources
 	@Builder.Default
 	List<NotSentPost> notSent = List.of();
 	Instant now;
+	/** The member's own setting, which only hides the row on this computer. */
+	@Builder.Default
+	boolean showClanRanking = true;
 	/** False when the kept posts could not be read, so the panel can say something is missing. */
 	@Builder.Default
 	boolean keptPostsRead = true;

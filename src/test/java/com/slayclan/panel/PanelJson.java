@@ -45,6 +45,11 @@ final class PanelJson
 		return panel(MEMBER.replace("\"events\":[]", "\"events\":[],\"biggestDrop\":" + dropJson));
 	}
 
+	static MemberPanel withClanRanking(String rankingJson)
+	{
+		return panel(MEMBER.replace("\"events\":[]", "\"events\":[],\"clanRanking\":" + rankingJson));
+	}
+
 	static MemberPanel withEvents(String eventsJson)
 	{
 		return panel(MEMBER.replace("\"events\":[]", "\"events\":" + eventsJson));

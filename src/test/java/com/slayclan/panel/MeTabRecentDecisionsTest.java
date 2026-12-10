@@ -59,6 +59,15 @@ public class MeTabRecentDecisionsTest
 		assertFalse(PanelTexts.of(tabShowing(PanelJson.member())).contains("Recent decisions"));
 	}
 
+	@Test
+	public void aBotThatSendsNoDecisionYetShowsRecentDecisionsSayingStaffHaveNotReviewedAnything()
+	{
+		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withRecentDecisions("null")));
+
+		assertTrue(texts.contains("Recent decisions"));
+		assertTrue(texts.contains(NOBODY_REVIEWED));
+	}
+
 	private static MeTab tabShowing(MemberPanel member)
 	{
 		return MeTabs.showing(MeTabs.sources(member));

@@ -6,9 +6,11 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
 import javax.swing.Icon;
@@ -45,6 +47,26 @@ final class PanelIcons
 			}
 			star.closePath();
 			painter.fill(star);
+		});
+	}
+
+	static Icon trophy(Color color)
+	{
+		return new Drawn(12, color, painter ->
+		{
+			Path2D cup = new Path2D.Double();
+			cup.moveTo(3, 1);
+			cup.lineTo(9, 1);
+			cup.lineTo(9, 4.5);
+			cup.curveTo(9, 7, 7.5, 7.8, 6, 7.8);
+			cup.curveTo(4.5, 7.8, 3, 7, 3, 4.5);
+			cup.closePath();
+			painter.fill(cup);
+			painter.fill(new Rectangle2D.Double(5.2, 7.5, 1.6, 2));
+			painter.fill(new Rectangle2D.Double(3.5, 9.5, 5, 1.5));
+			painter.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			painter.draw(new Arc2D.Double(0.8, 1.6, 3.4, 3.6, 90, 180, Arc2D.OPEN));
+			painter.draw(new Arc2D.Double(7.8, 1.6, 3.4, 3.6, 90, -180, Arc2D.OPEN));
 		});
 	}
 

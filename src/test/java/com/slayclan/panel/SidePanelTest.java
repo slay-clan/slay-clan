@@ -320,6 +320,23 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void hidingTheClanRankingTakesTheRowOffTheOpenPanelWithoutAskingTheBotAgain() throws Exception
+	{
+		when(config.showClanRanking()).thenReturn(true);
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withClanRanking("{\"place\":14,\"of\":182}"))));
+		NavigationButton button = started();
+		open(button);
+		assertTrue(texts(button).contains("Clan ranking #14 of 182"));
+
+		when(config.showClanRanking()).thenReturn(false);
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_CLAN_RANKING_KEY));
+		settle();
+
+		assertFalse(texts(button).contains("Clan ranking #14 of 182"));
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
 	public void reopeningThePanelRightAfterTheLastAnswerRedrawsFromItWithoutAskingTheBot() throws Exception
 	{
 		NavigationButton button = started();
@@ -555,6 +572,20 @@ public class SidePanelTest
 		AtomicInteger gameReads = countGameReads();
 
 		notSentChanged();
+
+		assertEquals(0, gameReads.get());
+	}
+
+	@Test
+	public void hidingTheClanRankingWhileThePanelIsClosedDrawsNothing() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		AtomicInteger gameReads = countGameReads();
+
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_CLAN_RANKING_KEY));
+		settle();
 
 		assertEquals(0, gameReads.get());
 	}

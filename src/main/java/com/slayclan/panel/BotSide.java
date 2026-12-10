@@ -42,6 +42,11 @@ public class BotSide
 		return config.hideDoneTasks();
 	}
 
+	boolean showsClanRanking()
+	{
+		return config.showClanRanking();
+	}
+
 	boolean wantsThePanelShown()
 	{
 		return config.showSidePanel();

@@ -104,6 +104,10 @@ class MeTab extends JPanel
 		unit.setVerticalAlignment(SwingConstants.BOTTOM);
 		unit.setBorder(new EmptyBorder(0, 0, 4, 0));
 		box.add(PanelParts.row(points, unit, null));
+		if (view.getClanRanking() != null)
+		{
+			box.add(clanRankingRow(view.getClanRanking()));
+		}
 
 		box.add(PanelParts.row(null,
 			PanelParts.textButton(accounts.heading(), PanelColors.MUTED, this::toggleAccounts),
@@ -115,6 +119,15 @@ class MeTab extends JPanel
 			box.add(list);
 		}
 		return box;
+	}
+
+	private static JPanel clanRankingRow(ClanRankingView ranking)
+	{
+		boolean none = ranking.isNoPointsYet();
+		JLabel line = PanelParts.small(ranking.getText(), none ? PanelColors.MUTED : PanelColors.TEXT);
+		line.setIcon(PanelIcons.trophy(none ? PanelColors.MUTED : PanelColors.RANK_GOLD));
+		line.setIconTextGap(6);
+		return PanelParts.row(line, null, null);
 	}
 
 	private static JPanel accountRow(AccountList.Entry entry)

@@ -44,6 +44,8 @@ public class PanelView
 	ClosestToDone closestToDone;
 	/** Null when the bot is too old to send the drop. */
 	BiggestDropView biggestDrop;
+	/** Null when the member hid it or the bot is too old to send the ranking. */
+	ClanRankingView clanRanking;
 	boolean complete;
 
 	/**
@@ -74,10 +76,11 @@ public class PanelView
 			parts.built("events", List.of(), () -> EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow())),
 			parts.built("your posts", List.of(),
 				() -> WaitingPosts.yours(panel.getAnswerInDiscord(), panel.getWaitingForStaff(), sources.getKeptPosts(), sources.getSecondsUntilRetry())),
-			parts.built("recent decisions", null, () -> StaffDecisions.of(panel.getRecentDecisions())),
+			parts.built("recent decisions", null, () -> StaffDecisions.sentBy(panel)),
 			sources.getNotSent(),
 			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
 			parts.built("biggest drop", null, () -> BiggestDropView.of(panel)),
+			parts.built("clan ranking", null, () -> sources.isShowClanRanking() ? ClanRankingView.of(panel) : null),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 

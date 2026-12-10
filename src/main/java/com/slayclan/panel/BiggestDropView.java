@@ -21,7 +21,7 @@ class BiggestDropView
 	/** Null when the bot is too old to send the drop, so the panel does not claim there was none. */
 	static BiggestDropView of(MemberPanel panel)
 	{
-		if (!panel.isBiggestDropSent())
+		if (!panel.sends("biggestDrop"))
 		{
 			return null;
 		}
