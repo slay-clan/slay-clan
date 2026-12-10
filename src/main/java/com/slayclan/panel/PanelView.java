@@ -69,7 +69,7 @@ public class PanelView
 			iconTitle(ranks, accounts.getIconRank()),
 			iconTitle(ranks, panel.getRank()),
 			rankBar,
-			RankUp.of(panel, names).orElse(null),
+			RankUp.of(panel, names).map(rankUp -> rankUp.withProgress(sources.getRankUpProgress())).orElse(null),
 			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
 			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
 			tiers,

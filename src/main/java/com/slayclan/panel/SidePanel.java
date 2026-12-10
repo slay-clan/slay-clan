@@ -43,6 +43,7 @@ import net.runelite.client.util.LinkBrowser;
 public class SidePanel
 {
 	private static final String HEADER_ICON = "header.png";
+	private static final long NO_ACCOUNT = -1;
 	private static final int SIDEBAR_ICON_SIZE = 18;
 	private static final int SIDEBAR_PRIORITY = 7;
 	private static final int TICK_MILLIS = 1_000;
@@ -85,6 +86,7 @@ public class SidePanel
 	private boolean open;
 	private boolean asking;
 	private boolean rankUpOnItsWay;
+	private final RankUpRequests rankUpRequests;
 	private boolean freshAnswerWanted;
 	private CompletableFuture<PanelFetch> onItsWay;
 	private boolean numbersDrawn;
@@ -118,6 +120,7 @@ public class SidePanel
 		this.icons = game.rankIcons();
 		this.gate = new RefreshGate(clockMillis);
 		this.clockMillis = clockMillis;
+		this.rankUpRequests = new RankUpRequests(clockMillis);
 	}
 
 	public void startUp(RetryRounds retryRounds, Supplier<List<NotSentPost>> notSent)
@@ -291,7 +294,23 @@ public class SidePanel
 			return;
 		}
 		rankUpOnItsWay = true;
-		bot.askToRankUp().thenAccept(answer -> SwingUtilities.invokeLater(() -> rankUpAnswered(answer, rankUp)));
+		String rank = rankOf(numbers);
+		game.withAccountHash(account -> SwingUtilities.invokeLater(() -> sendRankUp(rankUp, account, rank)));
+	}
+
+	private void sendRankUp(RankUp rankUp, long account, String rank)
+	{
+		if (isKnownAccount(account))
+		{
+			rankUpRequests.sending(account);
+			draw();
+		}
+		bot.askToRankUp().thenAccept(answer -> SwingUtilities.invokeLater(() -> rankUpAnswered(answer, rankUp, account, rank)));
+	}
+
+	private static boolean isKnownAccount(long account)
+	{
+		return account != NO_ACCOUNT;
 	}
 
 	// One request at a time, so a double click sends it once
@@ -300,11 +319,33 @@ public class SidePanel
 		return !rankUpOnItsWay && setup().mayAskTheBot();
 	}
 
-	private void rankUpAnswered(RankUpAnswer answer, RankUp rankUp)
+	private void rankUpAnswered(RankUpAnswer answer, RankUp rankUp, long account, String rankWhenSent)
 	{
 		rankUpOnItsWay = false;
+		if (isKnownAccount(account))
+		{
+			if (staffHasTheRequest(answer))
+			{
+				rankUpRequests.sent(account, rankWhenSent);
+			}
+			else
+			{
+				rankUpRequests.failed(account);
+			}
+		}
 		log.debug("Rank-up request answered by the clan bot, older bot: {}", answer.isFromABotWithoutRankUpRequests());
 		RankUpRequest.handle(answer, rankUp, new RankUpRequest.Replies(LinkBrowser::browse, game::sayInChat, game::warnInChat));
+		draw();
+	}
+
+	private static boolean staffHasTheRequest(RankUpAnswer answer)
+	{
+		return answer.isSent() || answer.isRequestAlreadyWaiting();
+	}
+
+	private static String rankOf(MemberPanel member)
+	{
+		return member == null ? null : member.getRank();
 	}
 
 	/** Called on the Swing thread whenever a trade starts or stops waiting for a buy-in answer. */
@@ -568,7 +609,8 @@ public class SidePanel
 				.botReached(botReached)
 				.clanConfig(clanConfig)
 				.loggedInName(read.getPlayerName())
-				.showClanRanking(bot.showsClanRanking());
+				.showClanRanking(bot.showsClanRanking())
+				.rankUpProgress(rankUpRequests.progressOf(read.getAccountHash(), rankOf(shown)));
 			bot.offTheGameAndSwingThreads(() -> buildTheView(sources, read, request));
 		}
 		catch (RuntimeException failure)

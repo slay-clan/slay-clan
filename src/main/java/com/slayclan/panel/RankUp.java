@@ -12,9 +12,14 @@ import lombok.Value;
  * on. The next rank's extra requirement comes from the bot, in the clan sheet's own words.
  */
 @Value
-@Builder
+@Builder(toBuilder = true)
 public class RankUp
 {
+	public enum Progress
+	{
+		ASK, SENDING, WAITING
+	}
+
 	private static final String ASK_STAFF = "Ask staff for a rank up";
 	private static final String UNNAMED_REQUIREMENT = "The next rank has a requirement you do not meet yet";
 
@@ -31,6 +36,9 @@ public class RankUp
 	/** The bot's own line about the member's progress on the requirement; empty for none. */
 	@Builder.Default
 	String stats = "";
+	/** Where the member's own request is, so the box can show it instead of the button. */
+	@Builder.Default
+	Progress progress = Progress.ASK;
 	/** Null when the member is not ready. */
 	String buttonLabel;
 	/** The rank up channel to open when the bot cannot take the request; null when the clan config has no link. */
@@ -38,6 +46,11 @@ public class RankUp
 	/** Where to ask, for the chat when the bot cannot take the request and there is no link to open. */
 	@Builder.Default
 	String fallbackLine = "";
+
+	RankUp withProgress(Progress progress)
+	{
+		return toBuilder().progress(progress).build();
+	}
 
 	/** Empty for a rank without a next rank reached by points. */
 	public static Optional<RankUp> of(MemberPanel panel, PanelSettings settings)

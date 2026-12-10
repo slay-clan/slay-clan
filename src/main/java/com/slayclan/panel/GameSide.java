@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongConsumer;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
@@ -54,6 +55,11 @@ public class GameSide
 	boolean isLoggedIn()
 	{
 		return client.getGameState() == GameState.LOGGED_IN;
+	}
+
+	void withAccountHash(LongConsumer receiver)
+	{
+		clientThread.invoke(() -> receiver.accept(client.getAccountHash()));
 	}
 
 	void onClientThread(Runnable work)
