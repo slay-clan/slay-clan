@@ -38,6 +38,15 @@ public class MeTabRankUpButtonTest
 		assertEquals(Optional.empty(), button(tab, BUTTON));
 	}
 
+	@Test
+	public void aMemberWithThePointsWhoMissesTheWiseOldManRequirementHasNoButtonToAskForARankUp()
+	{
+		String notMet = "{\"line\":\"You have 91 EHB and 250 EHP, still 59 EHB or 200 EHP to go\",\"met\":false}";
+		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, notMet, true)));
+
+		assertEquals(Optional.empty(), button(tab, BUTTON));
+	}
+
 	private static Optional<AbstractButton> button(Container container, String text)
 	{
 		return withEverythingInside(container)

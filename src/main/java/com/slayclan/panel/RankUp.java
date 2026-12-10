@@ -16,9 +16,13 @@ import lombok.Value;
 public class RankUp
 {
 	private static final String ASK_STAFF = "Ask staff for a rank up";
+	private static final String UNNAMED_REQUIREMENT = "The next rank has a requirement you do not meet yet";
 
 	boolean ready;
-	/** The extra requirement and where to ask, for under the bar while the points are not reached; empty for none. */
+	/**
+	 * The extra requirement and where to ask, for under the bar while the points are not reached or while they are
+	 * but the bot says the requirement is not met; empty for none.
+	 */
 	@Builder.Default
 	String barNote = "";
 	/** For the ready box once the points are reached: the requirement to meet before asking; empty for none. */
@@ -45,7 +49,7 @@ public class RankUp
 	{
 		String channel = PanelText.trimmed(settings.getRankUpChannel());
 		String requirement = PanelText.trimmed(next.getNote());
-		String note = requirement(requirement, channel);
+		String note = requirement(requirementOrUnnamed(requirement, RankBar.missesTheRequirement(next)), channel);
 		String stats = note.isEmpty() ? "" : progressLine(next.getWiseOldMan());
 		if (!ready)
 		{
@@ -58,6 +62,17 @@ public class RankUp
 	private static String progressLine(MemberPanel.WiseOldMan progress)
 	{
 		return progress == null ? "" : PanelText.trimmed(progress.getLine());
+	}
+
+	// Without this a member with the points but no button would not be told why
+	private static String requirementOrUnnamed(String requirement, boolean missed)
+	{
+		return isMissedButUnnamed(requirement, missed) ? UNNAMED_REQUIREMENT : requirement;
+	}
+
+	private static boolean isMissedButUnnamed(String requirement, boolean missed)
+	{
+		return missed && requirement.isEmpty();
 	}
 
 	private static String readyRequirement(String note)
