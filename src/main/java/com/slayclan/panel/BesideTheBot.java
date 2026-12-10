@@ -31,7 +31,7 @@ public class BesideTheBot
 	public static class Ask
 	{
 		String segment;
-		Consumer<Request.Builder> method;
+		Consumer<Request.Builder> verbAndBody;
 		/** Names the request in the debug log, such as "the rank-up request". */
 		String what;
 	}
@@ -99,7 +99,7 @@ public class BesideTheBot
 		try
 		{
 			Request.Builder request = new Request.Builder().url(url.get()).header("Authorization", "Bearer " + target.getToken());
-			ask.getMethod().accept(request);
+			ask.getVerbAndBody().accept(request);
 			return Optional.of(request.build());
 		}
 		catch (IllegalArgumentException headerRefused)
