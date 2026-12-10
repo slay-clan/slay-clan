@@ -3,6 +3,7 @@ package com.slayclan.panel;
 import com.slayclan.config.PanelSettings;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
@@ -64,6 +65,6 @@ public class RankUpRequestTest
 	private static RankUp readyWith(String channel, String url)
 	{
 		MemberPanel reached = PanelJson.withRankUp("", null, true);
-		return RankUp.of(reached, new PanelSettings("Manual", List.of("unique", "none"), channel, url)).orElseThrow();
+		return RankUp.of(reached, new PanelSettings("Manual", List.of("unique", "none"), channel, url, Map.of())).orElseThrow();
 	}
 }

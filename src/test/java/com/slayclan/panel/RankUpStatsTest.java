@@ -2,12 +2,13 @@ package com.slayclan.panel;
 
 import com.slayclan.config.PanelSettings;
 import java.util.List;
+import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 public class RankUpStatsTest
 {
-	private static final PanelSettings SETTINGS = new PanelSettings("Manual", List.of("unique", "none"), "#request-to-rankup", "https://discord.com/channels/1/2");
+	private static final PanelSettings SETTINGS = new PanelSettings("Manual", List.of("unique", "none"), "#request-to-rankup", "https://discord.com/channels/1/2", Map.of());
 
 	@Test
 	public void theLineTheBotSendsAboutTheMembersProgressIsShownAsWritten()

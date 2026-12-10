@@ -1,6 +1,7 @@
 package com.slayclan.panel;
 
 import com.slayclan.config.ClanRankDefinition;
+import com.slayclan.config.PanelSettings;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -13,32 +14,50 @@ import okhttp3.HttpUrl;
 
 /**
  * Turns the bot's event list into the boxes of the Events tab. Which events run, their titles, standings,
- * minimums and links all come from the bot; the picture comes from the clan rank named after the event kind.
+ * minimums and links all come from the bot; the picture comes from the clan config's picture for the event kind,
+ * or else from the clan rank named after the kind.
  */
 public final class EventCards
 {
 	private static final String TEAM_TYPE = "team";
 	private static final String WISE_OLD_MAN = "Wise Old Man";
 	private static final String WISE_OLD_MAN_SITE = "wiseoldman.net";
+	private static final String STANDINGS_LOADING = "Standings are loading";
+	private static final String STANDINGS_NOT_FETCHED = "Standings could not be fetched";
 
 	private final MemberPanel panel;
 	private final List<ClanRankDefinition> ranks;
-	private final List<String> oneOffKinds;
+	private final PanelSettings settings;
 	private final Instant now;
+	private final boolean botReached;
 
-	private EventCards(MemberPanel panel, List<ClanRankDefinition> ranks, List<String> oneOffKinds, Instant now)
+	private EventCards(PanelSources sources, List<ClanRankDefinition> ranks, PanelSettings settings)
 	{
-		this.panel = panel;
+		this.panel = sources.getMember();
 		this.ranks = ranks;
-		this.oneOffKinds = oneOffKinds;
-		this.now = now;
+		this.settings = settings;
+		this.now = sources.getNow();
+		this.botReached = sources.isBotReached();
 	}
 
-	/** @param oneOffKinds the bot's kinds for competitions that are no recurring event, from the clan config; those go by their own title */
-	public static List<EventCard> of(MemberPanel panel, List<ClanRankDefinition> ranks, List<String> oneOffKinds, Instant now)
+	public static List<EventCard> of(PanelSources sources, List<ClanRankDefinition> ranks, PanelSettings settings)
 	{
-		EventCards cards = new EventCards(panel, ranks, oneOffKinds, now);
-		return panel.getEvents().stream().map(cards::card).collect(Collectors.toList());
+		EventCards cards = new EventCards(sources, ranks, settings);
+		return cards.panel.getEvents().stream()
+			.filter(event -> !cards.isTakenByARunningEvent(event))
+			.map(cards::card)
+			.collect(Collectors.toList());
+	}
+
+	// Staff can give an event titled "BOTW - Obor" another kind, and the bot then still lists "No active BOTW" beside it
+	private boolean isTakenByARunningEvent(PanelEvent event)
+	{
+		return !event.isRunning() && panel.getEvents().stream().filter(PanelEvent::isRunning).anyMatch(running -> runsAs(running, kindOf(event)));
+	}
+
+	private static boolean runsAs(PanelEvent running, String kind)
+	{
+		return kind.equalsIgnoreCase(kindOf(running)) || Initialism.of(kind).takenOutOf(Words.in(PanelText.trimmed(running.getTitle()))).isPresent();
 	}
 
 	private EventCard card(PanelEvent event)
@@ -72,7 +91,7 @@ public final class EventCards
 			.rows(loaded ? EventStandings.of(event, panel) : List.of())
 			.minimum(showsTheMembersOwnGain(event) ? minimum(event) : null)
 			.dropBonus(dropBonus(event))
-			.note(loaded ? "" : "Standings are loading")
+			.note(standingsNote(event))
 			.links(links(event))
 			.build();
 	}
@@ -93,16 +112,37 @@ public final class EventCards
 		return event.isResultsLoaded() && !isTeamEvent(event);
 	}
 
-	private boolean hasALabel(PanelEvent event)
+	private String standingsNote(PanelEvent event)
 	{
-		return !kindOf(event).isEmpty() && oneOffKinds.stream().noneMatch(kindOf(event)::equalsIgnoreCase);
+		if (event.isResultsLoaded())
+		{
+			return "";
+		}
+		return standingsCouldNotBeFetched(event) ? STANDINGS_NOT_FETCHED : STANDINGS_LOADING;
 	}
 
+	// While the bot cannot be reached, the standings it had not loaded yet will not arrive either
+	private boolean standingsCouldNotBeFetched(PanelEvent event)
+	{
+		return !botReached || event.isResultsFailed();
+	}
+
+	private boolean hasALabel(PanelEvent event)
+	{
+		return !kindOf(event).isEmpty() && settings.getOneOffEventKinds().stream().noneMatch(kindOf(event)::equalsIgnoreCase);
+	}
+
+	/** Null when neither the clan config nor a clan rank gives the kind a picture, so the panel draws its own sign. */
 	private String iconTitle(PanelEvent event)
 	{
-		Initialism kind = Initialism.of(kindOf(event));
+		return settings.eventIconOf(kindOf(event)).orElseGet(() -> rankPictureNamedAfter(kindOf(event)));
+	}
+
+	private String rankPictureNamedAfter(String kind)
+	{
+		Initialism letters = Initialism.of(kind);
 		return ranks.stream()
-			.filter(rank -> kind.isSpelledBy(Words.in(rank.getName())))
+			.filter(rank -> letters.isSpelledBy(Words.in(rank.getName())))
 			.map(ClanRankDefinition::getIcon)
 			.filter(Objects::nonNull)
 			.findFirst()

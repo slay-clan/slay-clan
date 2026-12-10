@@ -11,6 +11,7 @@ import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.font.FontRenderContext;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -194,7 +195,11 @@ final class PanelParts
 
 	static JButton chip(String text, ChipLook look, Runnable onClick)
 	{
-		Filled filled = new Filled(new Rounding(look.getFill(), look.getOutline(), CHIP_CORNER));
+		return chipLike(new Filled(new Rounding(look.getFill(), look.getOutline(), CHIP_CORNER)), text, look, onClick);
+	}
+
+	private static JButton chipLike(Filled filled, String text, ChipLook look, Runnable onClick)
+	{
 		filled.setText(text);
 		JButton chip = plain(filled, look.getText(), onClick);
 		// Chips are rebuilt with every answer, and a focused one that disappears made the list jump
@@ -207,7 +212,7 @@ final class PanelParts
 	/** A chip that opens a page in the member's browser, marked with the design's arrow. */
 	static JButton linkChip(String text, ChipLook look, Runnable onClick)
 	{
-		JButton link = chip(text, look, onClick);
+		JButton link = chipLike(new WholeLabelChip(new Rounding(look.getFill(), look.getOutline(), CHIP_CORNER)), text, look, onClick);
 		link.setFont(bodyFont().deriveFont(LINK_FONT_SIZE));
 		link.setBorder(new EmptyBorder(3, LINK_SIDE_PADDING, 3, LINK_SIDE_PADDING));
 		link.setIcon(PanelIcons.opensInBrowser(look.getText()));
@@ -334,6 +339,36 @@ final class PanelParts
 		{
 			rounding.paint(graphics, this);
 			super.paintComponent(graphics);
+		}
+	}
+
+	/**
+	 * Swing sizes a button by its label measured in whole pixels, while the panel draws the label smoothed and
+	 * Windows display scaling can draw it wider still, which cut "Wise Old Man" to "Wise Old M...".
+	 */
+	private static class WholeLabelChip extends Filled
+	{
+		private static final int SCALING_ROOM = 2;
+		private static final FontRenderContext SMOOTH_TEXT = new FontRenderContext(null, true, true);
+
+		WholeLabelChip(Rounding rounding)
+		{
+			super(rounding);
+		}
+
+		@Override
+		public Dimension getPreferredSize()
+		{
+			Dimension size = super.getPreferredSize();
+			return new Dimension(Math.max(size.width, widthOfWholeLabel()), size.height);
+		}
+
+		private int widthOfWholeLabel()
+		{
+			Insets insets = getInsets();
+			int sign = getIcon() == null ? 0 : getIcon().getIconWidth() + getIconTextGap();
+			int text = (int) Math.ceil(getFont().getStringBounds(getText(), SMOOTH_TEXT).getWidth());
+			return insets.left + sign + text + SCALING_ROOM + insets.right;
 		}
 	}
 
