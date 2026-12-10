@@ -560,7 +560,6 @@ public class SidePanelTest
 		NavigationButton button = started();
 
 		open(button);
-		press(button, "Posts");
 
 		assertTrue(texts(button).contains("retry 2 min"));
 	}
@@ -571,7 +570,6 @@ public class SidePanelTest
 		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(keptDrop()));
 		NavigationButton button = started();
 		open(button);
-		press(button, "Posts");
 
 		clock.addAndGet(60_000);
 		untilRetry.set(60);
@@ -587,8 +585,7 @@ public class SidePanelTest
 		untilRetry.set(5);
 		NavigationButton button = started();
 		open(button);
-		press(button, "Posts");
-		assertTrue(texts(button).contains("Waiting in the plugin"));
+		assertTrue(texts(button).contains("retry 1 min"));
 
 		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of());
 		clock.addAndGet(6_000);
@@ -596,7 +593,87 @@ public class SidePanelTest
 		retryRoundsFinished.incrementAndGet();
 		tick();
 
-		assertFalse(texts(button).contains("Waiting in the plugin"));
+		assertFalse(texts(button).stream().anyMatch(text -> text != null && text.startsWith("retry")));
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void aPostTheBotTookWhileThePanelIsOpenBringsNumbersReadFromTheSheetJustNow() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		clock.addAndGet(RefreshGate.OPEN_PANEL_INTERVAL_MILLIS + 5_000);
+
+		postRecorded();
+		tick();
+
+		verify(panelClient, times(1)).fetchFresh(any());
+	}
+
+	@Test
+	public void aPostTheBotTookRightAfterAnAnswerIsFetchedOnceTheWaitSinceThatAnswerHasPassed() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		clock.addAndGet(5_000);
+
+		postRecorded();
+		tick();
+		verify(panelClient, never()).fetchFresh(any());
+
+		clock.addAndGet(RefreshGate.OPEN_PANEL_INTERVAL_MILLIS - 5_000);
+		tick();
+		tick();
+
+		verify(panelClient, times(1)).fetchFresh(any());
+	}
+
+	@Test
+	public void aPostTheBotTookWhileTheBotIsStillAnsweringIsFetchedOnceThatAnswerHasArrivedAndTheWaitHasPassed() throws Exception
+	{
+		CompletableFuture<PanelFetch> stillAnswering = new CompletableFuture<>();
+		NavigationButton button = started();
+		open(button);
+		when(panelClient.fetch(any())).thenReturn(stillAnswering);
+		clock.addAndGet(60_000);
+		tick();
+
+		postRecorded();
+		stillAnswering.complete(PanelFetch.loaded(PanelJson.member()));
+		settle();
+		clock.addAndGet(RefreshGate.OPEN_PANEL_INTERVAL_MILLIS);
+		tick();
+
+		verify(panelClient, times(1)).fetchFresh(any());
+	}
+
+	@Test
+	public void aPostTheBotTookWhileThePanelIsClosedIsFetchedWhenThePanelOpens() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		clock.addAndGet(RefreshGate.OPEN_PANEL_INTERVAL_MILLIS + 5_000);
+
+		postRecorded();
+		tick();
+		verify(panelClient, never()).fetchFresh(any());
+
+		open(button);
+
+		verify(panelClient, times(1)).fetchFresh(any());
+	}
+
+	@Test
+	public void withoutAPostTheBotTookTheOpenPanelWaitsTheFullMinuteBeforeAskingAgain() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		clock.addAndGet(20_000);
+
+		tick();
+
+		verify(panelClient, never()).fetchFresh(any());
 		verify(panelClient, times(1)).fetch(any());
 	}
 
@@ -607,7 +684,6 @@ public class SidePanelTest
 		untilRetry.set(5);
 		NavigationButton button = started();
 		open(button);
-		press(button, "Posts");
 
 		clock.addAndGet(6_000);
 		untilRetry.set(599);
@@ -744,6 +820,12 @@ public class SidePanelTest
 	private static void close(NavigationButton button) throws Exception
 	{
 		SwingUtilities.invokeAndWait(() -> button.getPanel().onDeactivate());
+	}
+
+	private void postRecorded() throws Exception
+	{
+		sidePanel.postRecorded();
+		settle();
 	}
 
 	private void tick() throws Exception

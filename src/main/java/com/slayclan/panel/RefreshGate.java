@@ -9,6 +9,7 @@ public class RefreshGate
 
 	private final LongSupplier clockMillis;
 	private Long askedAt;
+	private Long answeredAt;
 
 	public RefreshGate(LongSupplier clockMillis)
 	{
@@ -18,7 +19,12 @@ public class RefreshGate
 	/** Whether opening the panel, or keeping it open, should ask the bot. */
 	public boolean due()
 	{
-		return askedAt == null || clockMillis.getAsLong() - askedAt >= OPEN_PANEL_INTERVAL_MILLIS;
+		return askedAt == null || passedSince(askedAt);
+	}
+
+	public boolean answerWaitPassed()
+	{
+		return answeredAt == null || passedSince(answeredAt);
 	}
 
 	public int secondsUntilNextAsk()
@@ -36,8 +42,19 @@ public class RefreshGate
 		askedAt = clockMillis.getAsLong();
 	}
 
+	public void answered()
+	{
+		answeredAt = clockMillis.getAsLong();
+	}
+
 	public void reset()
 	{
 		askedAt = null;
+		answeredAt = null;
+	}
+
+	private boolean passedSince(long moment)
+	{
+		return clockMillis.getAsLong() - moment >= OPEN_PANEL_INTERVAL_MILLIS;
 	}
 }
