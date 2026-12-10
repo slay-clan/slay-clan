@@ -1,0 +1,19 @@
+package com.slayclan.panel;
+
+final class NoPanelActions
+{
+	private NoPanelActions()
+	{
+	}
+
+	static PanelActions none()
+	{
+		return PanelActions.builder()
+			.opened(() -> { })
+			.closed(() -> { })
+			.openLink(url -> { })
+			.hidesDoneTasks(() -> false)
+			.rememberHidesDoneTasks(hides -> { })
+			.build();
+	}
+}

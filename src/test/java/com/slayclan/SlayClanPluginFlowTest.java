@@ -19,6 +19,8 @@ import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.PluginVersion;
+import com.slayclan.panel.RetryRounds;
+import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
 import java.time.Instant;
@@ -138,6 +140,8 @@ public class SlayClanPluginFlowTest
 	private PendingPostStore pendingPostStore;
 	@Mock
 	private KeptScreenshots keptScreenshots;
+	@Mock
+	private SidePanel sidePanel;
 	@Mock
 	private PluginManager pluginManager;
 	@Mock
@@ -427,6 +431,26 @@ public class SlayClanPluginFlowTest
 		ticks(16);
 
 		verify(botClient, times(2)).send(eq(TARGET), resendOf(pending.getPayload()), (byte[]) any());
+	}
+
+	@Test
+	public void theSidePanelIsToldARetryRoundIsOverOnlyOnceItsKeptPostsHaveBeenSent()
+	{
+		tasks();
+		PendingPost pending = new PendingPost(Instant.now().toString(), payload("Old post"));
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(pending));
+		CompletableFuture<BotReply> reply = new CompletableFuture<>();
+		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(reply);
+		ArgumentCaptor<RetryRounds> rounds = ArgumentCaptor.forClass(RetryRounds.class);
+		verify(sidePanel).startUp(rounds.capture());
+
+		login();
+		ticks(16);
+		long finishedWhileSending = rounds.getValue().finished();
+		reply.complete(BotReply.undelivered(null));
+
+		assertEquals(0, finishedWhileSending);
+		assertEquals(1, rounds.getValue().finished());
 	}
 
 	@Test

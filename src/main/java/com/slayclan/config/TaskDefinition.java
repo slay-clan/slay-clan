@@ -23,6 +23,11 @@ public class TaskDefinition
 	private long valuePerPoint;
 	private boolean includeStackable;
 	private boolean once;
+	/**
+	 * Whether the clan wrote "once" at all. A task the plugin only lists has no trigger to tell one-time from
+	 * repeatable, so there the written word decides. Set by the parser, never read from the config.
+	 */
+	private transient boolean onceWritten;
 	private boolean clanOnly;
 	private List<String> items;
 	private int required;

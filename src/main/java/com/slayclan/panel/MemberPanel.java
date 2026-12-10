@@ -1,0 +1,92 @@
+package com.slayclan.panel;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import lombok.Data;
+
+/**
+ * The member's own numbers as the clan bot answers them on /api/v1/me. Field names are the bot's contract. Every
+ * field may be missing in an answer from an older bot, so the lists are never null once {@link #withoutGaps()}
+ * has run, and texts are read through {@link PanelText#trimmed(String)} where they are shown.
+ */
+@Data
+public class MemberPanel
+{
+	private String rsn;
+	private List<String> alts;
+	private String rank;
+	private Points points;
+	private NextRank nextRank;
+	private List<DoneTask> doneTasks;
+	private List<WaitingPost> waitingForStaff;
+	private List<PanelEvent> events;
+
+	@Data
+	public static class Points
+	{
+		private double total;
+		private List<Category> categories;
+	}
+
+	@Data
+	public static class Category
+	{
+		private String name;
+		private double points;
+	}
+
+	@Data
+	public static class NextRank
+	{
+		private String name;
+		private double points;
+		private double pointsToGo;
+		/** Where the member's current rank starts, 0 for a rank without points; null from a bot that does not say. */
+		private Double currentRankPoints;
+		/** What the next rank asks for besides points, in the clan sheet's own words; empty or missing for none. */
+		private String note;
+	}
+
+	@Data
+	public static class DoneTask
+	{
+		private String tier;
+		private String task;
+		private Integer count;
+
+		/** The bot only lists a task it approved, so one without a count was done once. */
+		int timesApproved()
+		{
+			return count == null ? 1 : count;
+		}
+	}
+
+	@Data
+	public static class WaitingPost
+	{
+		private String kind;
+		private String title;
+	}
+
+	MemberPanel withoutGaps()
+	{
+		rsn = PanelText.trimmed(rsn);
+		rank = PanelText.trimmed(rank);
+		alts = present(alts);
+		doneTasks = present(doneTasks);
+		waitingForStaff = present(waitingForStaff);
+		events = present(events);
+		if (points == null)
+		{
+			points = new Points();
+		}
+		points.setCategories(present(points.getCategories()));
+		return this;
+	}
+
+	static <T> List<T> present(List<T> list)
+	{
+		return list == null ? List.of() : list.stream().filter(Objects::nonNull).collect(Collectors.toUnmodifiableList());
+	}
+}

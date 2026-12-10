@@ -1,0 +1,569 @@
+package com.slayclan.panel;
+
+import com.slayclan.SlayClanConfig;
+import com.slayclan.config.RemoteConfig;
+import java.awt.image.BufferedImage;
+import java.time.Instant;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
+import javax.inject.Inject;
+import javax.inject.Singleton;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.GameState;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.ProfileChanged;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.util.ImageUtil;
+import net.runelite.client.util.LinkBrowser;
+
+/**
+ * Puts the Slay Clan panel in the sidebar and keeps it current. The bot is asked only while the panel is open,
+ * the member is logged in and posting is set up, and never from the client thread: the request runs on OkHttp's
+ * threads, the game is read on the client thread, the kept posts on the executor, and the drawing on the Swing
+ * thread, which also owns every field here except the volatile ones.
+ */
+@Slf4j
+@Singleton
+public class SidePanel
+{
+	private static final String HEADER_ICON = "header.png";
+	private static final int SIDEBAR_ICON_SIZE = 18;
+	private static final int SIDEBAR_PRIORITY = 7;
+	private static final int TICK_MILLIS = 1_000;
+	private static final long POSTS_REDRAW_MILLIS = 60_000;
+	private static final Set<String> KEYS_THAT_CHANGE_WHO_IS_ASKED = Set.of(
+		SlayClanConfig.ENABLED_KEY, SlayClanConfig.BOT_URL_KEY, SlayClanConfig.CLAN_TOKEN_KEY);
+	private static final RetryRounds NO_RETRY_ROUNDS = new RetryRounds()
+	{
+		@Override
+		public long secondsUntilNext()
+		{
+			return -1;
+		}
+
+		@Override
+		public long finished()
+		{
+			return 0;
+		}
+	};
+
+	private final GameSide game;
+	private final BotSide bot;
+	private final ClientToolbar clientToolbar;
+	private final EventBus eventBus;
+	private final RankIcons icons;
+	private final RefreshGate gate;
+	private final LongSupplier clockMillis;
+	private final Timer ticker = new Timer(TICK_MILLIS, event -> tick());
+
+	private volatile RetryRounds retryRounds = NO_RETRY_ROUNDS;
+	private volatile boolean loggedIn;
+	// Right after login the game has no local player yet, so what was drawn then lacks the account
+	private volatile boolean redrawOnceThePlayerIsNamed;
+	private boolean started;
+	private SlayClanPanel panel;
+	private NavigationButton navigationButton;
+	private boolean open;
+	private boolean asking;
+	private CompletableFuture<PanelFetch> onItsWay;
+	private boolean numbersDrawn;
+	private long drawnAtMillis;
+	private long retryRoundsFinishedWhenDrawn;
+	// Raised whenever the answers so far stop applying, so one still on its way is dropped
+	private int generation;
+	private int drawing;
+	private PanelFetch latest;
+	private MemberPanel numbers;
+	// Null while the panel shows no numbers. An equal view is not drawn again, which would drop focus, tooltips and clicks
+	private PanelView shownView;
+	private PanelNotice.Drawing lastDrawing = PanelNotice.Drawing.WHOLE;
+
+	@Inject
+	public SidePanel(GameSide game, BotSide bot, ClientToolbar clientToolbar, EventBus eventBus)
+	{
+		this(game, bot, clientToolbar, eventBus, System::currentTimeMillis);
+	}
+
+	SidePanel(GameSide game, BotSide bot, ClientToolbar clientToolbar, EventBus eventBus, LongSupplier clockMillis)
+	{
+		this.game = game;
+		this.bot = bot;
+		this.clientToolbar = clientToolbar;
+		this.eventBus = eventBus;
+		this.icons = game.rankIcons();
+		this.gate = new RefreshGate(clockMillis);
+		this.clockMillis = clockMillis;
+	}
+
+	public void startUp(RetryRounds retryRounds)
+	{
+		this.retryRounds = retryRounds;
+		loggedIn = game.isLoggedIn();
+		eventBus.register(this);
+		SwingUtilities.invokeLater(() ->
+		{
+			started = true;
+			followTheShowSetting();
+		});
+	}
+
+	public void shutDown()
+	{
+		eventBus.unregister(this);
+		SwingUtilities.invokeLater(() ->
+		{
+			started = false;
+			removeFromSidebar();
+		});
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		boolean wasLoggedIn = loggedIn;
+		if (event.getGameState() == GameState.LOGGED_IN)
+		{
+			loggedIn = true;
+		}
+		else if (event.getGameState() == GameState.LOGIN_SCREEN)
+		{
+			loggedIn = false;
+		}
+		if (loggedIn != wasLoggedIn)
+		{
+			SwingUtilities.invokeLater(this::askIfDueOrDraw);
+		}
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick tick)
+	{
+		if (thePlayerGotItsName())
+		{
+			redrawOnceThePlayerIsNamed = false;
+			SwingUtilities.invokeLater(this::draw);
+		}
+	}
+
+	private boolean thePlayerGotItsName()
+	{
+		return redrawOnceThePlayerIsNamed && game.hasANamedPlayer();
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (!SlayClanConfig.GROUP.equals(event.getGroup()))
+		{
+			return;
+		}
+		if (SlayClanConfig.SHOW_SIDE_PANEL_KEY.equals(event.getKey()))
+		{
+			SwingUtilities.invokeLater(this::followTheShowSetting);
+		}
+		else if (KEYS_THAT_CHANGE_WHO_IS_ASKED.contains(event.getKey()))
+		{
+			SwingUtilities.invokeLater(this::startOverWithTheNewSettings);
+		}
+	}
+
+	/** Another profile has its own token, so nothing asked or answered for the old one may be shown. */
+	@Subscribe
+	public void onProfileChanged(ProfileChanged event)
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			followTheShowSetting();
+			startOverWithTheNewSettings();
+		});
+	}
+
+	private void followTheShowSetting()
+	{
+		if (!started)
+		{
+			return;
+		}
+		if (bot.wantsThePanelShown())
+		{
+			addToSidebar();
+		}
+		else
+		{
+			removeFromSidebar();
+		}
+	}
+
+	private void addToSidebar()
+	{
+		if (panel != null)
+		{
+			return;
+		}
+		BufferedImage icon = ImageUtil.loadImageResource(SidePanel.class, HEADER_ICON);
+		panel = new SlayClanPanel(icon, PanelActions.builder()
+			.opened(this::opened)
+			.closed(this::closed)
+			.openLink(LinkBrowser::browse)
+			.hidesDoneTasks(bot::hidesDoneTasks)
+			.rememberHidesDoneTasks(game::rememberHidesDoneTasks)
+			.build());
+		navigationButton = NavigationButton.builder()
+			.tooltip("Slay Clan")
+			.icon(sidebarIcon(icon))
+			.priority(SIDEBAR_PRIORITY)
+			.panel(panel)
+			.build();
+		clientToolbar.addNavigation(navigationButton);
+		draw();
+	}
+
+	private void removeFromSidebar()
+	{
+		ticker.stop();
+		if (navigationButton != null)
+		{
+			clientToolbar.removeNavigation(navigationButton);
+		}
+		navigationButton = null;
+		panel = null;
+		shownView = null;
+		open = false;
+		forgetAnswers();
+		icons.clear();
+	}
+
+	private static BufferedImage sidebarIcon(BufferedImage icon)
+	{
+		int width = PanelIcons.widthAtHeight(icon, SIDEBAR_ICON_SIZE);
+		return ImageUtil.resizeCanvas(ImageUtil.resizeImage(icon, width, SIDEBAR_ICON_SIZE), SIDEBAR_ICON_SIZE, SIDEBAR_ICON_SIZE);
+	}
+
+	private void opened()
+	{
+		open = true;
+		ticker.start();
+		askIfDueOrDraw();
+	}
+
+	private void closed()
+	{
+		open = false;
+		ticker.stop();
+	}
+
+	void tick()
+	{
+		if (panel == null)
+		{
+			return;
+		}
+		showUpdateStatus();
+		if (dueWhileOpen())
+		{
+			ask();
+		}
+		else if (shownPostsMayBeOutdated())
+		{
+			draw();
+		}
+	}
+
+	// The retry time and the kept posts are only read when the panel is drawn
+	private boolean shownPostsMayBeOutdated()
+	{
+		return open && numbersDrawn && keptPostsMayHaveChanged();
+	}
+
+	private boolean keptPostsMayHaveChanged()
+	{
+		return aMinuteHasPassedSinceTheDrawing() || aRetryRoundHasFinishedSinceTheDrawing();
+	}
+
+	private boolean aRetryRoundHasFinishedSinceTheDrawing()
+	{
+		return retryRounds.finished() != retryRoundsFinishedWhenDrawn;
+	}
+
+	private boolean aMinuteHasPassedSinceTheDrawing()
+	{
+		return clockMillis.getAsLong() - drawnAtMillis >= POSTS_REDRAW_MILLIS;
+	}
+
+	private boolean dueWhileOpen()
+	{
+		return open && !asking && gate.due() && setup().mayAskTheBot();
+	}
+
+	private void askIfDueOrDraw()
+	{
+		if (shouldAskOnShow())
+		{
+			ask();
+		}
+		else
+		{
+			draw();
+		}
+	}
+
+	private boolean shouldAskOnShow()
+	{
+		return open && gate.due();
+	}
+
+	private void startOverWithTheNewSettings()
+	{
+		forgetAnswers();
+		askIfDueOrDraw();
+	}
+
+	// The gate goes with the answers: with nothing to show, waiting out the minute would only show "Loading"
+	private void forgetAnswers()
+	{
+		generation++;
+		if (onItsWay != null)
+		{
+			onItsWay.cancel(false);
+			onItsWay = null;
+		}
+		asking = false;
+		latest = null;
+		numbers = null;
+		lastDrawing = PanelNotice.Drawing.WHOLE;
+		gate.reset();
+	}
+
+	private void ask()
+	{
+		ask(bot::ask);
+	}
+
+	private void ask(Supplier<CompletableFuture<PanelFetch>> question)
+	{
+		if (canAskNow())
+		{
+			int asked = generation;
+			CompletableFuture<PanelFetch> answer = question.get();
+			asking = true;
+			onItsWay = answer;
+			gate.asked();
+			answer.thenAccept(fetch -> SwingUtilities.invokeLater(() -> answered(fetch, asked)));
+		}
+		showWhatIsKnownWhileWaiting();
+	}
+
+	// The answer draws the numbers anew, so numbers already on the panel are left alone until then
+	private void showWhatIsKnownWhileWaiting()
+	{
+		if (shownView == null)
+		{
+			draw();
+		}
+		else
+		{
+			showNotice();
+		}
+	}
+
+	private boolean canAskNow()
+	{
+		return panel != null && !asking && setup().mayAskTheBot();
+	}
+
+	private void answered(PanelFetch fetch, int asked)
+	{
+		if (asked != generation)
+		{
+			return;
+		}
+		asking = false;
+		onItsWay = null;
+		latest = fetch;
+		if (fetch.getOutcome() == PanelFetch.Outcome.LOADED)
+		{
+			numbers = fetch.getPanel();
+		}
+		else if (fetch.getOutcome() != PanelFetch.Outcome.UNAVAILABLE)
+		{
+			numbers = null;
+		}
+		log.debug("Side panel answer from the clan bot: {}", fetch.getOutcome());
+		draw();
+	}
+
+	private PanelSetup setup()
+	{
+		return bot.setup(loggedIn);
+	}
+
+	private void draw()
+	{
+		if (panel == null)
+		{
+			return;
+		}
+		showNotice();
+		if (!numbersDrawn)
+		{
+			return;
+		}
+		int request = ++drawing;
+		drawnAtMillis = clockMillis.getAsLong();
+		retryRoundsFinishedWhenDrawn = retryRounds.finished();
+		MemberPanel shown = numbers;
+		game.onClientThread(() -> readTheGameThenBuild(shown, request));
+	}
+
+	private void showNotice()
+	{
+		showUpdateStatus();
+		PanelNotice notice = PanelNotice.of(setup(), latest, numbers != null).after(lastDrawing);
+		panel.showNotice(notice.getText());
+		numbersDrawn = notice.isNumbersShown();
+		if (!numbersDrawn)
+		{
+			drawing++;
+			shownView = null;
+			panel.hideNumbers();
+		}
+	}
+
+	private void readTheGameThenBuild(MemberPanel shown, int request)
+	{
+		try
+		{
+			RemoteConfig clanConfig = bot.clanConfig();
+			GameRead read = game.read(clanConfig);
+			redrawOnceThePlayerIsNamed |= !read.isOfANamedPlayer();
+			PanelSources.PanelSourcesBuilder sources = PanelSources.builder()
+				.member(shown)
+				.clanConfig(clanConfig)
+				.loggedInName(read.getPlayerName());
+			bot.offTheGameAndSwingThreads(() -> buildTheView(sources, read, request));
+		}
+		catch (RuntimeException failure)
+		{
+			giveUpDrawing(request, failure);
+		}
+	}
+
+	private void buildTheView(PanelSources.PanelSourcesBuilder sources, GameRead read, int request)
+	{
+		try
+		{
+			sources.game(progressWithStoredBests(read)).secondsUntilRetry(untilTheNextRetry()).now(Instant.now());
+			addKeptPosts(sources, read);
+			PanelView view = PanelView.of(sources.build());
+			SwingUtilities.invokeLater(() -> show(view, request));
+		}
+		catch (RuntimeException failure)
+		{
+			giveUpDrawing(request, failure);
+		}
+	}
+
+	private void addKeptPosts(PanelSources.PanelSourcesBuilder sources, GameRead read)
+	{
+		try
+		{
+			sources.keptPosts(bot.keptPosts(read));
+		}
+		catch (RuntimeException failure)
+		{
+			log.debug("The side panel could not read the kept posts", failure);
+			sources.keptPostsRead(false);
+		}
+	}
+
+	private GameProgress progressWithStoredBests(GameRead read)
+	{
+		if (!read.carriesMainGameProgress())
+		{
+			return read.getProgress();
+		}
+		return read.getProgress().withBests(game.storedBests());
+	}
+
+	private void giveUpDrawing(int request, RuntimeException failure)
+	{
+		log.debug("The side panel could not draw the bot's answer", failure);
+		SwingUtilities.invokeLater(() -> drawn(PanelNotice.Drawing.FAILED, request));
+	}
+
+	// What was on the panel stays, and nothing is drawn from here, so a drawing that keeps failing cannot loop
+	private void drawn(PanelNotice.Drawing outcome, int request)
+	{
+		if (isOutdated(request))
+		{
+			return;
+		}
+		lastDrawing = outcome;
+		showNotice();
+	}
+
+	private void show(PanelView view, int request)
+	{
+		if (isOutdated(request))
+		{
+			return;
+		}
+		drawn(view.isComplete() ? PanelNotice.Drawing.WHOLE : PanelNotice.Drawing.PARTLY, request);
+		if (!numbersDrawn)
+		{
+			return;
+		}
+		if (!view.equals(shownView))
+		{
+			shownView = view;
+			panel.showNumbers(view, icons);
+		}
+		icons.fetch(view.iconTitles(), this::redrawWithNewIcon);
+	}
+
+	// Whatever view is on the panel by then gets the picture, since an equal later view is never drawn again
+	private void redrawWithNewIcon()
+	{
+		if (shownView != null)
+		{
+			panel.showNumbers(shownView, icons);
+		}
+	}
+
+	private void showUpdateStatus()
+	{
+		panel.showUpdateStatus(updateStatus());
+	}
+
+	private String updateStatus()
+	{
+		if (!setup().mayAskTheBot())
+		{
+			return "Not updating";
+		}
+		int seconds = gate.secondsUntilNextAsk();
+		return asking || seconds == 0 ? "Updating..." : "Updates in " + seconds + "s";
+	}
+
+	private OptionalLong untilTheNextRetry()
+	{
+		long seconds = retryRounds.secondsUntilNext();
+		return seconds > 0 ? OptionalLong.of(seconds) : OptionalLong.empty();
+	}
+
+	private boolean isOutdated(int request)
+	{
+		return panel == null || request != drawing;
+	}
+}

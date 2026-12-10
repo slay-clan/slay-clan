@@ -1,0 +1,137 @@
+package com.slayclan.panel;
+
+import com.slayclan.config.ClanRankDefinition;
+import com.slayclan.config.PanelSettings;
+import com.slayclan.config.RemoteConfig;
+import com.slayclan.task.Names;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.Value;
+import lombok.extern.slf4j.Slf4j;
+
+/** Everything the four tabs draw, worked out from the bot's answer, the clan config and the game. */
+@Slf4j
+@Value
+public class PanelView
+{
+	AccountList accounts;
+	String points;
+	/** In-game clan title names; null when the clan config gives the rank no picture. */
+	String rankIconTitle;
+	/** The main account's rank picture, which the rank bar starts from even when an alt is logged in. */
+	String mainRankIconTitle;
+	RankBar rankBar;
+	/** Null when the rank has no next rank reached by points. */
+	RankUp rankUp;
+	String nextRankIconTitle;
+	PointCategories categories;
+	/** By tier name, in the clan's order. Empty while the clan config has not loaded. */
+	Map<String, TaskList.Tier> tiers;
+	List<EventCard> events;
+	List<String> postsInPlugin;
+	String retryText;
+	List<String> postsForStaff;
+	boolean complete;
+
+	/**
+	 * The points, the rank and the way to the next rank are the panel itself, so a failure there fails the whole
+	 * view. Every other part is built on its own and left empty when it breaks, so one unreadable task or event
+	 * never hides the numbers.
+	 */
+	public static PanelView of(PanelSources sources)
+	{
+		MemberPanel panel = sources.getMember();
+		RemoteConfig clanConfig = sources.getClanConfig();
+		List<ClanRankDefinition> ranks = clanConfig == null ? List.of() : clanConfig.getRanks();
+		PanelSettings names = clanConfig == null ? PanelSettings.DEFAULTS : clanConfig.getPanel();
+		AccountList accounts = AccountList.of(panel, sources.getLoggedInName(), altRankName(ranks));
+		RankBar rankBar = RankBar.of(panel).orElse(null);
+		Parts parts = new Parts();
+		return new PanelView(
+			accounts,
+			Numbers.whole(panel.getPoints().getTotal()),
+			iconTitle(ranks, accounts.getIconRank()),
+			iconTitle(ranks, panel.getRank()),
+			rankBar,
+			RankUp.of(panel, names).orElse(null),
+			rankBar == null ? null : iconTitle(ranks, rankBar.getNextRank()),
+			PointCategories.of(panel.getPoints().getCategories(), names.getManualCategory()),
+			tiers(sources, parts),
+			parts.built("events", List.of(), () -> EventCards.of(panel, ranks, names.getOneOffEventKinds(), sources.getNow())),
+			parts.built("posts in the plugin", List.of(), () -> WaitingPosts.inPlugin(sources.getKeptPosts())),
+			WaitingPosts.retryText(sources.getSecondsUntilRetry()),
+			parts.built("posts for staff", List.of(), () -> WaitingPosts.forStaff(panel.getWaitingForStaff())),
+			sources.isKeptPostsRead() && !parts.anyLeftOut);
+	}
+
+	private static class Parts
+	{
+		private boolean anyLeftOut;
+
+		<T> T built(String name, T whenBroken, Supplier<T> part)
+		{
+			try
+			{
+				return part.get();
+			}
+			catch (RuntimeException failure)
+			{
+				log.debug("The side panel leaves out its {}", name, failure);
+				anyLeftOut = true;
+				return whenBroken;
+			}
+		}
+	}
+
+	public Set<String> iconTitles()
+	{
+		return Stream.concat(Stream.of(rankIconTitle, mainRankIconTitle, nextRankIconTitle), events.stream().map(EventCard::getIconTitle))
+			.filter(Objects::nonNull)
+			.collect(Collectors.toCollection(LinkedHashSet::new));
+	}
+
+	private static Map<String, TaskList.Tier> tiers(PanelSources sources, Parts parts)
+	{
+		Map<String, TaskList.Tier> tiers = new LinkedHashMap<>();
+		RemoteConfig clanConfig = sources.getClanConfig();
+		if (clanConfig == null)
+		{
+			return tiers;
+		}
+		for (String name : parts.built("task tiers", List.<String>of(), () -> TaskList.tiers(clanConfig)))
+		{
+			TaskList.Tier tier = parts.built("tier " + name, null,
+				() -> TaskList.tier(clanConfig, name, sources.getMember().getDoneTasks(), sources.getGame()));
+			if (tier != null)
+			{
+				tiers.put(name, tier);
+			}
+		}
+		return tiers;
+	}
+
+	private static String altRankName(List<ClanRankDefinition> ranks)
+	{
+		return ranks.stream().filter(ClanRankDefinition::isAlt)
+			.map(ClanRankDefinition::getName)
+			.findFirst()
+			.orElse(null);
+	}
+
+	private static String iconTitle(List<ClanRankDefinition> ranks, String rankName)
+	{
+		return rank(ranks, rankName).map(ClanRankDefinition::getIcon).filter(Objects::nonNull).findFirst().orElse(null);
+	}
+
+	private static Stream<ClanRankDefinition> rank(List<ClanRankDefinition> ranks, String rankName)
+	{
+		return ranks.stream().filter(rank -> Names.same(rank.getName(), rankName));
+	}
+}

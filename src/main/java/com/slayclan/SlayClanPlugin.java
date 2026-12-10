@@ -38,6 +38,8 @@ import com.slayclan.drop.DropJudgement;
 import com.slayclan.drop.PricedItem;
 import com.slayclan.drop.SkippedDrop;
 import com.slayclan.drop.ValuableDrop;
+import com.slayclan.panel.RetryRounds;
+import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
 import com.slayclan.task.ClogTaskEvaluator;
@@ -84,6 +86,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -213,6 +216,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Inject
 	private PluginManager pluginManager;
 
+	@Inject
+	private SidePanel sidePanel;
+
 	private final RaidCompletionDetector raidCompletionDetector = new RaidCompletionDetector();
 	private final RaidTeamSizeDetector raidTeamSizeDetector = new RaidTeamSizeDetector();
 	private final DurationDetector durationDetector = new DurationDetector();
@@ -239,9 +245,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final LootTaskEvaluator lootTaskEvaluator = new LootTaskEvaluator();
 	private final DuplicatePetDetector duplicatePetDetector = new DuplicatePetDetector();
 
-	private ScheduledFuture<?> refreshTask;
+	private volatile ScheduledFuture<?> refreshTask;
 	private ScheduledFuture<?> configChangeRefresh;
 	private final AtomicBoolean retryInProgress = new AtomicBoolean();
+	private final AtomicLong retryRoundsFinished = new AtomicLong();
 	private boolean loginPending;
 	private final PersonalBestDetector personalBestDetector = new PersonalBestDetector();
 	private final List<TickedPersonalBest> recentPersonalBests = new ArrayList<>();
@@ -293,6 +300,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		activityReporter = new ActivityReporter(activityFormatter, botClient, pendingPostStore, keptScreenshots, deliveredSnapshots, this, executor);
 		executor.execute(() -> keptScreenshots.prune(Instant.now()));
 		forgetTheRetiredDiscordNameSetting();
+		sidePanel.startUp(pendingPostRetryRounds());
 		refreshTask = executor.scheduleAtFixedRate(
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
@@ -303,6 +311,25 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			loginPending = true;
 		}
+	}
+
+	private RetryRounds pendingPostRetryRounds()
+	{
+		return new RetryRounds()
+		{
+			@Override
+			public long secondsUntilNext()
+			{
+				ScheduledFuture<?> nextRound = refreshTask;
+				return nextRound == null ? -1 : nextRound.getDelay(TimeUnit.SECONDS);
+			}
+
+			@Override
+			public long finished()
+			{
+				return retryRoundsFinished.get();
+			}
+		};
 	}
 
 	@Override
@@ -318,6 +345,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh.cancel(false);
 			configChangeRefresh = null;
 		}
+		sidePanel.shutDown();
 		botClient.cancelRetries();
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);
@@ -1729,7 +1757,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		try
 		{
 			activityReporter.retry(this::botTarget, pendingPostStore.load(accountHash, Instant.now()))
-				.whenComplete((ignored, error) -> retryInProgress.set(false));
+				.whenComplete((ignored, error) ->
+				{
+					retryInProgress.set(false);
+					retryRoundsFinished.incrementAndGet();
+				});
 		}
 		catch (RuntimeException e)
 		{
