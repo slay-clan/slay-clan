@@ -21,6 +21,8 @@ public class PanelEvent
 	private double dropBonus;
 	private Links links;
 	private boolean resultsLoaded;
+	/** The bot could not read the standings from Wise Old Man and keeps none from before. */
+	private boolean resultsFailed;
 	/** Teams and their totals in a team competition, players otherwise. */
 	private List<Place> top3;
 	private OwnPlace own;

@@ -653,6 +653,25 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void standingsStillLoadingWhenTheBotStopsAnsweringAreSaidToBeNotFetched() throws Exception
+	{
+		String botwLoading = "[{\"running\":true,\"title\":\"BOTW - Nex\",\"kind\":\"botw\",\"type\":\"classic\","
+			+ "\"endsAt\":\"2099-12-02T06:00:00.000Z\",\"resultsLoaded\":false}]";
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withEvents(botwLoading))));
+		NavigationButton button = started();
+		open(button);
+		press(button, "Events");
+		assertTrue(showsALabelSaying(button, "Standings are loading"));
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.failed(PanelFetch.Outcome.UNAVAILABLE)));
+
+		clock.addAndGet(60_000);
+		tick();
+
+		assertTrue(showsALabelSaying(button, "Standings could not be fetched"));
+		assertFalse(showsALabelSaying(button, "Standings are loading"));
+	}
+
+	@Test
 	public void theSameNumbersFromTheBotAgainLeaveWhatIsDrawnInPlace() throws Exception
 	{
 		NavigationButton button = started();
@@ -1009,9 +1028,19 @@ public class SidePanelTest
 
 	private static Component labelSaying(NavigationButton button, String text) throws Exception
 	{
+		return labelsSaying(button, text).get(0);
+	}
+
+	private static boolean showsALabelSaying(NavigationButton button, String text) throws Exception
+	{
+		return !labelsSaying(button, text).isEmpty();
+	}
+
+	private static List<Component> labelsSaying(NavigationButton button, String text) throws Exception
+	{
 		List<Component> found = new ArrayList<>();
 		SwingUtilities.invokeAndWait(() -> collectLabelsSaying(button.getPanel(), text, found));
-		return found.get(0);
+		return found;
 	}
 
 	private static void collectLabelsSaying(Container container, String text, List<Component> found)

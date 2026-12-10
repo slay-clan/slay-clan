@@ -540,11 +540,21 @@ public class RemoteConfigParser
 		JsonElement oneOffEventKinds = written.get("oneOffEventKinds");
 		JsonElement rankUpChannel = written.get("rankUpChannel");
 		JsonElement rankUpUrl = written.get("rankUpUrl");
+		JsonElement eventIcons = written.get("eventIcons");
 		return new PanelSettings(
 			textOr(manualCategory, PanelSettings.DEFAULTS.getManualCategory()),
 			isList(oneOffEventKinds) ? textEntries(oneOffEventKinds.getAsJsonArray()) : PanelSettings.DEFAULTS.getOneOffEventKinds(),
 			textOr(rankUpChannel, PanelSettings.DEFAULTS.getRankUpChannel()),
-			linkToDiscordOr(rankUpUrl, PanelSettings.DEFAULTS.getRankUpUrl()));
+			linkToDiscordOr(rankUpUrl, PanelSettings.DEFAULTS.getRankUpUrl()),
+			isObject(eventIcons) ? textsByKind(eventIcons.getAsJsonObject()) : PanelSettings.DEFAULTS.getEventIcons());
+	}
+
+	private static Map<String, String> textsByKind(JsonObject written)
+	{
+		return written.entrySet().stream()
+			.filter(entry -> isText(entry.getValue()))
+			.collect(Collectors.toUnmodifiableMap(entry -> PanelSettings.kindKey(entry.getKey()), entry -> entry.getValue().getAsString().trim(),
+				(first, second) -> first));
 	}
 
 	private static String textOr(JsonElement value, String fallback)

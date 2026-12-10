@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import com.slayclan.config.PanelSettings;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -140,6 +141,6 @@ public class RankUpTest
 
 	private static PanelSettings settings(String channel, String url)
 	{
-		return new PanelSettings("Manual", List.of("unique", "none"), channel, url);
+		return new PanelSettings("Manual", List.of("unique", "none"), channel, url, Map.of());
 	}
 }

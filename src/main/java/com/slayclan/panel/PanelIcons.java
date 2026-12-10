@@ -21,6 +21,8 @@ import javax.swing.Icon;
  */
 final class PanelIcons
 {
+	private static final int TROPHY_SIZE = 12;
+
 	private PanelIcons()
 	{
 	}
@@ -52,22 +54,34 @@ final class PanelIcons
 
 	static Icon trophy(Color color)
 	{
-		return new Drawn(12, color, painter ->
+		return trophy(color, TROPHY_SIZE);
+	}
+
+	static Icon trophy(Color color, int size)
+	{
+		double scale = (double) size / TROPHY_SIZE;
+		return new Drawn(size, color, painter ->
 		{
-			Path2D cup = new Path2D.Double();
-			cup.moveTo(3, 1);
-			cup.lineTo(9, 1);
-			cup.lineTo(9, 4.5);
-			cup.curveTo(9, 7, 7.5, 7.8, 6, 7.8);
-			cup.curveTo(4.5, 7.8, 3, 7, 3, 4.5);
-			cup.closePath();
-			painter.fill(cup);
-			painter.fill(new Rectangle2D.Double(5.2, 7.5, 1.6, 2));
-			painter.fill(new Rectangle2D.Double(3.5, 9.5, 5, 1.5));
-			painter.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-			painter.draw(new Arc2D.Double(0.8, 1.6, 3.4, 3.6, 90, 180, Arc2D.OPEN));
-			painter.draw(new Arc2D.Double(7.8, 1.6, 3.4, 3.6, 90, -180, Arc2D.OPEN));
+			painter.scale(scale, scale);
+			drawTrophy(painter);
 		});
+	}
+
+	private static void drawTrophy(Graphics2D painter)
+	{
+		Path2D cup = new Path2D.Double();
+		cup.moveTo(3, 1);
+		cup.lineTo(9, 1);
+		cup.lineTo(9, 4.5);
+		cup.curveTo(9, 7, 7.5, 7.8, 6, 7.8);
+		cup.curveTo(4.5, 7.8, 3, 7, 3, 4.5);
+		cup.closePath();
+		painter.fill(cup);
+		painter.fill(new Rectangle2D.Double(5.2, 7.5, 1.6, 2));
+		painter.fill(new Rectangle2D.Double(3.5, 9.5, 5, 1.5));
+		painter.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		painter.draw(new Arc2D.Double(0.8, 1.6, 3.4, 3.6, 90, 180, Arc2D.OPEN));
+		painter.draw(new Arc2D.Double(7.8, 1.6, 3.4, 3.6, 90, -180, Arc2D.OPEN));
 	}
 
 	static Icon fold(boolean open, Color color)

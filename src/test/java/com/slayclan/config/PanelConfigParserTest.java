@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -101,6 +102,51 @@ public class PanelConfigParserTest
 
 		assertEquals("Manual", config.getPanel().getManualCategory());
 		assertEquals(1, config.getTasks().size());
+	}
+
+	@Test
+	public void thePictureOfAnEventKindComesFromTheClanConfigWhateverTheCaseOfTheKind()
+	{
+		RemoteConfig config = with("\"panel\":{\"eventIcons\":{\"rotm\":\"Raider\",\"Unique\":\" Wizard \"}}");
+
+		assertEquals(Optional.of("Raider"), config.getPanel().eventIconOf("ROTM"));
+		assertEquals(Optional.of("Wizard"), config.getPanel().eventIconOf("unique"));
+	}
+
+	@Test
+	public void aConfigWithoutEventPicturesGivesNoKindAPicture()
+	{
+		RemoteConfig config = parser.parse(TestConfigs.VALID_JSON).orElseThrow();
+
+		assertEquals(Optional.empty(), config.getPanel().eventIconOf("rotm"));
+	}
+
+	@Test
+	public void anEventPictureThatIsNotTextIsLeftOutAndTheOthersKept()
+	{
+		RemoteConfig config = with("\"panel\":{\"eventIcons\":{\"rotm\":5,\"sotw\":\"Competitor\",\"botw\":\"\"}}");
+
+		assertEquals(Optional.empty(), config.getPanel().eventIconOf("rotm"));
+		assertEquals(Optional.empty(), config.getPanel().eventIconOf("botw"));
+		assertEquals(Optional.of("Competitor"), config.getPanel().eventIconOf("sotw"));
+	}
+
+	@Test
+	public void anEventPictureOfOnlySpacesIsLeftOutSoTheKindKeepsItsRankPicture()
+	{
+		RemoteConfig config = with("\"panel\":{\"eventIcons\":{\"rotm\":\"   \",\"sotw\":\"\\t\"}}");
+
+		assertEquals(Optional.empty(), config.getPanel().eventIconOf("rotm"));
+		assertEquals(Optional.empty(), config.getPanel().eventIconOf("sotw"));
+	}
+
+	@Test
+	public void eventPicturesThatAreNotAnObjectAreIgnoredAndTheOtherPanelNamesKept()
+	{
+		RemoteConfig config = with("\"panel\":{\"manualCategory\":\"Staff awards\",\"eventIcons\":[\"Raider\"]}");
+
+		assertEquals(Optional.empty(), config.getPanel().eventIconOf("rotm"));
+		assertEquals("Staff awards", config.getPanel().getManualCategory());
 	}
 
 	@Test
