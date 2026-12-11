@@ -17,6 +17,24 @@ public final class BuyInPosts
 	{
 	}
 
+	public static PostPayload answer(UnansweredTrade unanswered, BuyInChoice choice)
+	{
+		return choice.isClanCash() ? clanCash(unanswered, choice.getKind()) : payload(unanswered, choice);
+	}
+
+	/** Clan cash belongs to no event, so the post names none. */
+	public static PostPayload clanCash(UnansweredTrade given, BuyInChoice.Kind kind)
+	{
+		CompletedTrade trade = given.getTrade().getTrade();
+		Account account = given.getTrade().getAccount();
+		Map<String, String> fields = new LinkedHashMap<>();
+		fields.put("Member", trade.getPartner());
+		fields.put("Gp", Long.toString(trade.getGp()));
+		fields.put("Kind", kind.getName());
+		PostPayload post = MessageFormatter.payload(PostKind.CLAN_CASH, account.getName(), fields, given.getAt());
+		return account.stamp(post.withNonce(nonceOf(given)));
+	}
+
 	public static PostPayload payload(UnansweredTrade unanswered, BuyInChoice choice)
 	{
 		CompletedTrade trade = unanswered.getTrade().getTrade();

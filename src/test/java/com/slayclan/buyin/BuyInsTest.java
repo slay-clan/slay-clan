@@ -49,6 +49,8 @@ public class BuyInsTest
 	private boolean botWithoutBuyIns;
 	private EventsNotAnswered.Why botRefuses;
 	private int reminders;
+	private final List<BuyInTrade> clanCashQuestions = new ArrayList<>();
+	private long clanCashHeld;
 	private BuyIns buyIns;
 
 	@Before
@@ -839,6 +841,154 @@ public class BuyInsTest
 		assertNull(waiting.getNotice());
 	}
 
+	@Test
+	public void gpGivenAwayWhileNoEventHasAnOpenPayoutListGoesOnToTheClanCashQuestion()
+	{
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of(MUSE_IS_PAID), clanCashQuestions);
+	}
+
+	@Test
+	public void gpGivenAwayThatIsAskedAboutAsAPayoutDoesNotAlsoGetTheClanCashQuestion()
+	{
+		payoutEvents = List.of(BINGO);
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of(), clanCashQuestions);
+	}
+
+	@Test
+	public void gpGivenAwayOfBuyInSizeWhileTheBotCannotSayWhichEventsAreOpenWaitsInThePanelInsteadOfGoingToTheClanCashQuestion()
+	{
+		botUnreachable = true;
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of(), clanCashQuestions);
+	}
+
+	@Test
+	public void gpGivenAwayWhoseEventsArriveAfterThePluginWasTurnedOffGetsNoClanCashQuestion()
+	{
+		openEvents = new CompletableFuture<>();
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+		buyIns.stop();
+
+		openEvents.complete(List.of());
+
+		assertEquals(List.of(), clanCashQuestions);
+	}
+
+	@Test
+	public void gpGivenAwayBelowTheBuyInMinimumWhileTheBotCannotBeReachedGoesOnToTheClanCashQuestion()
+	{
+		botUnreachable = true;
+		posting.minimum = 200_000_000;
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of(MUSE_IS_PAID), clanCashQuestions);
+	}
+
+	@Test
+	public void gpGivenAwayWhileHoldingClanCashAndAPayoutListIsOpenOffersClanCashToTheMemberBesideThePayout()
+	{
+		clanCashHeld = 240_000_000;
+		payoutEvents = List.of(BINGO);
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of("Bingo", "Clan cash to Muse"), asker.offered());
+	}
+
+	@Test
+	public void gpReceivedWhileHoldingClanCashIsNeverOfferedAsClanCash()
+	{
+		clanCashHeld = 240_000_000;
+
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		assertEquals(List.of("Sweatfest"), asker.offered());
+	}
+
+	@Test
+	public void choosingClanCashInThePayoutQuestionSendsClanCashPaidOutToTheMemberAndTheTradeLeavesThePanel()
+	{
+		clanCashHeld = 240_000_000;
+		payoutEvents = List.of(BINGO);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		asker.answer(BuyInAnswer.chose(asker.asked.get(0).getChoices().get(1)));
+
+		assertEquals("clan-cash", posting.sent.get(0).getKind());
+		assertEquals(Map.of("Member", "Muse", "Gp", "100000000", "Kind", "paid-out"), posting.sent.get(0).getFields());
+		assertEquals(List.of(), waiting.getTrades());
+	}
+
+	@Test
+	public void clanCashChosenInThePayoutQuestionWhileTheBotCannotBeReachedStaysInThePanelAndSaysSo()
+	{
+		clanCashHeld = 240_000_000;
+		payoutEvents = List.of(BINGO);
+		posting.reply = CompletableFuture.completedFuture(null);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		asker.answer(BuyInAnswer.chose(asker.asked.get(0).getChoices().get(1)));
+
+		assertEquals(List.of("You gave Muse 100m"), gaveYou(waiting.getTrades()));
+		assertEquals("Not sent: the clan bot could not be reached. The trade stays here until you answer again.", waiting.getNotice());
+	}
+
+	@Test
+	public void answeringNoToAPayoutQuestionWithoutAClanCashChoiceGoesOnToTheClanCashQuestion()
+	{
+		payoutEvents = List.of(BINGO);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		asker.answer(BuyInAnswer.NO);
+
+		assertEquals(List.of(MUSE_IS_PAID), clanCashQuestions);
+	}
+
+	@Test
+	public void answeringNoToAPayoutQuestionThatOfferedClanCashAsksNothingMore()
+	{
+		clanCashHeld = 240_000_000;
+		payoutEvents = List.of(BINGO);
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		asker.answer(BuyInAnswer.NO);
+
+		assertEquals(List.of(), clanCashQuestions);
+		assertEquals(List.of(), posting.sent);
+	}
+
+	@Test
+	public void answeringNoToABuyInQuestionNeverLeadsToTheClanCashQuestion()
+	{
+		clanCashHeld = 240_000_000;
+		buyIns.tradeCompleted(MUSE_PAYS);
+
+		asker.answer(BuyInAnswer.NO);
+
+		assertEquals(List.of(), clanCashQuestions);
+	}
+
+	@Test
+	public void pressingAnswerInThePanelOnGpGivenAwayWhileHoldingClanCashOffersClanCashAlsoWithNoPayoutListOpen()
+	{
+		clanCashHeld = 240_000_000;
+		botUnreachable = true;
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+		botUnreachable = false;
+
+		buyIns.ask(waiting.getTrades().get(0));
+
+		assertEquals(List.of("Clan cash to Muse"), asker.offered());
+	}
+
 	private void start()
 	{
 		startBeforeLogin();
@@ -851,6 +1001,8 @@ public class BuyInsTest
 		memory = profile.clientView();
 		buyIns = new BuyIns(target -> openEventsAsTheBotAnswers(), asker, Runnable::run, memory);
 		buyIns.start(posting, trades -> waiting = trades, () -> reminders++);
+		buyIns.whenNoEventFits(clanCashQuestions::add);
+		buyIns.knowsClanCashHeld(() -> clanCashHeld);
 	}
 
 	private CompletableFuture<Optional<OpenEvents>> openEventsAsTheBotAnswers()

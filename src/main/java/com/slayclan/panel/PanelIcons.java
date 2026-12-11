@@ -1,5 +1,6 @@
 package com.slayclan.panel;
 
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
@@ -140,6 +141,7 @@ final class PanelIcons
 	}
 
 	private static final int EYE_SIZE = 16;
+	private static final int WAITING_DOT_SIZE = 7;
 
 	static Icon eye(Color color)
 	{
@@ -153,6 +155,24 @@ final class PanelIcons
 			drawEye(painter);
 			painter.draw(new Line2D.Double(3, 14, 13, 2));
 		});
+	}
+
+	/** A copy of the picture with the yellow dot of something waiting in its top right corner, ringed so it stands off the picture. */
+	/** The gap around the dot is cleared, not painted, since the sidebar behind it changes colour on hover and selection. */
+	static BufferedImage withWaitingDot(BufferedImage picture)
+	{
+		BufferedImage dotted = new BufferedImage(picture.getWidth(), picture.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		Graphics2D painter = dotted.createGraphics();
+		painter.drawImage(picture, 0, 0, null);
+		painter.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		int left = picture.getWidth() - WAITING_DOT_SIZE;
+		painter.setComposite(AlphaComposite.Clear);
+		painter.fillOval(left - 1, -1, WAITING_DOT_SIZE + 2, WAITING_DOT_SIZE + 2);
+		painter.setComposite(AlphaComposite.SrcOver);
+		painter.setColor(PanelColors.WAIT_YELLOW);
+		painter.fillOval(left, 0, WAITING_DOT_SIZE, WAITING_DOT_SIZE);
+		painter.dispose();
+		return dotted;
 	}
 
 	static int widthAtHeight(BufferedImage image, int height)

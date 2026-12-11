@@ -25,6 +25,7 @@ import com.slayclan.buyin.BuyInPosting;
 import com.slayclan.buyin.BuyInSettings;
 import com.slayclan.buyin.BuyInTrade;
 import com.slayclan.buyin.BuyIns;
+import com.slayclan.buyin.ClanCashQuestions;
 import com.slayclan.buyin.ClanTitles;
 import com.slayclan.buyin.CompletedTrade;
 import com.slayclan.buyin.TradeRanks;
@@ -248,6 +249,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	@Inject
 	private BuyIns buyIns;
+
+	@Inject
+	private ClanCashQuestions clanCashQuestions;
 	// Written on the Swing thread, read on the client thread
 	private volatile int waitingTradeCount;
 	// The game can still report no account hash (-1) when LOGGED_IN arrives
@@ -347,6 +351,9 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		notSent.whenChanged(sidePanel::notSentChanged);
 		sidePanel.startUp(pendingPostRetryRounds(), notSent::newestFirst);
 		buyIns.start(buyInPosting(), this::unansweredTradesChanged, this::remindOfWaitingTrades);
+		buyIns.whenNoEventFits(clanCashQuestions::tradedOutsideAnyEvent);
+		buyIns.knowsClanCashHeld(sidePanel::clanCashHeld);
+		clanCashQuestions.start(buyInPosting(), sidePanel::clanCashHeld, message -> clientThread.invoke(() -> warnInChat(message)));
 		refreshTask = executor.scheduleAtFixedRate(
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
@@ -395,6 +402,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		sidePanel.shutDown();
 		buyIns.stop();
+		clanCashQuestions.stop();
 		// Cancelled here, not on the client thread, so a quick restart cannot have its own retries cancelled
 		botClient.cancelRetries();
 		// The pairing belongs to the client thread. The clan config is cleared below before that thread runs, so its
@@ -800,9 +808,18 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		BuyInSettings settings = remoteConfig.getBuyIns();
 		TradeRanks ranks = ClanTitles.of(client.getClanSettings(), account(), trade.getPartner());
+		if (!BuyInCheck.isTradeWithClanMember(ranks))
+		{
+			return;
+		}
+		BuyInTrade made = new BuyInTrade(trade, BuyInCheck.partnerHoldsBuyIns(settings, ranks), playingAccount());
 		if (BuyInCheck.asks(settings, ranks, trade))
 		{
-			buyIns.tradeCompleted(new BuyInTrade(trade, BuyInCheck.partnerHoldsBuyIns(settings, ranks), playingAccount()));
+			buyIns.tradeCompleted(made);
+		}
+		else
+		{
+			clanCashQuestions.tradedOutsideAnyEvent(made);
 		}
 	}
 

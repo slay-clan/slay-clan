@@ -30,6 +30,7 @@ import net.runelite.client.ui.PluginPanel;
 /** It only draws; what to show and when to ask the bot is decided by {@link SidePanel}. */
 class SlayClanPanel extends PluginPanel
 {
+	private static final String SOMETHING_WAITS = "Something waits for staff";
 	static final String UPDATE_TOOLTIP = "The panel asks the clan bot for new numbers by itself every "
 		+ RefreshGate.OPEN_PANEL_INTERVAL_MILLIS / 1000 + " seconds while it is open.";
 	private static final int HEADER_ICON_HEIGHT = 24;
@@ -50,6 +51,16 @@ class SlayClanPanel extends PluginPanel
 	private final MeTab meTab;
 	private final TasksTab tasksTab;
 	private final EventsTab eventsTab;
+	private final StaffTab staffTab;
+	private final PanelParts.DotButton staffTabButton;
+	// Null while the bot's answer has no staff block, so the Staff tab is not shown
+	private StaffView staff;
+	// The numbers are hidden for a moment after a failed answer or a settings change, which takes the Staff tab away
+	private boolean staffTabSelectedWhenHidden;
+	private WaitingTrades waitingTrades = WaitingTrades.NONE;
+	private Consumer<UnansweredTrade> answerTrade = trade ->
+	{
+	};
 	private JPanel unansweredTrades;
 
 	SlayClanPanel(BufferedImage headerIcon, PanelActions actions)
@@ -60,6 +71,7 @@ class SlayClanPanel extends PluginPanel
 		tasksTab = new TasksTab(actions.getHidesDoneTasks(), actions.getRememberHidesDoneTasks());
 		meTab = new MeTab(actions.getOpenLink(), actions.getAskToRankUp());
 		eventsTab = new EventsTab(actions.getOpenLink());
+		staffTab = new StaffTab(actions.getOpenLink(), actions.getOpenStaffRows());
 		setBackground(PanelColors.PANEL);
 		setLayout(new BorderLayout());
 		fixedTop.setBackground(PanelColors.PANEL);
@@ -92,13 +104,14 @@ class SlayClanPanel extends PluginPanel
 		tabBar.add(tabButton("Me", meTab));
 		tabBar.add(tabButton("Tasks", tasksTab));
 		tabBar.add(tabButton("Events", eventsTab));
+		staffTabButton = tabButton("Staff", staffTab);
 		shownTab.setOpaque(false);
 		select(meTab);
 	}
 
-	private JButton tabButton(String name, JComponent tab)
+	private PanelParts.DotButton tabButton(String name, JComponent tab)
 	{
-		JButton button = PanelParts.textButton(name, PanelColors.MUTED, () -> select(tab));
+		PanelParts.DotButton button = PanelParts.tabButton(name, () -> select(tab));
 		button.setHorizontalAlignment(SwingConstants.CENTER);
 		button.setBorderPainted(true);
 		tabButtons.put(button, tab);
@@ -157,21 +170,74 @@ class SlayClanPanel extends PluginPanel
 		revalidate();
 	}
 
-	/** Right under the header, so a trade waiting for an answer is seen whichever tab is open. */
+	/**
+	 * Right under the header, so a trade waiting for an answer is seen whichever tab is open. Staff answer theirs in
+	 * the Staff tab instead, whose dot says that one waits.
+	 */
 	void showUnansweredTrades(WaitingTrades waiting, Consumer<UnansweredTrade> answer)
+	{
+		waitingTrades = waiting;
+		answerTrade = answer;
+		placeUnansweredTrades();
+	}
+
+	private void placeUnansweredTrades()
 	{
 		if (unansweredTrades != null)
 		{
 			fixedTop.remove(unansweredTrades);
 			unansweredTrades = null;
 		}
-		if (!waiting.getTrades().isEmpty())
+		boolean answeredInTheStaffTab = staff != null;
+		staffTab.showTrades(answeredInTheStaffTab ? waitingTrades : WaitingTrades.NONE, answerTrade);
+		if (waitsAboveTheTabs(answeredInTheStaffTab))
 		{
-			unansweredTrades = UnansweredTradesBox.of(waiting, answer);
+			unansweredTrades = UnansweredTradesBox.of(waitingTrades, answerTrade);
 			fixedTop.add(unansweredTrades, NOTICE_POSITION);
 		}
+		showStaffDot(StaffView.waits(staff, waitingTrades));
 		revalidate();
 		repaint();
+	}
+
+	private void showStaffDot(boolean lit)
+	{
+		String said = lit ? SOMETHING_WAITS : null;
+		staffTabButton.setDotLit(lit);
+		staffTabButton.setToolTipText(said);
+		staffTabButton.getAccessibleContext().setAccessibleDescription(said);
+	}
+
+	private boolean waitsAboveTheTabs(boolean answeredInTheStaffTab)
+	{
+		return !answeredInTheStaffTab && !waitingTrades.getTrades().isEmpty();
+	}
+
+	private void showStaff(StaffView shown)
+	{
+		boolean hadTheTab = staff != null;
+		boolean getsTheTab = shown != null;
+		staff = shown;
+		staffTab.show(shown);
+		if (getsTheTab != hadTheTab)
+		{
+			addOrTakeAwayTheStaffTab(getsTheTab);
+		}
+		placeUnansweredTrades();
+	}
+
+	private void addOrTakeAwayTheStaffTab(boolean add)
+	{
+		if (add)
+		{
+			tabBar.add(staffTabButton);
+			return;
+		}
+		tabBar.remove(staffTabButton);
+		if (staffTab.getParent() != null)
+		{
+			select(meTab);
+		}
 	}
 
 	private boolean alreadyShowsNotice(String text)
@@ -184,6 +250,12 @@ class SlayClanPanel extends PluginPanel
 		meTab.show(view, icons);
 		tasksTab.show(view);
 		eventsTab.show(view, icons);
+		showStaff(view.getStaff());
+		if (staffTabComesBackSelected())
+		{
+			select(staffTab);
+		}
+		staffTabSelectedWhenHidden = false;
 		if (tabBar.getParent() == null)
 		{
 			fixedTop.add(tabBar);
@@ -193,8 +265,15 @@ class SlayClanPanel extends PluginPanel
 		repaint();
 	}
 
+	private boolean staffTabComesBackSelected()
+	{
+		return staffTabSelectedWhenHidden && staff != null;
+	}
+
 	void hideNumbers()
 	{
+		staffTabSelectedWhenHidden |= staffTab.getParent() != null;
+		showStaff(null);
 		fixedTop.remove(tabBar);
 		remove(contentScroll);
 		revalidate();

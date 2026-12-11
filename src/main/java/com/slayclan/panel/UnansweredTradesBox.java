@@ -17,6 +17,12 @@ final class UnansweredTradesBox
 	static JPanel of(WaitingTrades waiting, Consumer<UnansweredTrade> answer)
 	{
 		JPanel box = PanelParts.readyBox();
+		addTo(box, waiting, answer);
+		return box;
+	}
+
+	static void addTo(JPanel box, WaitingTrades waiting, Consumer<UnansweredTrade> answer)
+	{
 		box.add(PanelParts.cutToFit(PanelParts.bold(questionAbout(waiting.getTrades())), PanelParts.BOX_TEXT_WIDTH));
 		for (UnansweredTrade trade : waiting.getTrades())
 		{
@@ -29,7 +35,6 @@ final class UnansweredTradesBox
 		{
 			box.add(PanelParts.wrapped(waiting.getNotice(), PanelColors.NEEDS_RED, PanelParts.BOX_TEXT_WIDTH));
 		}
-		return box;
 	}
 
 	private static String questionAbout(List<UnansweredTrade> trades)

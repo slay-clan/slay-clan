@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 
-/** Everything the three tabs draw, worked out from the bot's answer, the clan config and the game. */
+/** Everything the tabs draw, worked out from the bot's answer, the clan config and the game. */
 @Slf4j
 @Value
 public class PanelView
@@ -46,6 +46,8 @@ public class PanelView
 	BiggestDropView biggestDrop;
 	/** Null when the member hid it or the bot is too old to send the ranking. */
 	ClanRankingView clanRanking;
+	/** Null for a member the bot sends no staff block, who then has no Staff tab. */
+	StaffView staff;
 	boolean complete;
 
 	/**
@@ -81,6 +83,7 @@ public class PanelView
 			parts.built("closest to done", ClosestToDone.of(Map.of()), () -> ClosestToDone.of(tiers)),
 			parts.built("biggest drop", null, () -> BiggestDropView.of(panel)),
 			parts.built("clan ranking", null, () -> sources.isShowClanRanking() ? ClanRankingView.of(panel) : null),
+			parts.built("staff tab", null, () -> StaffView.of(panel.getStaff(), sources.getNow())),
 			sources.isKeptPostsRead() && !parts.anyLeftOut);
 	}
 

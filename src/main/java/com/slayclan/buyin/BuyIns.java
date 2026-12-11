@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -50,6 +51,10 @@ public class BuyIns
 	private Consumer<WaitingTrades> waitingChanged = trades ->
 	{
 	};
+	private volatile Consumer<BuyInTrade> whenNoEventFits = trade ->
+	{
+	};
+	private volatile LongSupplier clanCashHeld = () -> 0;
 	private Runnable remindOfWaitingTrades = () ->
 	{
 	};
@@ -68,6 +73,22 @@ public class BuyIns
 		this.asker = asker;
 		this.ui = ui;
 		this.memory = memory;
+	}
+
+	/**
+	 * @param then called on the Swing thread with gp given away that turned out to belong to no event: no payout list
+	 *             was open, the gift was too small to keep while the bot could not list the events, or the member
+	 *             answered that it was no payout
+	 */
+	public void whenNoEventFits(Consumer<BuyInTrade> then)
+	{
+		whenNoEventFits = then;
+	}
+
+	/** @param held the gp of clan cash the bot last said the member holds, read on the Swing thread */
+	public void knowsClanCashHeld(LongSupplier held)
+	{
+		clanCashHeld = held;
 	}
 
 	/** @param remindOfWaitingTrades called on the Swing thread when a trade is left waiting without an open question */
@@ -205,7 +226,8 @@ public class BuyIns
 
 	private void ask(UnansweredTrade trade, List<BuyInChoice> choices)
 	{
-		asker.ask(new BuyInQuestion(trade, choices), answer -> answered(trade, answer));
+		List<BuyInChoice> offered = BuyInChoices.withClanCash(trade.getTrade(), choices, clanCashHeld.getAsLong());
+		asker.ask(new BuyInQuestion(trade, offered), answer -> answered(trade, offered, answer));
 	}
 
 	private void eventsAnswered(UnansweredTrade trade, Optional<OpenEvents> events, Throwable notReached)
@@ -225,6 +247,10 @@ public class BuyIns
 		{
 			startsWaiting(trade);
 			askIfShown(trade, choices);
+		}
+		else if (running)
+		{
+			whenNoEventFits.accept(trade.getTrade());
 		}
 	}
 
@@ -250,6 +276,10 @@ public class BuyIns
 			startsWaiting(trade);
 			sayWhyUnaskedIfShown(trade, why);
 		}
+		else if (running)
+		{
+			whenNoEventFits.accept(trade.getTrade());
+		}
 	}
 
 	private void sayWhyUnaskedIfShown(UnansweredTrade trade, EventsNotAnswered.Why why)
@@ -274,7 +304,7 @@ public class BuyIns
 		return !made.isGivenAway() || made.getGp() >= posting.buyInMinimum();
 	}
 
-	private void answered(UnansweredTrade trade, BuyInAnswer answer)
+	private void answered(UnansweredTrade trade, List<BuyInChoice> offered, BuyInAnswer answer)
 	{
 		if (isLeftForLater(trade, answer))
 		{
@@ -291,6 +321,16 @@ public class BuyIns
 			return;
 		}
 		leaves(trade);
+		if (goesOnToTheClanCashQuestion(trade, offered))
+		{
+			whenNoEventFits.accept(trade.getTrade());
+		}
+	}
+
+	// A question that offered clan cash already had its answer to that
+	private boolean goesOnToTheClanCashQuestion(UnansweredTrade trade, List<BuyInChoice> offered)
+	{
+		return running && trade.getTrade().getTrade().isGivenAway() && offered.stream().noneMatch(BuyInChoice::isClanCash);
 	}
 
 	private boolean isLeftForLater(UnansweredTrade trade, BuyInAnswer answer)
@@ -329,7 +369,7 @@ public class BuyIns
 			return;
 		}
 		onItsWay.add(trade);
-		posting.send(target.get(), BuyInPosts.payload(trade, choice))
+		posting.send(target.get(), BuyInPosts.answer(trade, choice))
 			.whenComplete((reply, error) -> ui.execute(() -> botAnswered(trade, reply)));
 	}
 

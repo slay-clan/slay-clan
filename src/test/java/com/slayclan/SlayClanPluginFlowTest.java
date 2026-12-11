@@ -14,6 +14,7 @@ import com.slayclan.buyin.BuyInPosting;
 import com.slayclan.buyin.BuyInSettings;
 import com.slayclan.buyin.BuyInTrade;
 import com.slayclan.buyin.BuyIns;
+import com.slayclan.buyin.ClanCashQuestions;
 import com.slayclan.buyin.CompletedTrade;
 import com.slayclan.buyin.UnansweredTrade;
 import com.slayclan.buyin.WaitingTrades;
@@ -53,6 +54,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.WorldType;
@@ -192,6 +194,8 @@ public class SlayClanPluginFlowTest
 	private WorldView worldView;
 	@Mock
 	private BuyIns buyIns;
+	@Mock
+	private ClanCashQuestions clanCashQuestions;
 
 	@Spy
 	private Gson gson = new Gson();
@@ -3540,6 +3544,97 @@ public class SlayClanPluginFlowTest
 		captainsLogBuyInsFrom(1_000_000);
 
 		assertEquals(1_000_000L, buyInPosting().buyInMinimum());
+	}
+
+	@Test
+	public void gpGivenToAClanMemberByAMemberBelowTheBuyInRanksGoesToTheClanCashQuestion()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+		titled(ME, 10, "Recruit");
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		assertEquals(CompletedTrade.givenTo("Muse", 100_000_000), tradedOutsideAnyEvent().getTrade());
+		assertEquals(new Account(ME, 1L), tradedOutsideAnyEvent().getAccount());
+	}
+
+	@Test
+	public void gpGivenToAPlayerOutsideTheClanNeverGoesToTheClanCashQuestion()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Stranger", 0, 100_000_000);
+
+		verify(clanCashQuestions, never()).tradedOutsideAnyEvent(any());
+	}
+
+	@Test
+	public void aTradeThatMayBeABuyInOrPayoutIsLeftToThatQuestionFirst()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		verify(buyIns).tradeCompleted(any());
+		verify(clanCashQuestions, never()).tradedOutsideAnyEvent(any());
+	}
+
+	@Test
+	public void aTradeNoEventFitsGoesOnFromTheBuyInQuestionToTheClanCashQuestion()
+	{
+		BuyInTrade trade = new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account(ME, 1L));
+		ArgumentCaptor<Consumer<BuyInTrade>> noEventFits = ArgumentCaptor.forClass(Consumer.class);
+		verify(buyIns).whenNoEventFits(noEventFits.capture());
+
+		noEventFits.getValue().accept(trade);
+
+		verify(clanCashQuestions).tradedOutsideAnyEvent(trade);
+	}
+
+	@Test
+	public void theClanCashQuestionGoesByTheClanCashTheSidePanelsLastAnswerSaysTheMemberHolds()
+	{
+		ArgumentCaptor<LongSupplier> held = ArgumentCaptor.forClass(LongSupplier.class);
+		verify(clanCashQuestions).start(any(), held.capture(), any());
+		when(sidePanel.clanCashHeld()).thenReturn(240_000_000L);
+
+		assertEquals(240_000_000L, held.getValue().getAsLong());
+	}
+
+	@Test
+	public void thePayoutQuestionOffersClanCashByTheClanCashTheSidePanelsLastAnswerSaysTheMemberHolds()
+	{
+		ArgumentCaptor<LongSupplier> held = ArgumentCaptor.forClass(LongSupplier.class);
+		verify(buyIns).knowsClanCashHeld(held.capture());
+		when(sidePanel.clanCashHeld()).thenReturn(240_000_000L);
+
+		assertEquals(240_000_000L, held.getValue().getAsLong());
+	}
+
+	@Test
+	public void aClanCashAnswerThatNeverReachedTheBotIsWarnedAboutInTheGameChat()
+	{
+		ArgumentCaptor<Consumer<String>> warn = ArgumentCaptor.forClass(Consumer.class);
+		verify(clanCashQuestions).start(any(), any(), warn.capture());
+
+		warn.getValue().accept("Slay Clan: The clan cash answer did not reach the clan bot.");
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains("The clan cash answer did not reach the clan bot."), isNull());
+	}
+
+	@Test
+	public void turningThePluginOffStopsTheClanCashQuestion()
+	{
+		plugin.shutDown();
+
+		verify(clanCashQuestions).stop();
+	}
+
+	private BuyInTrade tradedOutsideAnyEvent()
+	{
+		ArgumentCaptor<BuyInTrade> traded = ArgumentCaptor.forClass(BuyInTrade.class);
+		verify(clanCashQuestions).tradedOutsideAnyEvent(traded.capture());
+		return traded.getValue();
 	}
 
 	private void captainsLogBuyInsFrom(long minimum)

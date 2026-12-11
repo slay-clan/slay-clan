@@ -67,6 +67,66 @@ public class BuyInDialogTest
 		assertEquals("No event has an open payout list right now.", ((JLabel) partsOf(payout, JLabel.class).get(1)).getText());
 	}
 
+	@Test
+	public void aPayoutQuestionOfferingOnlyClanCashStillSaysNoPayoutListIsOpen()
+	{
+		BuyInQuestion clanCashOnly = clanCashQuestion();
+		Container payout = BuyInDialog.content(new BuyInQuestion(clanCashOnly.getTrade(), clanCashOnly.getChoices()), answer ->
+		{
+		});
+
+		assertEquals(List.of("Clan cash to Muse", "No, not a payout"), textsOf(partsOf(payout, AbstractButton.class)));
+		assertEquals("No event has an open payout list right now.", ((JLabel) partsOf(payout, JLabel.class).get(1)).getText());
+	}
+
+	@Test
+	public void theClanCashQuestionNamesTheTradesAmountAndOffersClanCashToThePartnerOrNotClanCash()
+	{
+		Container clanCash = BuyInDialog.content(clanCashQuestion(), answer ->
+		{
+		});
+
+		assertEquals("You gave Muse 50m. Was this clan cash?", ((JLabel) partsOf(clanCash, JLabel.class).get(0)).getText());
+		assertEquals(List.of("Clan cash to Muse", "Not clan cash"), textsOf(partsOf(clanCash, AbstractButton.class)));
+		assertEquals(1, partsOf(clanCash, JLabel.class).size());
+	}
+
+	@Test
+	public void theClanCashQuestionNeverTakesTheKeyboardFromTheGameAndShowsNamesAsPlainText()
+	{
+		Container clanCash = BuyInDialog.content(clanCashQuestion(), answer ->
+		{
+		});
+
+		assertEquals(List.of(false, false), focusableOf(partsOf(clanCash, AbstractButton.class)));
+		assertEquals(List.of(true, true, true), htmlDisabledOf(textParts(clanCash)));
+	}
+
+	@Test
+	public void pressingClanCashToThePartnerAnswersWithThatChoiceAndNotClanCashAnswersNo()
+	{
+		List<BuyInAnswer> given = new ArrayList<>();
+		BuyInQuestion question = clanCashQuestion();
+		Container clanCash = BuyInDialog.content(question, given::add);
+
+		partsOf(clanCash, AbstractButton.class).forEach(button -> ((AbstractButton) button).doClick());
+
+		assertEquals(List.of(BuyInAnswer.chose(question.getChoices().get(0)), BuyInAnswer.NO), given);
+	}
+
+	@Test
+	public void theClanCashQuestionsWindowIsTitledSlayClanAndABuyInQuestionsWindowSlayClanBuyIn()
+	{
+		assertEquals("Slay Clan", BuyInDialog.title(clanCashQuestion()));
+		assertEquals("Slay Clan buy-in", BuyInDialog.title(question(List.of(HTML_TITLE))));
+	}
+
+	private static BuyInQuestion clanCashQuestion()
+	{
+		BuyInTrade trade = new BuyInTrade(CompletedTrade.givenTo("Muse", 50_000_000), false, new Account("Xalchs", 7L));
+		return BuyInQuestion.aboutClanCash(new UnansweredTrade(trade, Instant.EPOCH));
+	}
+
 	private static List<String> textsOf(List<JComponent> buttons)
 	{
 		List<String> texts = new ArrayList<>();

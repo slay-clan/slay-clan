@@ -1,6 +1,11 @@
 package com.slayclan.panel;
 
 import com.slayclan.SlayClanConfig;
+import com.slayclan.activity.Account;
+import com.slayclan.buyin.BuyInTrade;
+import com.slayclan.buyin.CompletedTrade;
+import com.slayclan.buyin.UnansweredTrade;
+import com.slayclan.buyin.WaitingTrades;
 import com.slayclan.config.RemoteConfigService;
 import com.slayclan.discord.BotTarget;
 import com.slayclan.discord.PendingPost;
@@ -11,12 +16,16 @@ import com.slayclan.notsent.NotSentReason;
 import com.slayclan.progress.TaskProgressStore;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.image.BufferedImage;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -53,7 +62,9 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -67,6 +78,7 @@ public class SidePanelTest
 	private static final String POINTS = "9,807";
 	private static final String ON_AN_ALT = "Amu Alt";
 	private static final String LOADING = "Loading your clan numbers...";
+	private static final String STAFF_WITH_NOTHING_WAITING = "{'clanCashHeld':0,'lists':[{'title':'Buy-ins: Bingo','state':'taking-buy-ins'}]}";
 
 	@Mock
 	private Client client;
@@ -96,6 +108,8 @@ public class SidePanelTest
 	private SpriteManager spriteManager;
 	@Mock
 	private Player player;
+	@Mock
+	private ScheduledFuture<Object> quietAsks;
 
 	private final AtomicLong clock = new AtomicLong(1_000_000);
 	private final AtomicLong untilRetry = new AtomicLong(120);
@@ -119,6 +133,7 @@ public class SidePanelTest
 		when(panelClient.fetchFresh(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.member())));
 		doAnswer(call -> runNow(call.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
 		doAnswer(call -> runNow(call.getArgument(0))).when(executor).execute(any());
+		doReturn(quietAsks).when(executor).scheduleAtFixedRate(any(Runnable.class), anyLong(), anyLong(), any(TimeUnit.class));
 		GameSide game = new GameSide(client, clientThread, spriteManager, configManager, progressStore);
 		BotSide bot = new BotSide(config, new BotClients(panelClient, rankUpClient), remoteConfigService, pendingPostStore, executor);
 		sidePanel = new SidePanel(game, bot, clientToolbar, eventBus, clock::get);
@@ -313,7 +328,8 @@ public class SidePanelTest
 		new ArrayList<>(backgroundWork).forEach(Runnable::run);
 		settle();
 
-		assertEquals(List.of(false), readsOnTheGameThread);
+		assertFalse(readsOnTheGameThread.isEmpty());
+		assertFalse(readsOnTheGameThread.contains(true));
 	}
 
 	@Test
@@ -341,11 +357,14 @@ public class SidePanelTest
 	}
 
 	@Test
-	public void nothingIsAskedWhileThePanelStaysClosed() throws Exception
+	public void aMemberWhosePanelStaysClosedIsAskedOnlyOnceAtLogin() throws Exception
 	{
 		started();
 
-		verify(panelClient, never()).fetch(any());
+		clock.addAndGet(10 * 60_000);
+		tick();
+
+		verify(panelClient, times(1)).fetch(any());
 	}
 
 	@Test
@@ -803,13 +822,14 @@ public class SidePanelTest
 	public void whileTheBotIsAskedAgainTheGameAndTheKeptPostsAreNotReadAgain() throws Exception
 	{
 		open(started());
+		clearInvocations(pendingPostStore);
 		when(panelClient.fetch(any())).thenReturn(new CompletableFuture<>());
 
 		clock.addAndGet(60_000);
 		tick();
 
 		verify(panelClient, times(2)).fetch(any());
-		verify(pendingPostStore, times(1)).load(anyLong(), any());
+		verify(pendingPostStore, never()).load(anyLong(), any());
 	}
 
 	@Test
@@ -943,12 +963,13 @@ public class SidePanelTest
 		untilRetry.set(5);
 		NavigationButton button = started();
 		open(button);
+		clearInvocations(pendingPostStore);
 
 		clock.addAndGet(6_000);
 		untilRetry.set(599);
 		tick();
 
-		verify(pendingPostStore, times(1)).load(anyLong(), any());
+		verify(pendingPostStore, never()).load(anyLong(), any());
 	}
 
 	@Test
@@ -956,12 +977,13 @@ public class SidePanelTest
 	{
 		NavigationButton button = started();
 		open(button);
+		clearInvocations(pendingPostStore);
 		untilRetry.set(119);
 		clock.addAndGet(1_000);
 
 		tick();
 
-		verify(pendingPostStore, times(1)).load(anyLong(), any());
+		verify(pendingPostStore, never()).load(anyLong(), any());
 	}
 
 	@Test
@@ -1024,6 +1046,286 @@ public class SidePanelTest
 		settle();
 
 		verify(clientToolbar, never()).addNavigation(any());
+	}
+
+	@Test
+	public void afterThePanelIsClosedItsSidebarIconCarriesAYellowDotWhileSomethingWaitsForStaff() throws Exception
+	{
+		NavigationButton plain = started();
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		clock.addAndGet(60_000);
+		open(plain);
+
+		close(plain);
+		settle();
+
+		assertFalse(carriesTheYellowDot(plain));
+		assertTrue(carriesTheYellowDot(lastAdded()));
+		assertSame(plain.getPanel(), lastAdded().getPanel());
+		verify(clientToolbar).removeNavigation(plain);
+	}
+
+	@Test
+	public void theSidebarButtonIsLeftInPlaceWhileThePanelIsOpenSoThePanelDoesNotClose() throws Exception
+	{
+		NavigationButton button = started();
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		clock.addAndGet(60_000);
+		clearInvocations(clientToolbar);
+
+		open(button);
+
+		verify(panelClient, times(2)).fetch(any());
+		verify(clientToolbar, never()).addNavigation(any());
+		verify(clientToolbar, never()).removeNavigation(any());
+	}
+
+	@Test
+	public void theDotLeavesTheSidebarIconOnceNothingWaitsForStaffAnyMore() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		settle();
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(STAFF_WITH_NOTHING_WAITING))));
+		clock.addAndGet(60_000);
+
+		reopen(lastAdded());
+		close(lastAdded());
+		settle();
+
+		assertFalse(carriesTheYellowDot(lastAdded()));
+		verify(clientToolbar, times(3)).addNavigation(any());
+	}
+
+	@Test
+	public void aStaffMembersOwnUnansweredTradeLightsTheSidebarIconAtOnceWhileThePanelIsClosedAndAnsweringItPutsTheDotOut() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(STAFF_WITH_NOTHING_WAITING))));
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		settle();
+		assertFalse(carriesTheYellowDot(lastAdded()));
+
+		tradesWaiting(new WaitingTrades(List.of(tradeFromMuse()), null));
+		assertTrue(carriesTheYellowDot(lastAdded()));
+
+		tradesWaiting(WaitingTrades.NONE);
+		assertFalse(carriesTheYellowDot(lastAdded()));
+	}
+
+	@Test
+	public void aMemberWhoIsNotStaffNeverGetsADotOnTheSidebarIconEvenWithATradeToAnswer() throws Exception
+	{
+		NavigationButton button = started();
+		open(button);
+		close(button);
+
+		tradesWaiting(new WaitingTrades(List.of(tradeFromMuse()), null));
+
+		assertFalse(carriesTheYellowDot(lastAdded()));
+		verify(clientToolbar, times(1)).addNavigation(any());
+	}
+
+	@Test
+	public void theDotLeavesTheSidebarIconWhenTheStaffMemberLogsOut() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		settle();
+
+		sidePanel.onGameStateChanged(gameState(GameState.LOGIN_SCREEN));
+		settle();
+
+		assertFalse(carriesTheYellowDot(lastAdded()));
+	}
+
+	@Test
+	public void theStaffTabShowsOnTheOpenPanelWithItsDotWhenTheBotSendsAStaffBlock() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		NavigationButton button = started();
+
+		open(button);
+
+		assertTrue(visibleButtonTexts(button).contains("Staff"));
+		assertTrue(((PanelParts.DotButton) buttonSaying(button, "Staff")).isDotLit());
+	}
+
+	@Test
+	public void aListFoldedOutOnTheStaffTabIsStillOpenAfterTheSidePanelWasSwitchedOffAndOnAgain() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		NavigationButton button = started();
+		open(button);
+		press(button, "Staff");
+		press(button, "Payouts: Bingo November");
+		when(config.showSidePanel()).thenReturn(false);
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_SIDE_PANEL_KEY));
+		settle();
+		when(config.showSidePanel()).thenReturn(true);
+		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_SIDE_PANEL_KEY));
+		settle();
+
+		open(lastAdded());
+		press(lastAdded(), "Staff");
+
+		assertTrue(texts(lastAdded()).contains("Team Orange, Muse"));
+	}
+
+	@Test
+	public void thePluginAsksAboutClanCashOnlyOnceTheBotsAnswerSaysTheMemberHoldsSome() throws Exception
+	{
+		NavigationButton button = started();
+		assertEquals(0, sidePanel.clanCashHeld());
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		clock.addAndGet(60_000);
+
+		open(button);
+
+		assertEquals(240_000_000, sidePanel.clanCashHeld());
+	}
+
+	@Test
+	public void theClanCashOfAnotherProfileIsForgottenWhenTheProfileChanges() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		NavigationButton button = started();
+		open(button);
+		close(button);
+		when(panelClient.fetch(any())).thenReturn(new CompletableFuture<>());
+
+		sidePanel.onProfileChanged(new ProfileChanged());
+		settle();
+
+		assertEquals(0, sidePanel.clanCashHeld());
+	}
+
+	@Test
+	public void aStaffMemberWhoKeepsThePanelClosedIsAskedQuietlyAtLoginSoTheClanCashQuestionAndTheSidebarDotWork() throws Exception
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGIN_SCREEN);
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		started();
+
+		sidePanel.onGameStateChanged(gameState(GameState.LOGGED_IN));
+		settle();
+
+		assertEquals(240_000_000, sidePanel.clanCashHeld());
+		assertTrue(carriesTheYellowDot(lastAdded()));
+	}
+
+	@Test
+	public void turningThePluginOnWhileLoggedInAsksQuietlyOnceForTheClanCashHeld() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+
+		started();
+
+		verify(panelClient, times(1)).fetch(any());
+		assertEquals(240_000_000, sidePanel.clanCashHeld());
+	}
+
+	@Test
+	public void whileThePanelStaysClosedAStaffMemberIsAskedAgainEveryFiveMinutesAndTheDotFollowsTheAnswer() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		started();
+		assertTrue(carriesTheYellowDot(lastAdded()));
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(STAFF_WITH_NOTHING_WAITING))));
+
+		everyFiveMinutes().run();
+		settle();
+
+		verify(panelClient, times(2)).fetch(any());
+		assertFalse(carriesTheYellowDot(lastAdded()));
+		assertEquals(0, sidePanel.clanCashHeld());
+	}
+
+	@Test
+	public void aMemberWhoIsNotStaffIsNeverAskedAgainWhileThePanelStaysClosed() throws Exception
+	{
+		started();
+
+		everyFiveMinutes().run();
+		settle();
+
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void whileThePanelIsOpenTheFiveMinuteAskAddsNoRequestOfItsOwn() throws Exception
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+		NavigationButton button = started();
+		open(button);
+
+		everyFiveMinutes().run();
+		settle();
+
+		verify(panelClient, times(1)).fetch(any());
+	}
+
+	@Test
+	public void loggingOutStopsTheFiveMinuteAsks() throws Exception
+	{
+		started();
+
+		sidePanel.onGameStateChanged(gameState(GameState.LOGIN_SCREEN));
+		settle();
+
+		verify(quietAsks).cancel(false);
+	}
+
+	@Test
+	public void turningThePluginOffStopsTheFiveMinuteAsks() throws Exception
+	{
+		started();
+
+		sidePanel.shutDown();
+		settle();
+
+		verify(quietAsks).cancel(false);
+	}
+
+	@Test
+	public void aNewProfileIsAskedQuietlyForItsOwnClanCashWhileThePanelIsClosed() throws Exception
+	{
+		started();
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withStaff(PanelJson.STAFF))));
+
+		sidePanel.onProfileChanged(new ProfileChanged());
+		settle();
+
+		assertEquals(240_000_000, sidePanel.clanCashHeld());
+	}
+
+	private Runnable everyFiveMinutes()
+	{
+		ArgumentCaptor<Runnable> task = ArgumentCaptor.forClass(Runnable.class);
+		verify(executor).scheduleAtFixedRate(task.capture(), eq(5L), eq(5L), eq(TimeUnit.MINUTES));
+		return task.getValue();
+	}
+
+	private void tradesWaiting(WaitingTrades trades) throws Exception
+	{
+		SwingUtilities.invokeAndWait(() -> sidePanel.unansweredTradesChanged(trades, trade -> { }));
+		settle();
+	}
+
+	private static UnansweredTrade tradeFromMuse()
+	{
+		return new UnansweredTrade(new BuyInTrade(new CompletedTrade("Muse", 100_000_000), false, new Account("Amu2e", 7L)), Instant.EPOCH);
+	}
+
+	private static boolean carriesTheYellowDot(NavigationButton button)
+	{
+		BufferedImage icon = button.getIcon();
+		return (icon.getRGB(icon.getWidth() - 4, 3) & 0xFFFFFF) == (PanelColors.WAIT_YELLOW.getRGB() & 0xFFFFFF);
 	}
 
 	private static PendingPost keptDrop()

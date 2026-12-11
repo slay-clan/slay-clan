@@ -70,6 +70,20 @@ public class BuyInCheckTest
 		assertFalse(BuyInCheck.asks(CAPTAINS_FROM_ONE_MILLION, new TradeRanks("Captain", null), CompletedTrade.givenTo("Stranger", ENOUGH)));
 	}
 
+	@Test
+	public void gpGivenAwayByAMemberWhoHoldsClanCashMayBeClanCash()
+	{
+		assertTrue(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 1), 240_000_000));
+	}
+
+	@Test
+	public void gpGivenAwayByAMemberWithoutClanCashGpReceivedAndATradeWithoutGpAreNeverClanCash()
+	{
+		assertFalse(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 50_000_000), 0));
+		assertFalse(BuyInCheck.asksAboutClanCash(new CompletedTrade("Muse", 50_000_000), 240_000_000));
+		assertFalse(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 0), 240_000_000));
+	}
+
 	private static CompletedTrade received(long gp)
 	{
 		return new CompletedTrade("Muse", gp);

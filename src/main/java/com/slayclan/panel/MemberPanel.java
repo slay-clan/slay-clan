@@ -32,6 +32,12 @@ public class MemberPanel
 	@EqualsAndHashCode.Include
 	private transient Set<String> sentKeys = Set.of();
 	private List<PanelEvent> events;
+	/**
+	 * Null for a member without the Bot control role and from a bot too old to send it. It is read apart from the
+	 * rest, so a block that cannot be read never takes the member's numbers with it.
+	 */
+	@EqualsAndHashCode.Include
+	private transient StaffBlock staff;
 
 	@Data
 	public static class ClanRanking

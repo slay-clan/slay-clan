@@ -12,7 +12,9 @@ import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
+import java.awt.font.TextAttribute;
 import java.awt.geom.RoundRectangle2D;
+import java.util.Map;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -80,6 +82,11 @@ final class PanelParts
 		label.setPreferredSize(new Dimension(Math.min(label.getPreferredSize().width, width), height));
 		label.setMinimumSize(new Dimension(0, height));
 		return label;
+	}
+
+	static Font struckThrough(Font font)
+	{
+		return font.deriveFont(Map.of(TextAttribute.STRIKETHROUGH, TextAttribute.STRIKETHROUGH_ON));
 	}
 
 	static JLabel small(String text, Color color)
@@ -169,6 +176,13 @@ final class PanelParts
 	static JButton textButton(String text, Color color, Runnable onClick)
 	{
 		return plain(new JButton(text), color, onClick);
+	}
+
+	static DotButton tabButton(String text, Runnable onClick)
+	{
+		DotButton tab = new DotButton(text);
+		plain(tab, PanelColors.MUTED, onClick);
+		return tab;
 	}
 
 	/** For a text from the bot: its tooltip shows the text as typed, like the labels. */
@@ -473,6 +487,51 @@ final class PanelParts
 			painter.setColor(color);
 			painter.fillOval(0, (getHeight() - SIZE) / 2, SIZE, SIZE);
 			painter.dispose();
+		}
+	}
+
+	/** A tab of the panel, which can carry the design's small dot in its top right corner while something waits behind it. */
+	static class DotButton extends JButton
+	{
+		private static final int DOT_SIZE = 6;
+		private static final int DOT_INSET = 4;
+		private boolean dotLit;
+
+		DotButton(String text)
+		{
+			super(text);
+		}
+
+		void setDotLit(boolean lit)
+		{
+			if (dotLit != lit)
+			{
+				dotLit = lit;
+				repaint();
+			}
+		}
+
+		boolean isDotLit()
+		{
+			return dotLit;
+		}
+
+		Color getDotColor()
+		{
+			return PanelColors.WAIT_YELLOW;
+		}
+
+		@Override
+		protected void paintComponent(Graphics graphics)
+		{
+			super.paintComponent(graphics);
+			if (dotLit)
+			{
+				Graphics2D painter = smooth(graphics);
+				painter.setColor(getDotColor());
+				painter.fillOval(getWidth() - DOT_SIZE - DOT_INSET, DOT_INSET, DOT_SIZE, DOT_SIZE);
+				painter.dispose();
+			}
 		}
 	}
 

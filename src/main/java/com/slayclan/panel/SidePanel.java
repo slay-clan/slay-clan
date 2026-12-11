@@ -7,10 +7,12 @@ import com.slayclan.config.RemoteConfig;
 import com.slayclan.notsent.NotSentPost;
 import java.awt.image.BufferedImage;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -33,10 +35,12 @@ import net.runelite.client.util.ImageUtil;
 import net.runelite.client.util.LinkBrowser;
 
 /**
- * Puts the Slay Clan panel in the sidebar and keeps it current. The bot is asked only while the panel is open,
- * the member is logged in and posting is set up, and never from the client thread: the request runs on OkHttp's
- * threads, the game is read on the client thread, the kept posts on the executor, and the drawing on the Swing
- * thread, which also owns every field here except the volatile ones.
+ * Puts the Slay Clan panel in the sidebar and keeps it current. The bot is asked once a minute while the panel is
+ * open, the member is logged in and posting is set up. While it is closed the bot is asked quietly at login, and
+ * then every five minutes only while its last answer had a staff block, so the clan cash question and the sidebar
+ * dot follow the bot for staff and members make no extra requests. Nothing is asked from the client thread: the
+ * request runs on OkHttp's threads, the game is read on the client thread, the kept posts on the executor, and the
+ * drawing on the Swing thread, which also owns every field here except the volatile ones.
  */
 @Slf4j
 @Singleton
@@ -48,6 +52,7 @@ public class SidePanel
 	private static final int SIDEBAR_PRIORITY = 7;
 	private static final int TICK_MILLIS = 1_000;
 	private static final long POSTS_REDRAW_MILLIS = 60_000;
+	private static final long QUIET_ASK_MINUTES = 5;
 	private static final Set<String> KEYS_THAT_CHANGE_WHO_IS_ASKED = Set.of(
 		SlayClanConfig.ENABLED_KEY, SlayClanConfig.BOT_URL_KEY, SlayClanConfig.CLAN_TOKEN_KEY);
 	private static final RetryRounds NO_RETRY_ROUNDS = new RetryRounds()
@@ -83,7 +88,12 @@ public class SidePanel
 	private boolean started;
 	private SlayClanPanel panel;
 	private NavigationButton navigationButton;
+	private BufferedImage sidebarIcon;
+	private boolean sidebarIconDotted;
+	private final Set<String> openStaffRows = new HashSet<>();
+	private volatile long clanCashHeld;
 	private boolean open;
+	private ScheduledFuture<?> quietAsks;
 	private boolean asking;
 	private boolean rankUpOnItsWay;
 	private final RankUpRequests rankUpRequests;
@@ -133,6 +143,10 @@ public class SidePanel
 		{
 			started = true;
 			followTheShowSetting();
+			if (loggedIn)
+			{
+				startQuietAsks();
+			}
 		});
 	}
 
@@ -142,6 +156,7 @@ public class SidePanel
 		SwingUtilities.invokeLater(() ->
 		{
 			started = false;
+			stopQuietAsks();
 			removeFromSidebar();
 		});
 	}
@@ -160,7 +175,54 @@ public class SidePanel
 		}
 		if (loggedIn != wasLoggedIn)
 		{
-			SwingUtilities.invokeLater(this::askIfDueOrDraw);
+			boolean nowLoggedIn = loggedIn;
+			SwingUtilities.invokeLater(() -> loginChanged(nowLoggedIn));
+		}
+	}
+
+	private void loginChanged(boolean nowLoggedIn)
+	{
+		askIfDueOrDraw();
+		if (nowLoggedIn)
+		{
+			startQuietAsks();
+		}
+		else
+		{
+			stopQuietAsks();
+		}
+	}
+
+	private void startQuietAsks()
+	{
+		stopQuietAsks();
+		askQuietly();
+		quietAsks = bot.every(QUIET_ASK_MINUTES, () -> SwingUtilities.invokeLater(this::askQuietlyWhileStaff));
+	}
+
+	private void stopQuietAsks()
+	{
+		if (quietAsks != null)
+		{
+			quietAsks.cancel(false);
+			quietAsks = null;
+		}
+	}
+
+	private void askQuietlyWhileStaff()
+	{
+		if (hasAStaffBlock(numbers))
+		{
+			askQuietly();
+		}
+	}
+
+	// An open panel asks once a minute by itself
+	private void askQuietly()
+	{
+		if (!open)
+		{
+			ask();
 		}
 	}
 
@@ -241,13 +303,11 @@ public class SidePanel
 			.askToRankUp(this::askToRankUp)
 			.hidesDoneTasks(bot::hidesDoneTasks)
 			.rememberHidesDoneTasks(game::rememberHidesDoneTasks)
+			.openStaffRows(openStaffRows)
 			.build());
-		navigationButton = NavigationButton.builder()
-			.tooltip("Slay Clan")
-			.icon(sidebarIcon(icon))
-			.priority(SIDEBAR_PRIORITY)
-			.panel(panel)
-			.build();
+		sidebarIcon = sidebarIcon(icon);
+		sidebarIconDotted = false;
+		navigationButton = sidebarButton(sidebarIcon);
 		clientToolbar.addNavigation(navigationButton);
 		panel.showUnansweredTrades(unansweredTrades, answerTrade);
 		draw();
@@ -261,11 +321,42 @@ public class SidePanel
 			clientToolbar.removeNavigation(navigationButton);
 		}
 		navigationButton = null;
+		sidebarIconDotted = false;
 		panel = null;
 		shownView = null;
 		open = false;
 		forgetAnswers();
 		icons.clear();
+	}
+
+	private NavigationButton sidebarButton(BufferedImage icon)
+	{
+		return NavigationButton.builder()
+			.tooltip("Slay Clan")
+			.icon(icon)
+			.priority(SIDEBAR_PRIORITY)
+			.panel(panel)
+			.build();
+	}
+
+	private void followTheStaffDot()
+	{
+		boolean waits = StaffView.waits(shownView == null ? null : shownView.getStaff(), unansweredTrades);
+		if (mayChangeTheSidebarIconTo(waits))
+		{
+			NavigationButton shown = navigationButton;
+			sidebarIconDotted = waits;
+			navigationButton = sidebarButton(waits ? PanelIcons.withWaitingDot(sidebarIcon) : sidebarIcon);
+			clientToolbar.removeNavigation(shown);
+			clientToolbar.addNavigation(navigationButton);
+		}
+	}
+
+	// A sidebar button cannot change its icon, so it is replaced, and replacing the button of an open panel would close the panel.
+	// While the panel is open the dot shows on its Staff tab, and the icon follows when the panel closes
+	private boolean mayChangeTheSidebarIconTo(boolean dotted)
+	{
+		return navigationButton != null && !open && dotted != sidebarIconDotted;
 	}
 
 	private static BufferedImage sidebarIcon(BufferedImage icon)
@@ -285,6 +376,7 @@ public class SidePanel
 	{
 		open = false;
 		ticker.stop();
+		followTheStaffDot();
 	}
 
 	private void askToRankUp(RankUp rankUp)
@@ -348,6 +440,23 @@ public class SidePanel
 		return member == null ? null : member.getRank();
 	}
 
+	/** The gp of clan cash the bot's last answer says the member holds, 0 for a member who is not staff. Read from any thread. */
+	public long clanCashHeld()
+	{
+		return clanCashHeld;
+	}
+
+	private void rememberClanCashHeld()
+	{
+		Double held = hasAStaffBlock(numbers) ? numbers.getStaff().getClanCashHeld() : null;
+		clanCashHeld = held == null ? 0 : held.longValue();
+	}
+
+	private static boolean hasAStaffBlock(MemberPanel member)
+	{
+		return member != null && member.getStaff() != null;
+	}
+
 	/** Called on the Swing thread whenever a trade starts or stops waiting for a buy-in answer. */
 	public void unansweredTradesChanged(WaitingTrades trades, Consumer<UnansweredTrade> answer)
 	{
@@ -356,6 +465,7 @@ public class SidePanel
 		if (panel != null)
 		{
 			panel.showUnansweredTrades(trades, answer);
+			followTheStaffDot();
 		}
 	}
 
@@ -467,6 +577,7 @@ public class SidePanel
 	{
 		forgetAnswers();
 		askIfDueOrDraw();
+		askQuietly();
 	}
 
 	// The gate goes with the answers: with nothing to show, waiting out the minute would only show "Loading"
@@ -481,6 +592,7 @@ public class SidePanel
 		asking = false;
 		latest = null;
 		numbers = null;
+		rememberClanCashHeld();
 		lastDrawing = PanelNotice.Drawing.WHOLE;
 		gate.reset();
 	}
@@ -550,6 +662,7 @@ public class SidePanel
 		{
 			numbers = null;
 		}
+		rememberClanCashHeld();
 		log.debug("Side panel answer from the clan bot: {}", fetch.getOutcome());
 		draw();
 	}
@@ -589,6 +702,7 @@ public class SidePanel
 			drawing++;
 			shownView = null;
 			panel.hideNumbers();
+			followTheStaffDot();
 		}
 	}
 
@@ -688,6 +802,7 @@ public class SidePanel
 		{
 			shownView = view;
 			panel.showNumbers(view, icons);
+			followTheStaffDot();
 		}
 		icons.fetch(view.iconTitles(), this::redrawWithNewIcon);
 	}

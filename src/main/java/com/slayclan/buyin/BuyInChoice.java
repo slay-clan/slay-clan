@@ -10,7 +10,8 @@ public class BuyInChoice
 	{
 		BUY_IN("buy-in"),
 		PASSED_ON("passed-on"),
-		PAYOUT("payout");
+		PAYOUT("payout"),
+		PAID_OUT("paid-out");
 
 		@Getter
 		private final String name;
@@ -24,4 +25,9 @@ public class BuyInChoice
 	BuyInEvent event;
 	Kind kind;
 	String label;
+
+	public boolean isClanCash()
+	{
+		return event == null;
+	}
 }

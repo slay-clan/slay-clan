@@ -17,7 +17,8 @@ public enum PostKind
 	CA_SNAPSHOT("ca-snapshot", true),
 	PB("pb", false),
 	PB_SNAPSHOT("pb-snapshot", true),
-	BUY_IN("buy-in", false);
+	BUY_IN("buy-in", false),
+	CLAN_CASH("clan-cash", false);
 
 	@Getter
 	private final String name;
