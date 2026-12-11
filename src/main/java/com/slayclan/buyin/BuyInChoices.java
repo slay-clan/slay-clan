@@ -42,6 +42,28 @@ public final class BuyInChoices
 		return List.copyOf(choices);
 	}
 
+	/**
+	 * The plugin can only guess whether the partner is staff, from their rank holding buy-ins; the bot decides and
+	 * corrects the kind.
+	 */
+	public static BuyInChoice clanCashTo(BuyInTrade given)
+	{
+		BuyInChoice.Kind kind = given.isPartnerHoldsBuyIns() ? BuyInChoice.Kind.PASSED_ON : BuyInChoice.Kind.PAID_OUT;
+		return new BuyInChoice(null, kind, "Clan cash to " + given.getTrade().getPartner());
+	}
+
+	/** Gp a member who holds clan cash gave away may have been clan cash instead of a payout, so that is offered last. */
+	public static List<BuyInChoice> withClanCash(BuyInTrade trade, List<BuyInChoice> choices, long clanCashHeld)
+	{
+		if (!BuyInCheck.asksAboutClanCash(trade.getTrade(), clanCashHeld))
+		{
+			return choices;
+		}
+		List<BuyInChoice> offered = new ArrayList<>(choices);
+		offered.add(clanCashTo(trade));
+		return List.copyOf(offered);
+	}
+
 	private static List<BuyInChoice> payouts(List<BuyInEvent> events)
 	{
 		List<BuyInChoice> choices = new ArrayList<>();

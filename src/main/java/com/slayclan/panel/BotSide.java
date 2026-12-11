@@ -10,6 +10,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
@@ -89,6 +91,11 @@ public class BotSide
 	void offTheGameAndSwingThreads(Runnable work)
 	{
 		executor.execute(work);
+	}
+
+	ScheduledFuture<?> every(long minutes, Runnable task)
+	{
+		return executor.scheduleAtFixedRate(task, minutes, minutes, TimeUnit.MINUTES);
 	}
 
 	List<PendingPost> keptPosts(GameRead game)

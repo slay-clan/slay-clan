@@ -24,9 +24,9 @@ import net.runelite.api.Client;
 /**
  * Not modal, so the game keeps running while the question is open and a player can keep trading. It never takes
  * the keyboard either: the player may be typing or pressing space in the game when it opens, which would
- * otherwise press the first event. Closing the window leaves the trade waiting in the side panel, which is also
- * the way out when no event is offered. Event titles
- * and names come from the bot and other players, so no text here is read as HTML.
+ * otherwise press the first event. Closing the window leaves the trade waiting in the side panel, which is also the
+ * way out when no event is offered; a clan cash question is asked once and never kept. Event titles and names come
+ * from the bot and other players, so no text here is read as HTML.
  */
 @Singleton
 public class BuyInDialog implements BuyInAsker
@@ -48,7 +48,7 @@ public class BuyInDialog implements BuyInAsker
 	public void ask(BuyInQuestion question, Consumer<BuyInAnswer> answered)
 	{
 		Window game = SwingUtilities.getWindowAncestor(client.getCanvas());
-		JDialog dialog = new JDialog(game, "Slay Clan " + question.getTrade().getTrade().getTrade().mayBe());
+		JDialog dialog = new JDialog(game, title(question));
 		AtomicBoolean done = new AtomicBoolean();
 		Consumer<BuyInAnswer> answerOnce = answer ->
 		{
@@ -83,17 +83,22 @@ public class BuyInDialog implements BuyInAsker
 		new ArrayList<>(open).forEach(JDialog::dispose);
 	}
 
+	static String title(BuyInQuestion question)
+	{
+		return question.isAboutClanCash() ? "Slay Clan" : "Slay Clan " + question.subject();
+	}
+
 	static JPanel content(BuyInQuestion question, Consumer<BuyInAnswer> answer)
 	{
 		CompletedTrade trade = question.getTrade().getTrade().getTrade();
 		JPanel choices = new JPanel(new GridLayout(0, 1, 0, 4));
 		question.getChoices().forEach(choice -> choices.add(button(choice.getLabel(), () -> answer.accept(BuyInAnswer.chose(choice)))));
-		choices.add(button("No, not a " + trade.mayBe(), () -> answer.accept(BuyInAnswer.NO)));
+		choices.add(button(question.noLabel(), () -> answer.accept(BuyInAnswer.NO)));
 		JPanel content = new JPanel(new BorderLayout(0, 10));
 		content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 		JPanel asked = new JPanel(new GridLayout(0, 1, 0, 4));
-		asked.add(plainText(new JLabel(trade.summary() + ". Was this a " + trade.mayBe() + "?")));
-		if (question.getChoices().isEmpty())
+		asked.add(plainText(new JLabel(question.asked())));
+		if (question.offersNoEvent())
 		{
 			asked.add(plainText(new JLabel(trade.isGivenAway() ? NO_PAYOUT_EVENTS : NO_EVENTS)));
 		}

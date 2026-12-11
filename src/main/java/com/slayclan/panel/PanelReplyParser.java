@@ -2,14 +2,18 @@ package com.slayclan.panel;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import java.util.Set;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class PanelReplyParser
 {
 	private static final String STATUS_OK = "ok";
 	private static final String STATUS_REFUSED = "refused";
+	private static final String STAFF_KEY = "staff";
 
 	private final Gson gson;
 
@@ -50,7 +54,9 @@ public class PanelReplyParser
 		}
 		if (carriesThePanel(reply))
 		{
-			reply.getPanel().setSentKeys(sentKeys(tree));
+			JsonObject panel = tree.getAsJsonObject().getAsJsonObject("panel");
+			reply.getPanel().setSentKeys(Set.copyOf(panel.keySet()));
+			reply.getPanel().setStaff(staffIn(panel));
 			return PanelFetch.loaded(reply.getPanel().withoutGaps());
 		}
 		return PanelFetch.failed(PanelFetch.Outcome.UNAVAILABLE);
@@ -61,8 +67,26 @@ public class PanelReplyParser
 		return STATUS_OK.equals(reply.getStatus()) && reply.getPanel() != null;
 	}
 
-	private static Set<String> sentKeys(JsonElement tree)
+	private static boolean isAnObject(JsonElement element)
 	{
-		return Set.copyOf(tree.getAsJsonObject().getAsJsonObject("panel").keySet());
+		return element != null && element.isJsonObject();
+	}
+
+	private StaffBlock staffIn(JsonObject panel)
+	{
+		JsonElement staff = panel.get(STAFF_KEY);
+		if (!isAnObject(staff))
+		{
+			return null;
+		}
+		try
+		{
+			return gson.fromJson(staff, StaffBlock.class);
+		}
+		catch (JsonParseException unreadable)
+		{
+			log.debug("The clan bot's staff block could not be read ({})", unreadable.getClass().getSimpleName());
+			return null;
+		}
 	}
 }

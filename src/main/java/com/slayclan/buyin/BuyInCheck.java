@@ -11,6 +11,17 @@ public final class BuyInCheck
 		return isTradeWithClanMember(ranks) && settings.logsBuyIns(ranks.getOwn()) && isEnoughGp(settings, trade);
 	}
 
+	/** Clan cash only ever leaves the member who holds it, so gp received is not asked about, and neither is a trade without gp. */
+	public static boolean asksAboutClanCash(CompletedTrade trade, long clanCashHeld)
+	{
+		return clanCashHeld > 0 && gaveGpAway(trade);
+	}
+
+	private static boolean gaveGpAway(CompletedTrade trade)
+	{
+		return trade.isGivenAway() && trade.getGp() > 0;
+	}
+
 	public static boolean partnerHoldsBuyIns(BuyInSettings settings, TradeRanks ranks)
 	{
 		return isTradeWithClanMember(ranks) && settings.logsBuyIns(ranks.getPartner());
@@ -35,7 +46,7 @@ public final class BuyInCheck
 		return gp > 0 && gp >= settings.getMinimum();
 	}
 
-	private static boolean isTradeWithClanMember(TradeRanks ranks)
+	public static boolean isTradeWithClanMember(TradeRanks ranks)
 	{
 		return ranks.getPartner() != null;
 	}
