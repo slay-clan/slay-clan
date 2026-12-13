@@ -211,6 +211,83 @@ public class SidePanelTest
 	}
 
 	@Test
+	public void whenTheBotIsTooSlowToAnswerTheChatSaysSoAndThePanelIsRefreshedAtOnce() throws Exception
+	{
+		answerThePanelWith(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\""));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.TIMED_OUT));
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			eq("<col=ff0000>Slay Clan: The clan bot is slow to answer, the panel shows if your rank-up request went through.</col>"), isNull());
+		verify(panelClient, times(1)).fetchFresh(any());
+	}
+
+	@Test
+	public void afterTheBotWasTooSlowTheBoxShowsWaitingWhenTheRefreshSaysTheRequestIsOpen() throws Exception
+	{
+		answerThePanelWith(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\""));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.TIMED_OUT));
+		when(panelClient.fetchFresh(any())).thenReturn(CompletableFuture.completedFuture(
+			PanelFetch.loaded(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"open\""))));
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+
+		assertTrue(texts(button).contains("Rank-up request sent"));
+		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+	}
+
+	@Test
+	public void whileTheRefreshAfterASlowAnswerIsOnItsWayTheBoxKeepsShowingSending() throws Exception
+	{
+		answerThePanelWith(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\""));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.TIMED_OUT));
+		when(panelClient.fetchFresh(any())).thenReturn(new CompletableFuture<>());
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+
+		assertTrue(visibleButtonTexts(button).contains("Sending..."));
+		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+	}
+
+	@Test
+	public void afterTheBotWasTooSlowAnOlderBotThatSaysNothingAboutOpenRequestsBringsTheAskButtonBack() throws Exception
+	{
+		answerThePanelWith(PanelJson.withRankUp("", null, true));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.TIMED_OUT));
+		when(panelClient.fetchFresh(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+
+		assertTrue(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+		assertFalse(visibleButtonTexts(button).contains("Sending..."));
+	}
+
+	@Test
+	public void whenTheBotCannotBeReachedTheChatSaysSoAndThePanelIsNotRefreshed() throws Exception
+	{
+		answerThePanelWith(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\""));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.UNREACHABLE));
+		NavigationButton button = started();
+		open(button);
+
+		press(button, "Ask staff for a rank up");
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			eq("<col=ff0000>Slay Clan: The clan bot could not be reached, try again later.</col>"), isNull());
+		verify(panelClient, never()).fetchFresh(any());
+		assertTrue(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+	}
+
+	@Test
 	public void pressingAskStaffTwiceBeforeTheBoxRedrawsSendsOnlyOneRequest() throws Exception
 	{
 		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(PanelJson.withRankUp("", null, true))));
@@ -274,6 +351,59 @@ public class SidePanelTest
 		sidePanel.tick();
 		settle();
 		assertTrue(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+	}
+
+	@Test
+	public void aRankUpRequestTheBotSaysIsOpenShowsWaitingOnAClientThatNeverSentIt() throws Exception
+	{
+		answerThePanelWith(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"open\""));
+		NavigationButton button = started();
+
+		open(button);
+
+		assertTrue(texts(button).contains("Rank-up request sent"));
+		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+	}
+
+	@Test
+	public void whenStaffRejectTheRequestTheNextPanelAnswerShowsWhatStaffSaidAndTheAskButtonAtOnce() throws Exception
+	{
+		answerThePanelWith(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\""));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.sent("Your rank-up request to Legend was sent to staff.")));
+		NavigationButton button = started();
+		open(button);
+		press(button, "Ask staff for a rank up");
+		assertTrue(texts(button).contains("Rank-up request sent"));
+
+		answerThePanelWith(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\",\"rankUpRejectReason\":\"Not enough clan events yet\""));
+		clock.addAndGet(60_000);
+		tick();
+
+		assertTrue(texts(button).contains("Rank-up request rejected"));
+		assertTrue(texts(button).contains("Staff said: Not enough clan events yet"));
+		assertTrue(visibleButtonTexts(button).contains("Ask staff for a rank up"));
+	}
+
+	@Test
+	public void aClosedPanelAnswerAskedForBeforeTheRankUpRequestWasSentKeepsTheBoxWaiting() throws Exception
+	{
+		answerThePanelWith(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\""));
+		when(rankUpClient.request(any())).thenReturn(CompletableFuture.completedFuture(RankUpAnswer.sent("Your rank-up request to Legend was sent to staff.")));
+		NavigationButton button = started();
+		open(button);
+		CompletableFuture<PanelFetch> askedBeforeTheSend = new CompletableFuture<>();
+		when(panelClient.fetch(any())).thenReturn(askedBeforeTheSend);
+		clock.addAndGet(60_000);
+		tick();
+
+		clock.addAndGet(1_000);
+		press(button, "Ask staff for a rank up");
+		askedBeforeTheSend.complete(PanelFetch.loaded(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\"")));
+		settle();
+
+		verify(panelClient, times(2)).fetch(any());
+		assertTrue(texts(button).contains("Rank-up request sent"));
+		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
 	}
 
 	@Test
@@ -1048,6 +1178,11 @@ public class SidePanelTest
 				return retryRoundsFinished.get();
 			}
 		};
+	}
+
+	private void answerThePanelWith(MemberPanel member)
+	{
+		when(panelClient.fetch(any())).thenReturn(CompletableFuture.completedFuture(PanelFetch.loaded(member)));
 	}
 
 	private NavigationButton started() throws Exception

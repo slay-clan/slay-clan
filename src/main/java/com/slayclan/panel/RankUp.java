@@ -39,6 +39,9 @@ public class RankUp
 	/** Where the member's own request is, so the box can show it instead of the button. */
 	@Builder.Default
 	Progress progress = Progress.ASK;
+	/** Staff's reason for rejecting the member's latest request; empty when it was not rejected or the bot does not say. */
+	@Builder.Default
+	String rejectReason = "";
 	/** Null when the member is not ready. */
 	String buttonLabel;
 	/** The rank up channel to open when the bot cannot take the request; null when the clan config has no link. */
@@ -55,10 +58,15 @@ public class RankUp
 	/** Empty for a rank without a next rank reached by points. */
 	public static Optional<RankUp> of(MemberPanel panel, PanelSettings settings)
 	{
-		return RankBar.of(panel).map(bar -> of(bar.isReady(), panel.getNextRank(), settings));
+		return RankBar.of(panel).map(bar -> of(bar.isReady(), panel.getNextRank(), settings, BotRankUpRequest.rejectReasonIn(panel)));
 	}
 
-	private static RankUp of(boolean ready, MemberPanel.NextRank next, PanelSettings settings)
+	boolean isRejected()
+	{
+		return progress == Progress.ASK && !rejectReason.isEmpty();
+	}
+
+	private static RankUp of(boolean ready, MemberPanel.NextRank next, PanelSettings settings, String rejectReason)
 	{
 		String channel = PanelText.trimmed(settings.getRankUpChannel());
 		String requirement = requirementOf(next);
@@ -66,9 +74,9 @@ public class RankUp
 		String stats = note.isEmpty() ? "" : progressLine(next.getWiseOldMan());
 		if (!ready)
 		{
-			return builder().stats(stats).barNote(note).build();
+			return builder().stats(stats).barNote(note).rejectReason(rejectReason).build();
 		}
-		return builder().ready(true).stats(stats).readyNote(readyRequirement(requirement))
+		return builder().ready(true).stats(stats).readyNote(readyRequirement(requirement)).rejectReason(rejectReason)
 			.buttonLabel(ASK_STAFF).fallbackUrl(settings.getRankUpUrl()).fallbackLine(whereToAsk(channel) + ".").build();
 	}
 

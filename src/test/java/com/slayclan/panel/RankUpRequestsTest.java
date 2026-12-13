@@ -16,7 +16,7 @@ public class RankUpRequestsTest
 	@Test
 	public void anAccountThatNeverAskedCanAsk()
 	{
-		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero"));
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
 	}
 
 	@Test
@@ -24,7 +24,7 @@ public class RankUpRequestsTest
 	{
 		requests.sending(MAIN);
 
-		assertEquals(RankUp.Progress.SENDING, requests.progressOf(MAIN, "Hero"));
+		assertEquals(RankUp.Progress.SENDING, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
 	}
 
 	@Test
@@ -33,17 +33,17 @@ public class RankUpRequestsTest
 		requests.sending(MAIN);
 		requests.sent(MAIN, "Hero");
 
-		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero"));
-		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Legend"));
+		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Legend", BotRankUpRequest.NOT_SAID));
 	}
 
 	@Test
 	public void onceTheRankChangedTheWaitingStateDoesNotComeBackWhenTheOldRankIsReadAgain()
 	{
 		requests.sent(MAIN, "Hero");
-		requests.progressOf(MAIN, "Legend");
+		requests.progressOf(MAIN, "Legend", BotRankUpRequest.NOT_SAID);
 
-		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero"));
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
 	}
 
 	@Test
@@ -52,7 +52,7 @@ public class RankUpRequestsTest
 		requests.sending(MAIN);
 		requests.failed(MAIN);
 
-		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero"));
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
 	}
 
 	@Test
@@ -60,7 +60,7 @@ public class RankUpRequestsTest
 	{
 		requests.sent(MAIN, "Hero");
 
-		assertEquals(RankUp.Progress.ASK, requests.progressOf(ALT, "Hero"));
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(ALT, "Hero", BotRankUpRequest.NOT_SAID));
 	}
 
 	@Test
@@ -68,8 +68,8 @@ public class RankUpRequestsTest
 	{
 		requests.sent(MAIN, null);
 
-		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero"));
-		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Legend"));
+		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
+		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Legend", BotRankUpRequest.NOT_SAID));
 	}
 
 	@Test
@@ -78,9 +78,9 @@ public class RankUpRequestsTest
 		requests.sent(MAIN, "Hero");
 
 		now.addAndGet(HALF_AN_HOUR - 1);
-		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero"));
+		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
 		now.addAndGet(1);
-		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero"));
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
 	}
 
 	@Test
@@ -90,6 +90,69 @@ public class RankUpRequestsTest
 
 		now.addAndGet(HALF_AN_HOUR);
 
-		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero"));
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
+	}
+
+	@Test
+	public void theBotSayingARequestIsOpenShowsWaitingOnAClientThatNeverSentIt()
+	{
+		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero", botSays(BotRankUpRequest.Status.OPEN)));
+	}
+
+	@Test
+	public void theBotSayingARequestIsOpenKeepsItWaitingPastHalfAnHour()
+	{
+		requests.sent(MAIN, "Hero");
+
+		now.addAndGet(HALF_AN_HOUR);
+
+		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero", botSays(BotRankUpRequest.Status.OPEN)));
+	}
+
+	@Test
+	public void theBotSayingTheRequestIsClosedBringsTheButtonBackAtOnce()
+	{
+		requests.sent(MAIN, "Hero");
+		now.addAndGet(1_000);
+
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero", botSays(BotRankUpRequest.Status.CLOSED)));
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero", BotRankUpRequest.NOT_SAID));
+	}
+
+	@Test
+	public void aClosedAnswerAskedForBeforeTheRequestWasSentKeepsTheRequestWaiting()
+	{
+		BotRankUpRequest askedBeforeTheSend = botSays(BotRankUpRequest.Status.CLOSED);
+		now.addAndGet(1_000);
+		requests.sending(MAIN);
+		requests.sent(MAIN, "Hero");
+
+		assertEquals(RankUp.Progress.WAITING, requests.progressOf(MAIN, "Hero", askedBeforeTheSend));
+	}
+
+	@Test
+	public void aClosedAnswerAskedForBeforeTheRequestWasSentStillLetsTheMemberAskAgainAfterHalfAnHour()
+	{
+		BotRankUpRequest askedBeforeTheSend = botSays(BotRankUpRequest.Status.CLOSED);
+		now.addAndGet(1_000);
+		requests.sent(MAIN, "Hero");
+
+		now.addAndGet(HALF_AN_HOUR);
+
+		assertEquals(RankUp.Progress.ASK, requests.progressOf(MAIN, "Hero", askedBeforeTheSend));
+	}
+
+	@Test
+	public void whileTheRequestIsGoingOutTheAccountShowsSendingWhateverTheBotSays()
+	{
+		requests.sending(MAIN);
+
+		assertEquals(RankUp.Progress.SENDING, requests.progressOf(MAIN, "Hero", botSays(BotRankUpRequest.Status.OPEN)));
+		assertEquals(RankUp.Progress.SENDING, requests.progressOf(MAIN, "Hero", botSays(BotRankUpRequest.Status.CLOSED)));
+	}
+
+	private BotRankUpRequest botSays(BotRankUpRequest.Status status)
+	{
+		return new BotRankUpRequest(status, now.get());
 	}
 }

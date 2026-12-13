@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
+import javax.swing.JLabel;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -54,6 +55,61 @@ public class MeTabRankUpButtonTest
 	}
 
 	@Test
+	public void afterStaffRejectedTheRequestTheBoxSaysSoWithWhatStaffSaidAndOffersTheButtonAgain()
+	{
+		MeTab tab = MeTabs.showing(MeTabs.sources(rejected("Not enough clan events yet")));
+
+		List<String> texts = PanelTexts.visible(tab);
+		assertTrue(texts.contains("Rank-up request rejected"));
+		assertTrue(texts.contains("Staff said: Not enough clan events yet"));
+		assertFalse(texts.contains("Ready to rank up"));
+		assertTrue(texts.indexOf("Staff said: Not enough clan events yet") > texts.indexOf("Rank-up request rejected"));
+		assertTrue(button(tab, BUTTON).isPresent());
+	}
+
+	@Test
+	public void theRejectedHeadingFitsTheSidePanelWithoutBeingCut()
+	{
+		MeTab tab = MeTabs.showing(MeTabs.sources(rejected("Not enough clan events yet")));
+
+		JLabel heading = withEverythingInside(tab)
+			.filter(JLabel.class::isInstance)
+			.map(JLabel.class::cast)
+			.filter(label -> "Rank-up request rejected".equals(label.getText()))
+			.findFirst().orElseThrow();
+		assertTrue("heading wants " + heading.getPreferredSize().width, heading.getPreferredSize().width <= PanelParts.BOX_TEXT_WIDTH);
+	}
+
+	@Test
+	public void aRequestClosedWithoutARejectionShowsTheUsualReadyBoxAndButton()
+	{
+		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\"")));
+
+		assertTrue(PanelTexts.visible(tab).contains("Ready to rank up"));
+		assertFalse(PanelTexts.visible(tab).contains("Rank-up request rejected"));
+		assertTrue(button(tab, BUTTON).isPresent());
+	}
+
+	@Test
+	public void aRejectReasonFromABotThatDoesNotSayTheRequestIsClosedIsNotShown()
+	{
+		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.readyWithRankUpRequest("\"rankUpRejectReason\":\"Not enough clan events yet\"")));
+
+		assertTrue(PanelTexts.visible(tab).contains("Ready to rank up"));
+		assertFalse(PanelTexts.visible(tab).contains("Staff said: Not enough clan events yet"));
+	}
+
+	@Test
+	public void aNewRequestSentAfterARejectionShowsTheWaitingBoxInsteadOfTheRejection()
+	{
+		MeTab tab = MeTabs.showing(MeTabs.sources(rejected("Not enough clan events yet")).rankUpProgress(RankUp.Progress.WAITING));
+
+		assertTrue(PanelTexts.visible(tab).contains("Rank-up request sent"));
+		assertFalse(PanelTexts.visible(tab).contains("Rank-up request rejected"));
+		assertFalse(PanelTexts.visible(tab).contains("Staff said: Not enough clan events yet"));
+	}
+
+	@Test
 	public void aMemberStillClimbingHasNoButtonToAskForARankUp()
 	{
 		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.withRankUp("", null, false)));
@@ -68,6 +124,11 @@ public class MeTabRankUpButtonTest
 		MeTab tab = MeTabs.showing(MeTabs.sources(PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, notMet, true)));
 
 		assertEquals(Optional.empty(), button(tab, BUTTON));
+	}
+
+	private static MemberPanel rejected(String reason)
+	{
+		return PanelJson.readyWithRankUpRequest("\"rankUpRequest\":\"closed\",\"rankUpRejectReason\":\"" + reason + "\"");
 	}
 
 	private static Optional<AbstractButton> button(Container container, String text)
