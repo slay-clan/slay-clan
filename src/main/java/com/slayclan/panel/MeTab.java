@@ -23,7 +23,8 @@ class MeTab extends JPanel
 	private static final int STAR_COLUMN = 10;
 	private static final float POINTS_FONT_SIZE = 26f;
 	private static final String READY_LINE = "Your rank changes when staff approve your request.";
-	private static final String WAITING_HEADING = "Rank-up request sent, waiting for staff";
+	private static final String WAITING_HEADING = "Rank-up request sent";
+	private static final String WAITING_LINE = "Waiting for staff. Your rank changes when they approve it.";
 	private static final String SENDING_LABEL = "Sending...";
 	private static final int POSTS_SHOWN = 5;
 	private static final String NOTHING_WAITING = "Nothing is waiting. New posts show here until staff review them.";
@@ -196,7 +197,7 @@ class MeTab extends JPanel
 		heading.setIcon(PanelIcons.readyTick(PanelColors.GOOD_GREEN, PanelColors.TICK_MARK));
 		heading.setIconTextGap(7);
 		box.add(heading);
-		box.add(PanelParts.wrapped(READY_LINE, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+		box.add(PanelParts.wrapped(readyLine(rankUp), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
 		if (!rankUp.getReadyNote().isEmpty())
 		{
 			box.add(PanelParts.wrapped(rankUp.getReadyNote(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
@@ -211,7 +212,17 @@ class MeTab extends JPanel
 
 	private String readyHeading(RankUp rankUp)
 	{
-		return rankUp.getProgress() == RankUp.Progress.WAITING ? WAITING_HEADING : view.getAccounts().rankUpHeading();
+		return isWaiting(rankUp) ? WAITING_HEADING : view.getAccounts().rankUpHeading();
+	}
+
+	private static String readyLine(RankUp rankUp)
+	{
+		return isWaiting(rankUp) ? WAITING_LINE : READY_LINE;
+	}
+
+	private static boolean isWaiting(RankUp rankUp)
+	{
+		return rankUp.getProgress() == RankUp.Progress.WAITING;
 	}
 
 	private static boolean showsAskButton(RankUp rankUp)
