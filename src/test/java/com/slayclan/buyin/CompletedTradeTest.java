@@ -16,4 +16,11 @@ public class CompletedTradeTest
 	{
 		assertEquals("You gave Muse 100m", CompletedTrade.givenTo("Muse", 100_000_000).summary());
 	}
+
+	@Test
+	public void aTradeThatTheShortFormWouldCutShortIsShownInFullGp()
+	{
+		assertEquals("Muse gave you 79,388,500", new CompletedTrade("Muse", 79_388_500).summary());
+		assertEquals("You gave Muse 79,388,500", CompletedTrade.givenTo("Muse", 79_388_500).summary());
+	}
 }

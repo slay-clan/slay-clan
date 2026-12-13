@@ -45,4 +45,24 @@ public class NumbersTest
 	{
 		assertEquals("999.99m", Numbers.compact(999_999_999L));
 	}
+
+	@Test
+	public void anAmountThatTheShortFormWouldCutShortIsWrittenInFullGp()
+	{
+		assertEquals("79,388,500", Numbers.tradeGp(79_388_500));
+		assertEquals("1,620,001", Numbers.tradeGp(1_620_001));
+		assertEquals("312,500", Numbers.tradeGp(312_500));
+		assertEquals("1,100,000,001", Numbers.tradeGp(1_100_000_001L));
+	}
+
+	@Test
+	public void anAmountThatTheShortFormShowsExactlyKeepsTheShortForm()
+	{
+		assertEquals("79.38m", Numbers.tradeGp(79_380_000));
+		assertEquals("1.62m", Numbers.tradeGp(1_620_000));
+		assertEquals("200m", Numbers.tradeGp(200_000_000));
+		assertEquals("312k", Numbers.tradeGp(312_000));
+		assertEquals("1.5b", Numbers.tradeGp(1_500_000_000L));
+		assertEquals("50,000", Numbers.tradeGp(50_000));
+	}
 }

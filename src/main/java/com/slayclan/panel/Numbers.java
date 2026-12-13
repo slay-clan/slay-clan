@@ -1,13 +1,15 @@
 package com.slayclan.panel;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Locale;
 
 public final class Numbers
 {
-	private static final double COMPACT_FROM = 100_000;
-	private static final double MILLION = 1_000_000;
-	private static final double BILLION = 1_000_000_000;
+	private static final List<Scale> SCALES = List.of(
+		new Scale(100_000, 1_000, 0, "k"),
+		new Scale(1_000_000, 1_000_000, 2, "m"),
+		new Scale(1_000_000_000, 1_000_000_000, 2, "b"));
 
 	private Numbers()
 	{
@@ -30,24 +32,55 @@ public final class Numbers
 	 */
 	public static String compact(double value)
 	{
-		if (value < COMPACT_FROM)
-		{
-			return whole(value);
-		}
-		if (value < MILLION)
-		{
-			return (long) (value / 1_000) + "k";
-		}
-		if (value >= BILLION)
-		{
-			return shortened(value, BILLION, "b");
-		}
-		return shortened(value, MILLION, "m");
+		Scale scale = scaleOf(value);
+		return scale == null ? whole(value) : scale.shown(value);
 	}
 
-	private static String shortened(double value, double unitSize, String unit)
+	/** The short form only when it loses no gp, otherwise the whole amount, so it can be traded to the gp. */
+	public static String tradeGp(double value)
 	{
-		long hundredths = (long) (value / (unitSize / 100));
-		return BigDecimal.valueOf(hundredths, 2).stripTrailingZeros().toPlainString() + unit;
+		Scale scale = scaleOf(value);
+		boolean shortFormLosesNothing = scale == null || value % scale.step() == 0;
+		return shortFormLosesNothing ? compact(value) : whole(value);
+	}
+
+	private static Scale scaleOf(double value)
+	{
+		Scale found = null;
+		for (Scale scale : SCALES)
+		{
+			if (value >= scale.from)
+			{
+				found = scale;
+			}
+		}
+		return found;
+	}
+
+	private static final class Scale
+	{
+		private final double from;
+		private final double unitSize;
+		private final int decimals;
+		private final String unit;
+
+		private Scale(double from, double unitSize, int decimals, String unit)
+		{
+			this.from = from;
+			this.unitSize = unitSize;
+			this.decimals = decimals;
+			this.unit = unit;
+		}
+
+		private double step()
+		{
+			return unitSize / Math.pow(10, decimals);
+		}
+
+		private String shown(double value)
+		{
+			long steps = (long) (value / step());
+			return BigDecimal.valueOf(steps, decimals).stripTrailingZeros().toPlainString() + unit;
+		}
 	}
 }
