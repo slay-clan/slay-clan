@@ -6,6 +6,8 @@ import com.slayclan.buyin.CompletedTrade;
 import com.slayclan.buyin.UnansweredTrade;
 import com.slayclan.buyin.WaitingTrades;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 import static org.junit.Assert.assertEquals;
@@ -60,7 +62,7 @@ public class StaffViewTest
 	{
 		StaffView states = viewOf("{'lists':[{'state':'taking-buy-ins'},{'state':'waiting-for-approval'},{'state':'paying-out'},{'state':'on-hold'},{}]}");
 
-		assertEquals(List.of("taking buy-ins", "waiting for approval", "paying out", "on hold", ""),
+		assertEquals(List.of("taking buy-ins", "to approve", "paying out", "on hold", ""),
 			states.getLists().stream().map(StaffView.OpenList::getState).collect(Collectors.toList()));
 	}
 
@@ -73,11 +75,80 @@ public class StaffViewTest
 	}
 
 	@Test
-	public void aBuyInListCarriesItsNumberedRowsWithoutAmountsAndTheHoldingsWithTheirTotal()
+	public void aBuyInRowTooltipSaysWhomThePayerGaveItToAndOnWhatDay()
+	{
+		StaffView dated = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'WeedSmuggl3r gave amu2e 10m','recordedAt':'2026-12-11T18:30:00Z'}]}]}");
+
+		assertEquals(new StaffView.Row("1", "WeedSmuggl3r", "10m", "WeedSmuggl3r gave amu2e 10m \u00b7 Dec 11", false), dated.getLists().get(0).getRows().get(0));
+	}
+
+	@Test
+	public void aBuyInRowTheBotSendsWithPayerGpAndAUtcTimeUsesThemInsteadOfParsingTheText()
+	{
+		StaffView full = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'weedsmuggl3r gave amu2e 10m','payer':'WeedSmuggl3r','gp':10000000,'recordedAt':'2026-11-20T12:00:00.000Z'}]}]}");
+
+		assertEquals(new StaffView.Row("1", "WeedSmuggl3r", "10m", "weedsmuggl3r gave amu2e 10m \u00b7 Nov 20", false), full.getLists().get(0).getRows().get(0));
+	}
+
+	@Test
+	public void aBuyInRowTheBotSendsWithItsGpShowsThatAmount()
+	{
+		StaffView withGp = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'Muse gave Xalchs 200m','gp':250000000}]}]}");
+
+		assertEquals("250m", withGp.getLists().get(0).getRows().get(0).getAmount());
+	}
+
+	@Test
+	public void aBuyInPassedOnToAnotherStaffMemberShowsTheOneWhoHeldItAndTheAmount()
+	{
+		StaffView passed = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'Tekk passed on 50m in buy-ins to Woo'}]}]}");
+
+		assertEquals(new StaffView.Row("1", "Tekk", "50m", "Tekk passed on 50m in buy-ins to Woo", false), passed.getLists().get(0).getRows().get(0));
+	}
+
+	@Test
+	public void aBuyInRowInAnUnknownShapeIsShownAsItsWholeTextWithoutAnAmount()
+	{
+		StaffView odd = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'Something else entirely'}]}]}");
+
+		assertEquals(new StaffView.Row("1", "Something else entirely", "", "Something else entirely", false), odd.getLists().get(0).getRows().get(0));
+	}
+
+	@Test
+	public void aListTitleDropsTheKindPrefixOlderBotsAddButOnlyTheOneOfItsOwnKind()
+	{
+		StaffView titles = viewOf("{'lists':[{'kind':'buy-ins','title':'Buy-ins: BOTW - Obor'},{'kind':'payouts','title':'Payouts: BOTW - Obor'},"
+			+ "{'kind':'payouts','title':'Buy-ins: Odd'},{'kind':'buy-ins','title':'Bingo'}]}");
+
+		assertEquals(List.of("BOTW - Obor", "BOTW - Obor", "Buy-ins: Odd", "Bingo"),
+			titles.getLists().stream().map(StaffView.OpenList::getTitle).collect(Collectors.toList()));
+	}
+
+	@Test
+	public void aBuyInRecordedJustBeforeMidnightUtcShowsTheNextDayForAMemberInSweden()
+	{
+		String json = "{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'Muse gave Xalchs 200m','recordedAt':'2026-12-11T23:30:00.000Z'}]}]}";
+		StaffView inSweden = StaffView.of(PanelJson.withStaff(json).getStaff(), NOW, ZoneId.of("Europe/Stockholm"));
+
+		assertEquals("Muse gave Xalchs 200m \u00b7 Dec 12", inSweden.getLists().get(0).getRows().get(0).getTooltip());
+	}
+
+	@Test
+	public void aPayerNameWithGaveInItIsMisreadFromTheTextAloneButRightWhenTheBotSendsThePayer()
+	{
+		StaffView oldBot = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'Tom gave Bob gave Xalchs 200m'}]}]}");
+		StaffView newBot = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'Tom gave Bob gave Xalchs 200m','payer':'Tom gave Bob'}]}]}");
+
+		assertEquals("Tom", oldBot.getLists().get(0).getRows().get(0).getText());
+		assertEquals("Tom gave Bob", newBot.getLists().get(0).getRows().get(0).getText());
+	}
+
+	@Test
+	public void aBuyInListCarriesItsNumberedRowsWithPayerAndAmountAndTheHoldingsWithTheirTotal()
 	{
 		StaffView.OpenList buyIns = view.getLists().get(0);
 
-		assertEquals(List.of(new StaffView.Row("1", "Muse gave Xalchs 200m", "", false), new StaffView.Row("2", "Feestbeest gave Woo 200m", "", false)), buyIns.getRows());
+		assertEquals(List.of(new StaffView.Row("1", "Muse", "200m", "Muse gave Xalchs 200m", false), new StaffView.Row("2", "Feestbeest", "200m", "Feestbeest gave Woo 200m", false)), buyIns.getRows());
 		assertEquals(List.of(new StaffView.Line("Xalchs", "800m", false), new StaffView.Line("Woo", "400m", false)), buyIns.getHoldings());
 		assertEquals("1.2b", buyIns.getTotal());
 	}
@@ -87,7 +158,7 @@ public class StaffViewTest
 	{
 		StaffView.OpenList payouts = view.getLists().get(1);
 
-		assertEquals(List.of(new StaffView.Row("1", "Team Orange, Muse", "200m", true), new StaffView.Row("2", "Slay Clan tax 10%", "90m", false)), payouts.getRows());
+		assertEquals(List.of(new StaffView.Row("1", "Team Orange, Muse", "200m", "Team Orange, Muse", true), new StaffView.Row("2", "Slay Clan tax 10%", "90m", "Slay Clan tax 10%", false)), payouts.getRows());
 		assertEquals(List.of("Tekk pays Rowell 200m", "Xalchs keeps 90m"), payouts.getPayLines());
 		assertEquals(List.of(new StaffView.Line("Xalchs holds", "90m", false)), payouts.getAfter());
 		assertEquals(List.of("Tekk holds less than the payout"), payouts.getWarnings());
@@ -196,7 +267,7 @@ public class StaffViewTest
 
 	private static StaffView viewOf(String staffJson)
 	{
-		return StaffView.of(PanelJson.withStaff(staffJson).getStaff(), NOW);
+		return StaffView.of(PanelJson.withStaff(staffJson).getStaff(), NOW, ZoneOffset.UTC);
 	}
 
 	private static UnansweredTrade tradeFrom(String partner)

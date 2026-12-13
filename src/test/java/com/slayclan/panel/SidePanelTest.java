@@ -1163,7 +1163,7 @@ public class SidePanelTest
 		NavigationButton button = started();
 		open(button);
 		press(button, "Staff");
-		press(button, "Payouts: Bingo November");
+		press(button, "Bingo November");
 		when(config.showSidePanel()).thenReturn(false);
 		sidePanel.onConfigChanged(changed(SlayClanConfig.SHOW_SIDE_PANEL_KEY));
 		settle();

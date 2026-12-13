@@ -99,7 +99,7 @@ class TasksTab extends JPanel
 	private JPanel tierBox(TaskList.Tier tier)
 	{
 		JPanel box = PanelParts.box();
-		JComponent left = hasOneTimeTasks(tier) ? hideDoneEye() : PanelParts.small(tier.getKind(), PanelColors.MUTED);
+		JComponent left = hasOneTimeTasks(tier) ? hideDoneEye() : PanelParts.boxTitle(tier.getKind());
 		box.add(PanelParts.row(left, summaryLabel(tier), null));
 		List<TaskList.Row> rows = visibleRows(tier);
 		if (rows.isEmpty())

@@ -10,12 +10,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
+import javax.swing.border.MatteBorder;
 import net.runelite.client.ui.DynamicGridLayout;
 
 /** It shows and links. Every staff decision stays in Discord; the only action here is answering one's own trades. */
@@ -25,7 +29,7 @@ class StaffTab extends JPanel
 	static final String OPEN_IN_DISCORD = "Open in Discord";
 	private static final String OPENS_IN_DISCORD = ", opens the post in Discord";
 	private static final int NUMBER_COLUMN = 14;
-	private static final int FOLDED_OUT_INSET = 6;
+	private static final int INSET_PADDING = 6;
 
 	private final Consumer<String> openLink;
 	private final Set<String> openRows;
@@ -113,7 +117,7 @@ class StaffTab extends JPanel
 	private JPanel yourBuyInsBox()
 	{
 		JPanel box = PanelParts.box();
-		box.add(heading("Your buy-ins", ""));
+		box.add(heading("Your trades", ""));
 		if (!trades.getTrades().isEmpty())
 		{
 			UnansweredTradesBox.addTo(box, trades, trade -> answerTrade.accept(trade));
@@ -145,19 +149,26 @@ class StaffTab extends JPanel
 	{
 		JPanel box = PanelParts.box();
 		box.add(heading("Buy-in and payout lists", lists.size() + " open"));
-		lists.forEach(list -> box.add(listRows(list)));
+		lists.stream().filter(StaffView.OpenList::isOfUnknownKind).forEach(list -> box.add(listRows(list)));
+		addGroup(box, "Buy-ins", lists.stream().filter(StaffView.OpenList::isBuyIns).collect(Collectors.toList()));
+		addGroup(box, "Payouts", lists.stream().filter(StaffView.OpenList::isPayouts).collect(Collectors.toList()));
 		return box;
+	}
+
+	private void addGroup(JPanel box, String heading, List<StaffView.OpenList> lists)
+	{
+		if (!lists.isEmpty())
+		{
+			box.add(subHeading(heading));
+			lists.forEach(list -> box.add(listRows(list)));
+		}
 	}
 
 	private JPanel listRows(StaffView.OpenList list)
 	{
 		JPanel rows = PanelParts.stack(3);
 		Fold fold = new Fold(list.getKey(), list.getTitle(), rows, () -> foldedOutList(list));
-		rows.add(fold.header(null));
-		if (!list.getState().isEmpty())
-		{
-			rows.add(PanelParts.row(new PanelParts.Pill(list.getState(), list.getStateLook()), null, null));
-		}
+		rows.add(fold.header(null, list.getState().isEmpty() ? null : new PanelParts.Pill(list.getState(), list.getStateLook())));
 		if (!list.getPotAndSummary().isEmpty())
 		{
 			rows.add(cut(list.getPotAndSummary(), PanelColors.MUTED));
@@ -178,7 +189,9 @@ class StaffTab extends JPanel
 		}
 		if (!list.getTotal().isEmpty())
 		{
-			body.add(PanelParts.row(null, PanelParts.bold("Total"), PanelParts.bold(list.getTotal())));
+			JPanel total = PanelParts.row(null, PanelParts.bold("Total"), PanelParts.bold(list.getTotal()));
+			total.setBorder(new CompoundBorder(new MatteBorder(1, 0, 0, 0, PanelColors.LINE), new EmptyBorder(3, 0, 0, 0)));
+			body.add(total);
 		}
 		if (!list.getPayLines().isEmpty())
 		{
@@ -203,6 +216,7 @@ class StaffTab extends JPanel
 		number.setIcon(row.isPaid() ? PanelIcons.check(PanelColors.GOOD_GREEN) : null);
 		number.setPreferredSize(new Dimension(NUMBER_COLUMN, number.getPreferredSize().height));
 		JLabel text = cut(row.getText(), row.isPaid() ? PanelColors.MUTED : PanelColors.TEXT);
+		text.setToolTipText(row.getTooltip());
 		JLabel amount = PanelParts.small(row.getAmount(), row.isPaid() ? PanelColors.MUTED : PanelColors.TEXT);
 		if (row.isPaid())
 		{
@@ -229,7 +243,7 @@ class StaffTab extends JPanel
 	{
 		JPanel rows = PanelParts.stack(3);
 		Fold fold = new Fold(queue.getKey(), queue.getLabel(), rows, () -> foldedOutQueue(queue));
-		rows.add(fold.header(String.valueOf(queue.getCount())));
+		rows.add(fold.header(String.valueOf(queue.getCount()), null));
 		fold.showBodyIfOpen();
 		return rows;
 	}
@@ -284,7 +298,7 @@ class StaffTab extends JPanel
 			showWhetherOpen();
 		}
 
-		JPanel header(String count)
+		JPanel header(String count, JComponent chip)
 		{
 			if (count != null)
 			{
@@ -292,7 +306,8 @@ class StaffTab extends JPanel
 				arrow.setHorizontalTextPosition(SwingConstants.LEFT);
 				arrow.setIconTextGap(PanelParts.ROW_GAP);
 			}
-			return PanelParts.row(null, name, arrow);
+			name.setMinimumSize(new Dimension(0, name.getPreferredSize().height));
+			return PanelParts.row(null, name, chip == null ? arrow : PanelParts.row(chip, null, arrow));
 		}
 
 		void showBodyIfOpen()
@@ -338,14 +353,16 @@ class StaffTab extends JPanel
 
 	private static JPanel foldedOut()
 	{
-		JPanel body = PanelParts.stack(3);
-		body.setBorder(new EmptyBorder(2, FOLDED_OUT_INSET, 4, 0));
+		JPanel body = new JPanel(new DynamicGridLayout(0, 1, 0, 3));
+		body.setOpaque(true);
+		body.setBackground(PanelColors.INSET_FILL);
+		body.setBorder(new CompoundBorder(new LineBorder(PanelColors.INSET_EDGE), new EmptyBorder(INSET_PADDING, INSET_PADDING, INSET_PADDING, INSET_PADDING)));
 		return body;
 	}
 
 	private static JPanel heading(String title, String count)
 	{
-		return PanelParts.row(null, PanelParts.small(title, PanelColors.MUTED), count.isEmpty() ? null : PanelParts.small(count, PanelColors.TEXT));
+		return PanelParts.row(null, PanelParts.boxTitle(title), count.isEmpty() ? null : PanelParts.small(count, PanelColors.TEXT));
 	}
 
 	private static JLabel subHeading(String title)

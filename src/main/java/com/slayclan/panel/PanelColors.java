@@ -45,6 +45,8 @@ final class PanelColors
 	static final Color ROW_SHADE = new Color(0x22000000, true);
 	static final Color DIVIDER = new Color(0x55000000, true);
 	static final Color LINK_FILL = new Color(0x1A1A1A);
+	static final Color INSET_FILL = BAR_TRACK;
+	static final Color INSET_EDGE = BAR_EDGE;
 
 	private PanelColors()
 	{

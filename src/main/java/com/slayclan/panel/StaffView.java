@@ -5,6 +5,7 @@ import com.slayclan.config.DiscordLink;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
@@ -49,6 +50,8 @@ public class StaffView
 	{
 		/** Tells the lists apart for as long as the client runs, so an opened one stays open. */
 		String key;
+		/** Empty for an older bot, or a kind this client does not know. */
+		String kind;
 		String title;
 		String state;
 		PillLook stateLook;
@@ -61,6 +64,21 @@ public class StaffView
 		String total;
 		List<String> payLines;
 		List<Line> after;
+
+		boolean isBuyIns()
+		{
+			return BUY_INS_KIND.equals(kind);
+		}
+
+		boolean isPayouts()
+		{
+			return PAYOUTS_KIND.equals(kind);
+		}
+
+		boolean isOfUnknownKind()
+		{
+			return !isBuyIns() && !isPayouts();
+		}
 	}
 
 	@Value
@@ -69,6 +87,7 @@ public class StaffView
 		String number;
 		String text;
 		String amount;
+		String tooltip;
 		boolean paid;
 	}
 
@@ -96,6 +115,9 @@ public class StaffView
 	private static final String TAKING_BUY_INS = "taking-buy-ins";
 	private static final String WAITING_FOR_APPROVAL = "waiting-for-approval";
 	private static final String PAYING_OUT = "paying-out";
+	private static final String BUY_INS_KIND = "buy-ins";
+	private static final String PAYOUTS_KIND = "payouts";
+	private static final Map<String, String> TITLE_PREFIXES = Map.of(BUY_INS_KIND, "Buy-ins: ", PAYOUTS_KIND, "Payouts: ");
 	private static final Map<String, String> QUEUE_LABELS = Map.of(
 		"tasks", "Tasks to review",
 		"drops", "Drops to review",
@@ -105,6 +127,11 @@ public class StaffView
 
 	/** @return null for a member the bot sends no staff block */
 	static StaffView of(StaffBlock staff, Instant now)
+	{
+		return of(staff, now, ZoneId.systemDefault());
+	}
+
+	static StaffView of(StaffBlock staff, Instant now, ZoneId zone)
 	{
 		if (staff == null)
 		{
@@ -121,7 +148,7 @@ public class StaffView
 			mapped(buyIns.getHolding(), holding -> new Line("You hold in " + PanelText.trimmed(holding.getEvent()), gp(holding.getGp()), false)),
 			toPay,
 			clanCash(staff.getClanCash()),
-			IntStream.range(0, lists.size()).mapToObj(index -> openList(lists.get(index), index)).collect(Collectors.toUnmodifiableList()),
+			IntStream.range(0, lists.size()).mapToObj(index -> openList(lists.get(index), index, zone)).collect(Collectors.toUnmodifiableList()),
 			queues,
 			somethingWaits);
 	}
@@ -162,30 +189,74 @@ public class StaffView
 		return holder.getGp() == null ? 0 : holder.getGp();
 	}
 
-	private static OpenList openList(StaffBlock.OpenList list, int index)
+	private static OpenList openList(StaffBlock.OpenList list, int index, ZoneId zone)
 	{
+		String kind = PanelText.trimmed(list.getKind());
 		String title = PanelText.trimmed(list.getTitle());
 		String link = DiscordLink.checked(list.getLink()).orElse(null);
 		String state = PanelText.trimmed(list.getState());
 		return new OpenList(
-			link == null ? "list:" + PanelText.trimmed(list.getKind()) + ":" + title + ":" + index : "list:" + link,
-			title,
+			link == null ? "list:" + kind + ":" + title + ":" + index : "list:" + link,
+			kind,
+			withoutKindPrefix(kind, title),
 			inWords(state),
 			stateLook(state),
 			potAndSummary(list),
 			texts(list.getWarnings()),
 			link,
-			mapped(list.getRows(), row -> new Row(row.getNumber() == null ? "" : row.getNumber().toString(), PanelText.trimmed(row.getText()),
-				gp(row.getGp()), Boolean.TRUE.equals(row.getPaid()))),
+			mapped(list.getRows(), row -> BUY_INS_KIND.equals(kind) ? buyInRow(row, zone) : payoutRow(row)),
 			holderLines(list.getHoldings(), ""),
 			gp(list.getTotal()),
 			texts(list.getPayLines()),
 			holderLines(list.getAfter(), " holds"));
 	}
 
+	private static String withoutKindPrefix(String kind, String title)
+	{
+		return startsWithItsKindPrefix(kind, title) ? title.substring(TITLE_PREFIXES.get(kind).length()).trim() : title;
+	}
+
+	private static boolean startsWithItsKindPrefix(String kind, String title)
+	{
+		return TITLE_PREFIXES.containsKey(kind) && title.startsWith(TITLE_PREFIXES.get(kind));
+	}
+
+	private static String numberOf(StaffBlock.Row row)
+	{
+		return row.getNumber() == null ? "" : row.getNumber().toString();
+	}
+
+	private static Row payoutRow(StaffBlock.Row row)
+	{
+		String text = PanelText.trimmed(row.getText());
+		return new Row(numberOf(row), text, gp(row.getGp()), text, Boolean.TRUE.equals(row.getPaid()));
+	}
+
+	private static String payerOf(StaffBlock.Row row, BuyInRowText parts)
+	{
+		String payer = PanelText.trimmed(row.getPayer());
+		return payer.isEmpty() ? parts.getPayer() : payer;
+	}
+
+	private static Row buyInRow(StaffBlock.Row row, ZoneId zone)
+	{
+		String text = PanelText.trimmed(row.getText());
+		BuyInRowText parts = BuyInRowText.of(text);
+		String amount = row.getGp() == null ? parts.getAmount() : gp(row.getGp());
+		return new Row(numberOf(row), payerOf(row, parts), amount, BuyInRowText.withDay(text, row.getRecordedAt(), zone), Boolean.TRUE.equals(row.getPaid()));
+	}
+
 	private static String inWords(String state)
 	{
-		return TAKING_BUY_INS.equals(state) ? "taking buy-ins" : state.replace('-', ' ');
+		switch (state)
+		{
+			case TAKING_BUY_INS:
+				return "taking buy-ins";
+			case WAITING_FOR_APPROVAL:
+				return "to approve";
+			default:
+				return state.replace('-', ' ');
+		}
 	}
 
 	private static PillLook stateLook(String state)

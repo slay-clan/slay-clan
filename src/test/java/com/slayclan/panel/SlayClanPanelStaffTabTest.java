@@ -92,7 +92,7 @@ public class SlayClanPanelStaffTabTest
 		Parts.button(panel, "Staff").doClick();
 		assertEquals(1, questionsShown());
 		List<String> texts = PanelTexts.of(panel);
-		assertTrue(texts.indexOf("Your buy-ins") < texts.indexOf(QUESTION));
+		assertTrue(texts.indexOf("Your trades") < texts.indexOf(QUESTION));
 		assertTrue(texts.indexOf(QUESTION) < texts.indexOf("You hold in Bingo December"));
 		Parts.button(panel, "Answer").doClick();
 		assertEquals(List.of(TRADE), answered);

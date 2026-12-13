@@ -80,6 +80,10 @@ public class StaffBlock
 		/** Missing on a buy-in row. */
 		private Double gp;
 		private Boolean paid;
+		/** An ISO time with offset, missing on a row of an older bot. */
+		private String recordedAt;
+		/** The member's name as stored, missing on a row of an older bot. */
+		private String payer;
 	}
 
 	@Data

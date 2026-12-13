@@ -15,7 +15,7 @@ public class MeTabBiggestDropTest
 	private static final String NO_DROP = "No drop worth points in the last 30 days.";
 	private static final String SPLIT_DROP = "{\"item\":\"Twisted bow\",\"value\":1100000000,\"share\":275000000,\"date\":\"2026-11-28\",\"source\":\"Chambers of Xeric\"}";
 	private static final String DATE_AFTER_SOURCE = " · 28 Nov";
-	private static final List<String> DROP_LINES = List.of("Biggest drop", "Twisted bow", "1.1b, your share 275m", "Chambers of Xeric", DATE_AFTER_SOURCE);
+	private static final List<String> DROP_LINES = List.of("Biggest drop · last 30 days", "Twisted bow", "1.1b, your share 275m", "Chambers of Xeric", DATE_AFTER_SOURCE);
 	private static final String LONG_SOURCE = "Tombs of Amascut: Expert Mode with the whole team of eight";
 
 	@Test
@@ -63,7 +63,7 @@ public class MeTabBiggestDropTest
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withBiggestDrop(SPLIT_DROP)));
 
-		assertEquals(DROP_LINES, texts.subList(texts.indexOf("Biggest drop"), texts.indexOf("Biggest drop") + DROP_LINES.size()));
+		assertEquals(DROP_LINES, texts.subList(texts.indexOf("Biggest drop · last 30 days"), texts.indexOf("Biggest drop · last 30 days") + DROP_LINES.size()));
 	}
 
 	@Test
@@ -71,8 +71,8 @@ public class MeTabBiggestDropTest
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withBiggestDrop(SPLIT_DROP)));
 
-		assertTrue(texts.indexOf("Closest to done") < texts.indexOf("Biggest drop"));
-		assertTrue(texts.indexOf("Biggest drop") < texts.indexOf("Points by category"));
+		assertTrue(texts.indexOf("Closest to done") < texts.indexOf("Biggest drop · last 30 days"));
+		assertTrue(texts.indexOf("Biggest drop · last 30 days") < texts.indexOf("Points by category"));
 	}
 
 	@Test
@@ -80,7 +80,7 @@ public class MeTabBiggestDropTest
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withBiggestDrop("null")));
 
-		assertTrue(texts.contains("Biggest drop"));
+		assertTrue(texts.contains("Biggest drop · last 30 days"));
 		assertTrue(texts.contains(NO_DROP));
 	}
 
@@ -89,7 +89,7 @@ public class MeTabBiggestDropTest
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.member()));
 
-		assertFalse(texts.contains("Biggest drop"));
+		assertFalse(texts.contains("Biggest drop · last 30 days"));
 		assertFalse(texts.contains(NO_DROP));
 	}
 
