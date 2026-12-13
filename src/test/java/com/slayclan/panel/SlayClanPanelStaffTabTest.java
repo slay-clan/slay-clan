@@ -199,8 +199,8 @@ public class SlayClanPanelStaffTabTest
 	{
 		showNumbers(PanelJson.withStaff(PanelJson.STAFF));
 
-		assertEquals("Something waits for staff", staffTabButton().getToolTipText());
-		assertEquals("Something waits for staff", staffTabButton().getAccessibleContext().getAccessibleDescription());
+		assertEquals("Something waits for you", staffTabButton().getToolTipText());
+		assertEquals("Something waits for you", staffTabButton().getAccessibleContext().getAccessibleDescription());
 	}
 
 	@Test

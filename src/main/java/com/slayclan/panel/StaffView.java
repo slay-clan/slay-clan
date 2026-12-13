@@ -25,8 +25,6 @@ public class StaffView
 	List<OpenList> lists;
 	/** Only the kinds with a post waiting. */
 	List<Queue> queues;
-	/** Whether the bot's answer alone lights the dot; the member's own unanswered trades are added by {@link #waits}. */
-	boolean anythingWaiting;
 
 	@Value
 	public static class Line
@@ -52,6 +50,7 @@ public class StaffView
 		String title;
 		String state;
 		PillLook stateLook;
+		boolean waitsForApproval;
 		String potAndSummary;
 		List<String> warnings;
 		/** Null when the bot gave no Discord link. */
@@ -116,25 +115,28 @@ public class StaffView
 		List<Queue> queues = mapped(staff.getWaiting(), waiting -> queue(waiting, now)).stream()
 			.filter(queue -> queue.getCount() > 0)
 			.collect(Collectors.toUnmodifiableList());
-		boolean somethingWaits = !toPay.isEmpty() || !queues.isEmpty() || aListWaitsForApproval(lists);
 		return new StaffView(
 			mapped(buyIns.getHolding(), holding -> new Line("You hold in " + PanelText.trimmed(holding.getEvent()), gp(holding.getGp()), false)),
 			toPay,
 			clanCash(staff.getClanCash()),
 			IntStream.range(0, lists.size()).mapToObj(index -> openList(lists.get(index), index)).collect(Collectors.toUnmodifiableList()),
-			queues,
-			somethingWaits);
+			queues);
+	}
+
+	boolean isAListWaitingForApproval()
+	{
+		return lists.stream().anyMatch(OpenList::isWaitsForApproval);
+	}
+
+	private boolean somethingWaitsForStaff()
+	{
+		return !toPay.isEmpty() || !queues.isEmpty() || isAListWaitingForApproval();
 	}
 
 	/** The yellow dot: lit for staff while the bot says something waits or one of their own trades is unanswered. */
 	static boolean waits(StaffView staff, WaitingTrades ownTrades)
 	{
-		return staff != null && (staff.isAnythingWaiting() || !ownTrades.getTrades().isEmpty());
-	}
-
-	private static boolean aListWaitsForApproval(List<StaffBlock.OpenList> lists)
-	{
-		return lists.stream().anyMatch(list -> WAITING_FOR_APPROVAL.equals(PanelText.trimmed(list.getState())));
+		return staff != null && (staff.somethingWaitsForStaff() || !ownTrades.getTrades().isEmpty());
 	}
 
 	private static Line payLine(StaffBlock.ToPay row)
@@ -172,6 +174,7 @@ public class StaffView
 			title,
 			inWords(state),
 			stateLook(state),
+			WAITING_FOR_APPROVAL.equals(state),
 			potAndSummary(list),
 			texts(list.getWarnings()),
 			link,

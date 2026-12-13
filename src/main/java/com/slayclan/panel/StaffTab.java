@@ -22,6 +22,8 @@ import net.runelite.client.ui.DynamicGridLayout;
 class StaffTab extends JPanel
 {
 	static final String NOTHING_WAITS = "Nothing waits for staff";
+	private static final String WAITS_FOR_YOU = "Waits for you";
+	private static final String WAITS_FOR_YOU_SPOKEN = "waits for you";
 	static final String OPEN_IN_DISCORD = "Open in Discord";
 	private static final String OPENS_IN_DISCORD = ", opens the post in Discord";
 	private static final int NUMBER_COLUMN = 14;
@@ -113,7 +115,7 @@ class StaffTab extends JPanel
 	private JPanel yourBuyInsBox()
 	{
 		JPanel box = PanelParts.box();
-		box.add(heading("Your buy-ins", ""));
+		box.add(heading("Your buy-ins", "", hasOwnActionWaiting()));
 		if (!trades.getTrades().isEmpty())
 		{
 			UnansweredTradesBox.addTo(box, trades, trade -> answerTrade.accept(trade));
@@ -128,10 +130,27 @@ class StaffTab extends JPanel
 		return box;
 	}
 
+	private boolean hasOwnActionWaiting()
+	{
+		return !trades.getTrades().isEmpty() || !view.getToPay().isEmpty();
+	}
+
+	private static JComponent waitingDot(boolean waits)
+	{
+		if (!waits)
+		{
+			return null;
+		}
+		PanelParts.Dot dot = new PanelParts.Dot(PanelColors.WAIT_YELLOW);
+		dot.setToolTipText(WAITS_FOR_YOU);
+		dot.getAccessibleContext().setAccessibleDescription(WAITS_FOR_YOU);
+		return dot;
+	}
+
 	private static JPanel clanCashBox(StaffView.ClanCash cash)
 	{
 		JPanel box = PanelParts.box();
-		box.add(heading("Clan cash", cash.getTotal()));
+		box.add(heading("Clan cash", cash.getTotal(), false));
 		if (!cash.getHolders().isEmpty())
 		{
 			JPanel lines = PanelParts.stack(3);
@@ -144,7 +163,7 @@ class StaffTab extends JPanel
 	private JPanel listsBox(List<StaffView.OpenList> lists)
 	{
 		JPanel box = PanelParts.box();
-		box.add(heading("Buy-in and payout lists", lists.size() + " open"));
+		box.add(heading("Buy-in and payout lists", lists.size() + " open", view.isAListWaitingForApproval()));
 		lists.forEach(list -> box.add(listRows(list)));
 		return box;
 	}
@@ -152,7 +171,7 @@ class StaffTab extends JPanel
 	private JPanel listRows(StaffView.OpenList list)
 	{
 		JPanel rows = PanelParts.stack(3);
-		Fold fold = new Fold(list.getKey(), list.getTitle(), rows, () -> foldedOutList(list));
+		Fold fold = new Fold(list.getKey(), list.getTitle(), rows, () -> foldedOutList(list), list.isWaitsForApproval());
 		rows.add(fold.header(null));
 		if (!list.getState().isEmpty())
 		{
@@ -216,7 +235,7 @@ class StaffTab extends JPanel
 	{
 		JPanel box = PanelParts.box();
 		int waiting = queues.stream().mapToInt(StaffView.Queue::getCount).sum();
-		box.add(heading("Waiting for staff", waiting == 0 ? "" : String.valueOf(waiting)));
+		box.add(heading("Waiting for staff", waiting == 0 ? "" : String.valueOf(waiting), waiting > 0));
 		if (queues.isEmpty())
 		{
 			box.add(PanelParts.wrapped(NOTHING_WAITS, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
@@ -228,7 +247,7 @@ class StaffTab extends JPanel
 	private JPanel queueRows(StaffView.Queue queue)
 	{
 		JPanel rows = PanelParts.stack(3);
-		Fold fold = new Fold(queue.getKey(), queue.getLabel(), rows, () -> foldedOutQueue(queue));
+		Fold fold = new Fold(queue.getKey(), queue.getLabel(), rows, () -> foldedOutQueue(queue), true);
 		rows.add(fold.header(String.valueOf(queue.getCount())));
 		fold.showBodyIfOpen();
 		return rows;
@@ -269,14 +288,16 @@ class StaffTab extends JPanel
 		private final Supplier<JComponent> body;
 		private final JButton name;
 		private final JButton arrow;
+		private final boolean waits;
 		private JComponent shownBody;
 
-		Fold(String key, String title, JPanel rows, Supplier<JComponent> body)
+		Fold(String key, String title, JPanel rows, Supplier<JComponent> body, boolean waits)
 		{
 			this.key = key;
 			this.title = title;
 			this.rows = rows;
 			this.body = body;
+			this.waits = waits;
 			name = PanelParts.plainTipTextButton(title, PanelColors.TEXT, this::toggle);
 			name.setToolTipText(title);
 			arrow = PanelParts.signButton(null, this::toggle);
@@ -292,7 +313,7 @@ class StaffTab extends JPanel
 				arrow.setHorizontalTextPosition(SwingConstants.LEFT);
 				arrow.setIconTextGap(PanelParts.ROW_GAP);
 			}
-			return PanelParts.row(null, name, arrow);
+			return PanelParts.row(waitingDot(waits), name, arrow);
 		}
 
 		void showBodyIfOpen()
@@ -327,7 +348,7 @@ class StaffTab extends JPanel
 			arrow.setIcon(PanelIcons.fold(isOpen(), PanelColors.MUTED));
 			arrow.setToolTipText(action);
 			arrow.getAccessibleContext().setAccessibleName(action);
-			name.getAccessibleContext().setAccessibleDescription(action);
+			name.getAccessibleContext().setAccessibleDescription(waits ? action + ", " + WAITS_FOR_YOU_SPOKEN : action);
 		}
 
 		private boolean isOpen()
@@ -343,9 +364,14 @@ class StaffTab extends JPanel
 		return body;
 	}
 
-	private static JPanel heading(String title, String count)
+	private static JPanel heading(String title, String count, boolean waits)
 	{
-		return PanelParts.row(null, PanelParts.small(title, PanelColors.MUTED), count.isEmpty() ? null : PanelParts.small(count, PanelColors.TEXT));
+		JLabel text = PanelParts.small(title, PanelColors.MUTED);
+		if (waits)
+		{
+			text.getAccessibleContext().setAccessibleDescription(WAITS_FOR_YOU_SPOKEN);
+		}
+		return PanelParts.row(waitingDot(waits), text, count.isEmpty() ? null : PanelParts.small(count, PanelColors.TEXT));
 	}
 
 	private static JLabel subHeading(String title)

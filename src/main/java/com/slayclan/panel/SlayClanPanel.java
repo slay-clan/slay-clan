@@ -30,7 +30,7 @@ import net.runelite.client.ui.PluginPanel;
 /** It only draws; what to show and when to ask the bot is decided by {@link SidePanel}. */
 class SlayClanPanel extends PluginPanel
 {
-	private static final String SOMETHING_WAITS = "Something waits for staff";
+	private static final String SOMETHING_WAITS = "Something waits for you";
 	static final String UPDATE_TOOLTIP = "The panel asks the clan bot for new numbers by itself every "
 		+ RefreshGate.OPEN_PANEL_INTERVAL_MILLIS / 1000 + " seconds while it is open.";
 	private static final int HEADER_ICON_HEIGHT = 24;

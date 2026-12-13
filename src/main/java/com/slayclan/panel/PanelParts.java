@@ -15,6 +15,7 @@ import java.awt.font.FontRenderContext;
 import java.awt.font.TextAttribute;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Map;
+import javax.accessibility.AccessibleContext;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -478,6 +479,18 @@ final class PanelParts
 		{
 			this.color = color;
 			setPreferredSize(new Dimension(SIZE, SIZE));
+		}
+
+		@Override
+		public AccessibleContext getAccessibleContext()
+		{
+			if (accessibleContext == null)
+			{
+				accessibleContext = new AccessibleJComponent()
+				{
+				};
+			}
+			return accessibleContext;
 		}
 
 		@Override

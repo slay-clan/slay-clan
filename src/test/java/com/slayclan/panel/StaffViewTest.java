@@ -165,6 +165,17 @@ public class StaffViewTest
 	}
 
 	@Test
+	public void aListWaitingForApprovalGetsTheDotAndAPayingListDoesNot()
+	{
+		StaffView view = viewOf("{'lists':[{'title':'A','state':'waiting-for-approval'},{'title':'B','state':'paying-out'}]}");
+
+		assertTrue(view.getLists().get(0).isWaitsForApproval());
+		assertFalse(view.getLists().get(1).isWaitsForApproval());
+		assertTrue(view.isAListWaitingForApproval());
+		assertFalse(viewOf("{'lists':[{'state':'paying-out'}]}").isAListWaitingForApproval());
+	}
+
+	@Test
 	public void theDotIsLitForStaffByATradeOfTheirOwnThatIsNotAnswered()
 	{
 		assertTrue(StaffView.waits(viewOf(QUIET_LIST), new WaitingTrades(List.of(tradeFrom("Muse")), null)));

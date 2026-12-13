@@ -1,7 +1,13 @@
 package com.slayclan.panel;
 
+import com.slayclan.activity.Account;
+import com.slayclan.buyin.BuyInTrade;
+import com.slayclan.buyin.CompletedTrade;
+import com.slayclan.buyin.UnansweredTrade;
 import com.slayclan.buyin.WaitingTrades;
+import java.awt.Component;
 import java.awt.font.TextAttribute;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -303,6 +309,124 @@ public class StaffTabTest
 			.filter(button -> button.getToolTipText() != null && button.getToolTipText().endsWith(" " + title))
 			.filter(button -> button.getToolTipText().startsWith("Fold "))
 			.findFirst().orElseThrow();
+	}
+
+	@Test
+	public void theBuyInsTitleCarriesTheWaitingDotWhileAPayLineIsToMake()
+	{
+		List<PanelParts.Dot> dots = dotsBeside(Parts.label(tab, "Your buy-ins"));
+
+		assertEquals(1, dots.size());
+		assertEquals("Waits for you", dots.get(0).getAccessibleContext().getAccessibleDescription());
+	}
+
+	@Test
+	public void theBuyInsTitleHasNoDotWhenOnlyHoldingsAreShown()
+	{
+		StaffTab holdingOnly = tabShowing("{'buyIns':{'holding':[{'event':'Bingo','gp':1}]}}");
+
+		assertTrue(dotsBeside(Parts.label(holdingOnly, "Your buy-ins")).isEmpty());
+	}
+
+	@Test
+	public void aListWaitingForApprovalCarriesTheDotAndOtherListsDoNot()
+	{
+		StaffTab lists = tabShowing("{'lists':[{'title':'Waiting list','state':'waiting-for-approval'},{'title':'Paying list','state':'paying-out'}]}");
+
+		assertEquals(1, dotsBeside(Parts.button(lists, "Waiting list")).size());
+		assertTrue(dotsBeside(Parts.button(lists, "Paying list")).isEmpty());
+	}
+
+	@Test
+	public void everyGroupUnderWaitingForStaffCarriesTheDot()
+	{
+		List<PanelParts.Dot> tasks = dotsBeside(Parts.button(tab, "Tasks to review"));
+
+		assertEquals(1, tasks.size());
+		assertEquals("Waits for you", tasks.get(0).getAccessibleContext().getAccessibleDescription());
+		assertEquals(1, dotsBeside(Parts.button(tab, "Applications")).size());
+	}
+
+	@Test
+	public void theListsBoxTitleCarriesTheDotOnlyWhileAListWaitsForApproval()
+	{
+		StaffTab waiting = tabShowing("{'lists':[{'title':'Waiting list','state':'waiting-for-approval'}]}");
+		StaffTab paying = tabShowing("{'lists':[{'title':'Paying list','state':'paying-out'}]}");
+
+		assertEquals(1, dotsBeside(Parts.label(waiting, "Buy-in and payout lists")).size());
+		assertTrue(dotsBeside(Parts.label(paying, "Buy-in and payout lists")).isEmpty());
+	}
+
+	@Test
+	public void theWaitingForStaffBoxTitleCarriesTheDotOnlyWhileAGroupHasPosts()
+	{
+		List<PanelParts.Dot> dots = dotsBeside(Parts.label(tab, "Waiting for staff"));
+
+		assertEquals(1, dots.size());
+		assertEquals("Waits for you", dots.get(0).getAccessibleContext().getAccessibleDescription());
+		assertTrue(dotsBeside(Parts.label(tabShowing("{}"), "Waiting for staff")).isEmpty());
+	}
+
+	@Test
+	public void noDotShowsWhenNothingWaits()
+	{
+		StaffTab quiet = tabShowing("{'lists':[{'title':'Paying list','state':'paying-out'}]}");
+
+		assertTrue(Parts.of(quiet, PanelParts.Dot.class).isEmpty());
+	}
+
+	@Test
+	public void theDotsOfAListAndAGroupGoOutWhenTheBotNoLongerSaysTheyWait()
+	{
+		StaffTab shown = tabShowing("{'lists':[{'title':'Waiting list','state':'waiting-for-approval'}],'waiting':[{'kind':'tasks','count':2}]}");
+		assertEquals(4, Parts.of(shown, PanelParts.Dot.class).size());
+
+		shown.show(staffView("{'lists':[{'title':'Waiting list','state':'paying-out'}],'waiting':[{'kind':'tasks','count':0}]}"));
+
+		assertTrue(Parts.of(shown, PanelParts.Dot.class).isEmpty());
+	}
+
+	@Test
+	public void theBuyInsDotGoesOutWhenTheTradeIsAnsweredAndNoPayLineIsLeft()
+	{
+		StaffTab shown = tabShowing("{'buyIns':{'toPay':[{'member':'Muse','gp':1}]}}");
+		shown.showTrades(new WaitingTrades(List.of(tradeFrom("Muse")), null), trade -> { });
+		assertEquals(1, dotsBeside(Parts.label(shown, "Your buy-ins")).size());
+
+		shown.show(staffView("{'buyIns':{'holding':[{'event':'Bingo','gp':1}]}}"));
+		assertEquals(1, dotsBeside(Parts.label(shown, "Your buy-ins")).size());
+		shown.showTrades(WaitingTrades.NONE, trade -> { });
+
+		assertTrue(dotsBeside(Parts.label(shown, "Your buy-ins")).isEmpty());
+	}
+
+	@Test
+	public void aWaitingTitleSaysItWaitsForYouToScreenReadersAndAQuietOneDoesNot()
+	{
+		assertEquals("Fold out Tasks to review, waits for you", Parts.button(tab, "Tasks to review").getAccessibleContext().getAccessibleDescription());
+		assertEquals("waits for you", Parts.label(tab, "Your buy-ins").getAccessibleContext().getAccessibleDescription());
+		assertEquals("waits for you", Parts.label(tab, "Waiting for staff").getAccessibleContext().getAccessibleDescription());
+		assertEquals("Fold out " + PAYOUTS, Parts.button(tab, PAYOUTS).getAccessibleContext().getAccessibleDescription());
+		assertNull(Parts.label(tab, "Clan cash").getAccessibleContext().getAccessibleDescription());
+	}
+
+	@Test
+	public void aListWaitingForApprovalAndItsBoxTitleSayTheyWaitForYouToScreenReaders()
+	{
+		StaffTab lists = tabShowing("{'lists':[{'title':'Waiting list','state':'waiting-for-approval'}]}");
+
+		assertEquals("Fold out Waiting list, waits for you", Parts.button(lists, "Waiting list").getAccessibleContext().getAccessibleDescription());
+		assertEquals("waits for you", Parts.label(lists, "Buy-in and payout lists").getAccessibleContext().getAccessibleDescription());
+	}
+
+	private static UnansweredTrade tradeFrom(String partner)
+	{
+		return new UnansweredTrade(new BuyInTrade(new CompletedTrade(partner, 100_000_000), false, new Account("Xalchs", 7L)), Instant.EPOCH);
+	}
+
+	private static List<PanelParts.Dot> dotsBeside(Component title)
+	{
+		return Parts.of(title.getParent(), PanelParts.Dot.class);
 	}
 
 	private StaffTab tabShowing(String staffJson)
