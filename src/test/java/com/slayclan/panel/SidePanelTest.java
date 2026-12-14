@@ -191,7 +191,7 @@ public class SidePanelTest
 		sidePanel.tick();
 		settle();
 
-		assertTrue(texts(button).contains("Rank-up request sent, waiting for staff"));
+		assertTrue(texts(button).contains("Rank-up request sent"));
 		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
 	}
 
@@ -206,7 +206,7 @@ public class SidePanelTest
 
 		press(button, "Ask staff for a rank up");
 
-		assertTrue(texts(button).contains("Rank-up request sent, waiting for staff"));
+		assertTrue(texts(button).contains("Rank-up request sent"));
 		assertFalse(visibleButtonTexts(button).contains("Ask staff for a rank up"));
 	}
 
@@ -261,14 +261,14 @@ public class SidePanelTest
 		clock.addAndGet(60_000);
 		sidePanel.tick();
 		settle();
-		assertFalse(texts(button).contains("Rank-up request sent, waiting for staff"));
+		assertFalse(texts(button).contains("Waiting for staff. Your rank changes when they approve it."));
 		assertTrue(visibleButtonTexts(button).contains("Ask staff for a rank up"));
 
 		when(client.getAccountHash()).thenReturn(7L);
 		clock.addAndGet(60_000);
 		sidePanel.tick();
 		settle();
-		assertTrue(texts(button).contains("Rank-up request sent, waiting for staff"));
+		assertTrue(texts(button).contains("Rank-up request sent"));
 	}
 
 	@Test
@@ -283,7 +283,7 @@ public class SidePanelTest
 		clock.addAndGet(29 * 60_000);
 		sidePanel.tick();
 		settle();
-		assertTrue(texts(button).contains("Rank-up request sent, waiting for staff"));
+		assertTrue(texts(button).contains("Rank-up request sent"));
 
 		clock.addAndGet(60_000);
 		sidePanel.tick();
