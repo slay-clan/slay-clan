@@ -54,17 +54,26 @@ public class MessageFormatter
 
 	/**
 	 * Unlike a task's party, a drop's party also names a member who was alone, so with Clan team "yes" it always
-	 * holds the whole team and the bot can tell a full clan team apart from a solo kill.
+	 * holds the whole team and the bot can tell a full clan team apart from a solo kill. "Without clan members" says
+	 * whether no clan member was seen in the drop's instance, so the bot can skip asking for splitters; it is left
+	 * out when that cannot be told. Only yes or no leaves the client, never who was seen.
 	 */
-	public PostPayload buildDrop(String account, ValuableDrop drop, String source, ClanTeam team, Instant completedAt)
+	public PostPayload buildDrop(String account, ValuableDrop drop, DropOrigin origin, Instant completedAt)
 	{
-		Map<String, String> fields = dropFields(drop, source);
+		Map<String, String> fields = dropFields(drop, origin.getSource());
+		ClanTeam team = origin.getTeam();
 		if (!team.getClanMembers().isEmpty())
 		{
 			fields.put("Party", String.join(", ", team.getClanMembers()));
 		}
-		fields.put("Clan team", team.isWholeTeamInClan() ? "yes" : "no");
+		fields.put("Clan team", yesOrNo(team.isWholeTeamInClan()));
+		origin.getWithoutClanMembers().ifPresent(without -> fields.put("Without clan members", yesOrNo(without)));
 		return payload(PostKind.DROP, account, fields, completedAt);
+	}
+
+	private static String yesOrNo(boolean answer)
+	{
+		return answer ? "yes" : "no";
 	}
 
 	public static PostPayload payload(PostKind kind, String account, Map<String, String> fields, Instant at)

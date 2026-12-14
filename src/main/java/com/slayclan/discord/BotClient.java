@@ -53,7 +53,7 @@ public class BotClient
 	private static final int TOO_MANY = 429;
 	private static final String SCREENSHOT_TOO_LARGE = "Not sent: the screenshot was too large for the clan bot. Submit it by hand in Discord.";
 	private static final String WRONG_ADDRESS = "The Clan bot URL in the plugin settings does not lead to the clan bot. Check it against the one in the clan Discord. Your posts are kept until it works.";
-	private static final String UNREACHABLE = "The clan bot could not be reached. Check the Clan bot URL in the plugin settings; if it is right, the bot may be down. Your posts are kept.";
+	private static final String UNREACHABLE = "The clan bot could not be reached. Your posts are kept and sent later.";
 	private static final String TOKEN_REJECTED = "The clan bot did not accept your clan token. Run /plugin token in the clan Discord and paste the new token into the plugin settings.";
 
 	// The bot marks only these notes; any other note, or one from an older bot, is always shown

@@ -17,7 +17,7 @@ public class PostKindTest
 	@Test
 	public void aKindThisVersionDoesNotKnowIsNotFound()
 	{
-		assertEquals(Optional.empty(), PostKind.find("buy-in"));
+		assertEquals(Optional.empty(), PostKind.find("a-kind-from-a-later-version"));
 	}
 
 	@Test

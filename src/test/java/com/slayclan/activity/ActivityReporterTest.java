@@ -12,10 +12,12 @@ import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.PostKind;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.discord.PostProblems;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.runelite.client.util.Filepath;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -42,6 +44,7 @@ public class ActivityReporterTest
 	private static final BotTarget TARGET = new BotTarget("https://bot.example/api/v1/posts", "sc_test");
 	private static final long ACCOUNT = 42L;
 	private static final byte[] SCREENSHOT = {1, 2, 3};
+	private static final Instant CLOG_LINE_ARRIVED = Instant.parse("2026-10-10T18:00:00Z");
 
 	@Rule
 	public TemporaryFolder screenshotFolder = new TemporaryFolder();
@@ -51,6 +54,7 @@ public class ActivityReporterTest
 	private DeliveredSnapshots deliveredSnapshots;
 	private final List<BotReply> told = new ArrayList<>();
 	private final Map<String, BotReply> answered = new java.util.HashMap<>();
+	private final AtomicInteger postsRecorded = new AtomicInteger();
 	private ActivityReporter reporter;
 
 	@Before
@@ -74,7 +78,72 @@ public class ActivityReporterTest
 			{
 				answered.put(taskId, reply);
 			}
+
+			@Override
+			public void postRecorded()
+			{
+				postsRecorded.incrementAndGet();
+			}
 		}, Runnable::run);
+	}
+
+	@Test
+	public void aPostTheBotRecordedLetsTheSidePanelFetchTheMembersPostsAgain()
+	{
+		reporter.send(TARGET, fastestYamaKill(), null);
+
+		assertEquals(1, postsRecorded.get());
+	}
+
+	@Test
+	public void aPostTheBotRefusedOrCouldNotTakeLeavesTheSidePanelAlone()
+	{
+		when(botClient.send(any(), any(), any())).thenReturn(
+			CompletableFuture.completedFuture(BotReply.refused("Not recorded: slower than your time on the board.", "slower than your time on the board.")),
+			CompletableFuture.completedFuture(BotReply.undelivered(null)));
+
+		reporter.send(TARGET, fastestYamaKill(), null);
+		reporter.send(TARGET, fastestYamaKill(), null);
+
+		assertEquals(0, postsRecorded.get());
+	}
+
+	@Test
+	public void aKeptPostTheBotRecordedOnRetryLetsTheSidePanelFetchTheMembersPostsAgain()
+	{
+		reporter.retry(() -> TARGET, List.of(new PendingPost("2026-10-10T18:00:00Z", payload("Old post"))));
+
+		assertEquals(1, postsRecorded.get());
+	}
+
+	@Test
+	public void aProgressUpdateTheBotRecordedLeavesTheSidePanelAlone()
+	{
+		reporter.reportStatusIfChanged(TARGET, "Clanmate", ACCOUNT, new CombatAchievementStatus(new int[6], new int[6]),
+			new CollectionLogStatus(10, 100, new int[5], new int[5]));
+
+		assertEquals(0, postsRecorded.get());
+	}
+
+	@Test
+	public void aNewCollectionLogItemOrCombatAchievementTheBotRecordedLeavesTheSidePanelAlone()
+	{
+		reporter.reportClog(TARGET, new ClogUnlock("Vorki", 21992, ClogUnlock.IdSource.RECEIVED),
+			new ClogLineArrival(new Account("Clanmate", ACCOUNT), Instant.EPOCH, 141));
+		reporter.reportCa(TARGET, new Account("Clanmate", ACCOUNT), "Into the Den of Giants", 398, "Easy");
+
+		assertEquals(0, postsRecorded.get());
+	}
+
+	@Test
+	public void aKeptCollectionLogItemTheBotRecordedOnRetryLeavesTheSidePanelAlone()
+	{
+		PostPayload keptClog = new PostPayload("clog", "0123456789abcdef", "Clanmate", null, "2026-10-10T18:00:00Z",
+			Map.of("Item", "Vorki"), null, null);
+
+		reporter.retry(() -> TARGET, List.of(new PendingPost("2026-10-10T18:00:00Z", keptClog)));
+
+		assertEquals(0, postsRecorded.get());
 	}
 
 	@Test
@@ -178,14 +247,31 @@ public class ActivityReporterTest
 	}
 
 	@Test
-	public void sendsAClogEventWithoutScreenshot()
+	public void sendsANewCollectionLogItemWithoutScreenshotUnderTheAccountOfTheChatLine()
 	{
-		reporter.reportClog(TARGET, new Account("Clanmate", 42L), "Vorki", 21992, 1, 141);
+		PostPayload payload = sentClogUnlock();
 
+		assertEquals("Vorki", payload.getFields().get("Item"));
+		assertEquals("Clanmate", payload.getAccount());
+		assertEquals("42", payload.getAccountHash());
+	}
+
+	@Test
+	public void sendsANewCollectionLogItemWithTheTimeAndLogSlotsOfTheChatLine()
+	{
+		PostPayload payload = sentClogUnlock();
+
+		assertEquals(CLOG_LINE_ARRIVED.toString(), payload.getAt());
+		assertEquals("141", payload.getFields().get("Log slots"));
+	}
+
+	private PostPayload sentClogUnlock()
+	{
+		reporter.reportClog(TARGET, new ClogUnlock("Vorki", 21992, ClogUnlock.IdSource.RECEIVED),
+			new ClogLineArrival(new Account("Clanmate", 42L), CLOG_LINE_ARRIVED, 141));
 		ArgumentCaptor<PostPayload> payload = ArgumentCaptor.forClass(PostPayload.class);
 		verify(botClient).send(eq(TARGET), payload.capture(), isNull());
-		assertEquals("Vorki", payload.getValue().getFields().get("Item"));
-		assertEquals("42", payload.getValue().getAccountHash());
+		return payload.getValue();
 	}
 
 	@Test
