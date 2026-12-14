@@ -75,7 +75,7 @@ public class CollectionLogSlots
 		return new HashSet<>(slotOfId.values()).size();
 	}
 
-	private static Map<Integer, Integer> replacementIds(Client client)
+	static Map<Integer, Integer> replacementIds(Client client)
 	{
 		EnumComposition replacements = client.getEnum(ITEM_REPLACEMENTS);
 		Map<Integer, Integer> ids = new HashMap<>();
@@ -117,7 +117,7 @@ public class CollectionLogSlots
 		return pagesOfId;
 	}
 
-	private static List<Integer> logPages(Client client)
+	static List<Integer> logPages(Client client)
 	{
 		int[] tabs = enumValues(client, COLLECTION_LOG_TABS);
 		if (tabs == null)
@@ -137,13 +137,13 @@ public class CollectionLogSlots
 		return pages;
 	}
 
-	private static int[] enumValues(Client client, int enumId)
+	static int[] enumValues(Client client, int enumId)
 	{
 		EnumComposition values = enumId < 0 ? null : client.getEnum(enumId);
 		return values == null ? null : values.getIntVals();
 	}
 
-	private static int structParam(Client client, int structId, int param)
+	static int structParam(Client client, int structId, int param)
 	{
 		StructComposition struct = client.getStructComposition(structId);
 		return struct == null ? -1 : struct.getIntValue(param);

@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -36,6 +37,7 @@ import okhttp3.HttpUrl;
 @Slf4j
 public class RemoteConfigParser
 {
+	private static final int MIN_WILDCARD_PREFIX = 4;
 	private static final String TRIGGER = "trigger";
 	private static final String DESCRIPTION = "description";
 	private static final String ORDER = "order";
@@ -59,6 +61,12 @@ public class RemoteConfigParser
 		}
 		catch (JsonParseException | IllegalStateException | UnsupportedOperationException e)
 		{
+			log.info("Clan config rejected: it is not JSON the plugin can read ({})", e.getMessage());
+			return Optional.empty();
+		}
+		catch (RuntimeException e)
+		{
+			log.warn("Clan config could not be read", e);
 			return Optional.empty();
 		}
 	}
@@ -91,6 +99,10 @@ public class RemoteConfigParser
 		config.setIgnoredContent(strings(root.get("ignoredContent")));
 		config.setIgnoredLootSources(strings(root.get("ignoredLootSources")));
 		config.setPbSeasonStart(string(root, "pbSeasonStart"));
+		config.setRewardContainers(optionalStrings(root, "rewardContainers").stream()
+			.filter(RemoteConfigParser::namesFewEnoughObjects)
+			.collect(Collectors.toList()));
+		config.setCollectionLogFallback(collectionLogFallback(root.get("collectionLogFallback")));
 		config.setBuyIns(buyIns(root.get("buyIns")));
 		config.setSameFightMinutes(sameFightMinutes(root.get("sameFightMinutes")));
 		return config;
@@ -142,6 +154,70 @@ public class RemoteConfigParser
 		return true;
 	}
 
+	private CollectionLogFallback collectionLogFallback(JsonElement element)
+	{
+		if (!isWrittenAsAnObject(element))
+		{
+			return CollectionLogFallback.skippingNothing();
+		}
+		JsonObject rules = element.getAsJsonObject();
+		return new CollectionLogFallback(optionalStrings(rules, "skipContent"), optionalStrings(rules, "skipItems"));
+	}
+
+	// An optional drop setting in the wrong shape must not reject the whole config and silence every post
+	private List<String> optionalStrings(JsonObject parent, String key)
+	{
+		JsonElement element = parent.get(key);
+		if (isNeitherANameNorAListOfNames(element))
+		{
+			log.warn("Clan config setting '{}' ignored: it is neither a name nor a list of names", key);
+			return List.of();
+		}
+		return strings(element);
+	}
+
+	private static boolean isNeitherANameNorAListOfNames(JsonElement element)
+	{
+		return isWrittenAsAnObject(element) || holdsSomethingOtherThanNames(element);
+	}
+
+	private static boolean holdsSomethingOtherThanNames(JsonElement element)
+	{
+		if (element == null || !element.isJsonArray())
+		{
+			return false;
+		}
+		for (JsonElement entry : element.getAsJsonArray())
+		{
+			if (entry.isJsonObject() || entry.isJsonArray())
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isWrittenAsAnObject(JsonElement element)
+	{
+		return element != null && element.isJsonObject();
+	}
+
+	// A pattern like "*" or "Ch*" would turn stalls, crates and farming patches into drop posts
+	private static boolean namesFewEnoughObjects(String containerPattern)
+	{
+		if (isTooBroad(containerPattern))
+		{
+			log.debug("Reward container pattern '{}' ignored: a wildcard needs at least {} letters before it", containerPattern.trim(), MIN_WILDCARD_PREFIX);
+			return false;
+		}
+		return true;
+	}
+
+	private static boolean isTooBroad(String containerPattern)
+	{
+		return Names.wildcardPrefix(containerPattern).map(prefix -> Names.normalize(prefix).length() < MIN_WILDCARD_PREFIX).orElse(false);
+	}
+
 	/**
 	 * The switch-off list is edited in a hurry, so a single name written without brackets counts as a list of one
 	 * instead of rejecting the whole config and silencing every post.
@@ -156,7 +232,7 @@ public class RemoteConfigParser
 		{
 			return List.of(element.getAsString());
 		}
-		return Arrays.asList(gson.fromJson(element, String[].class));
+		return Arrays.stream(gson.fromJson(element, String[].class)).filter(Objects::nonNull).collect(Collectors.toList());
 	}
 
 	/**

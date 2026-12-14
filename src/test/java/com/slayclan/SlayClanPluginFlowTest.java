@@ -31,6 +31,9 @@ import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.PostKind;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
+import com.slayclan.activity.CollectionLogCacheMock;
+import com.slayclan.config.CollectionLogFallback;
+import com.slayclan.drop.UntrackedDrops;
 import com.slayclan.drop.PricedItem;
 import com.slayclan.PluginVersion;
 import com.slayclan.notsent.NotSentPost;
@@ -67,6 +70,8 @@ import net.runelite.api.ItemComposition;
 import net.runelite.api.ScriptEvent;
 import net.runelite.api.StructComposition;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.MenuAction;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
 import net.runelite.api.clan.ClanMember;
@@ -77,6 +82,7 @@ import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.PlayerSpawned;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
@@ -146,6 +152,12 @@ public class SlayClanPluginFlowTest
 	private static final String OUTSIDER = "Stranger";
 	private static final String WITHOUT_CLAN_MEMBERS = "Without clan members";
 	private static final int HORN_OF_BRAN = 32000;
+	private static final int RING_OF_ENDURANCE = 24844;
+	private static final int SHARK = 385;
+	private static final int DRAGON_DART_TIP = 11232;
+	private static final int TWISTED_BOW = 20997;
+	private static final String RING_NAME = "Ring of endurance (uncharged)";
+	private static final String GRAND_COFFIN = "Grand Hallowed Coffin";
 	private static final int MEDALLION_FRAGMENT_BY_NAME = 32388;
 	private static final int SECOND_MEDALLION_FRAGMENT = 32395;
 	private static final int BRIMHAVEN_GRACEFUL_HOOD = 30000;
@@ -227,6 +239,7 @@ public class SlayClanPluginFlowTest
 			return CompletableFuture.completedFuture(null);
 		});
 		when(config.enabled()).thenReturn(true);
+		when(config.pbAnswersInChat()).thenReturn(PbAnswersInChat.SENT_FOR_REVIEW_ONLY);
 		when(config.configUrl()).thenReturn("https://example.test/config.json");
 		when(config.botUrl()).thenReturn(API);
 		when(config.clanToken()).thenReturn(TOKEN);
@@ -1665,6 +1678,298 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void aPbTooSlowForTheBoardStaysOutOfTheChatByDefault()
+	{
+		tasks();
+		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+
+		login();
+		killWithNewPersonalBest();
+
+		assertEquals(1, posted("pb").size());
+		verify(client, never()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("under the board minimum."), isNull());
+	}
+
+	@Test
+	public void aPbTooSlowForTheBoardShowsWhenAllPbAnswersAreChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.ALL);
+		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+	}
+
+	@Test
+	public void aPbRefusedForAMissingScreenshotShowsByDefault()
+	{
+		tasks();
+		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(CompletableFuture.completedFuture(
+			BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing.").withAnswerToPbPost(true)));
+
+		login();
+		killWithNewPersonalBest();
+
+		verify(client, atLeastOnce()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Personal best not recorded: the screenshot is missing."), isNull());
+	}
+
+	@Test
+	public void aPbSentForReviewIsConfirmedInTheChatByDefault()
+	{
+		tasks();
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah sent for review."));
+
+		login();
+		killWithNewPersonalBest();
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Personal best 0:55.00 at Zulrah sent for review."), isNull());
+	}
+
+	@Test
+	public void noPbAnswerShowsInTheChatWhenNoneIsChosenNotEvenTheReceiptForAPbSentForReview()
+	{
+		tasks();
+		when(config.pbAnswersInChat()).thenReturn(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah sent for review."));
+
+		login();
+		killWithNewPersonalBest();
+
+		assertEquals(1, posted("pb").size());
+		verify(client, never()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Personal best 0:55.00 at Zulrah sent for review."), isNull());
+	}
+
+	@Test
+	public void aPbTooSlowForTheBoardStaysOutOfTheChatWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatNeverShows("under the board minimum.");
+	}
+
+	@Test
+	public void aPbAtABossWithoutABoardStaysOutOfTheChatWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatNeverShows("Zulrah is not on the PB board.");
+	}
+
+	@Test
+	public void aPbRefusedForAMissingScreenshotStillShowsWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best not recorded: the screenshot is missing.");
+	}
+
+	@Test
+	public void aPbRefusedBecauseTheNameIsNotInTheClanSheetStillShowsWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.refused("Personal best not recorded: Clanmate is not in the clan sheet.", "Clanmate is not in the clan sheet."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best not recorded: Clanmate is not in the clan sheet.");
+	}
+
+	@Test
+	public void aPbWaitingForTheMembersAnswerInDiscordStillShowsWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPbSaying(BotReply.awaitingMember("Personal best 0:55.00 at Zulrah: answer the bot's question in Discord to finish."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Personal best 0:55.00 at Zulrah: answer the bot's question in Discord to finish.");
+	}
+
+	@Test
+	public void aClanTaskAnswerStillShowsInTheChatWhenNoneIsChosen()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		when(config.pbAnswersInChat()).thenReturn(PbAnswersInChat.NONE);
+		botRecordsEveryPostSaying("Clan task Any raid (Easy) sent for review.");
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Clan task Any raid (Easy) sent for review."), isNull());
+	}
+
+	@Test
+	public void aRejectedTokenOnAPbIsStillSaidOnceInTheChatWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind())
+			? BotReply.blocked(BotReply.Blocker.TOKEN_REJECTED, "Token not accepted.") : BotReply.recorded(null));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Slay Clan: Token not accepted.");
+	}
+
+	@Test
+	public void aPbWithATooLargeScreenshotStillTellsToSubmitItByHandWhenNoneIsChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.NONE);
+		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind())
+			? BotReply.refused("Not sent: the screenshot was too large for the clan bot. Submit it by hand in Discord.", null) : BotReply.recorded(null));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Submit it by hand in Discord.");
+	}
+
+	@Test
+	public void aPbRefusedForAMissingScreenshotShowsWhenAllPbAnswersAreChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.ALL);
+		botAnswersEveryPbSaying(BotReply.refused("Personal best not recorded: the screenshot is missing.", "the screenshot is missing."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("the screenshot is missing.");
+	}
+
+	@Test
+	public void aPbSentForReviewIsConfirmedInTheChatWhenAllPbAnswersAreChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.ALL);
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah sent for review."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Personal best 0:55.00 at Zulrah sent for review.");
+	}
+
+	@Test
+	public void aPbAtABossWithoutABoardShowsWhyWhenAllPbAnswersAreChosen()
+	{
+		choosingPbAnswers(PbAnswersInChat.ALL);
+		botAnswersEveryPbSaying(BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board."));
+
+		loginAndKillWithNewPersonalBest();
+
+		assertChatShows("Zulrah is not on the PB board.");
+	}
+
+	private void choosingPbAnswers(PbAnswersInChat choice)
+	{
+		tasks();
+		when(config.pbAnswersInChat()).thenReturn(choice);
+	}
+
+	private void loginAndKillWithNewPersonalBest()
+	{
+		login();
+		killWithNewPersonalBest();
+	}
+
+	private void assertChatShows(String text)
+	{
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains(text), isNull());
+	}
+
+	private void assertChatNeverShows(String text)
+	{
+		verify(client, never()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains(text), isNull());
+	}
+
+	@Test
+	public void aPbAtABossWithoutABoardShowsWhyInTheChat()
+	{
+		tasks();
+		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(CompletableFuture.completedFuture(
+			BotReply.recorded("Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board.").withAnswerToPbPost(true)));
+
+		login();
+		killWithNewPersonalBest();
+
+		verify(client, atLeastOnce()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Personal best 0:55.00 at Zulrah not sent to the board: Zulrah is not on the PB board."), isNull());
+	}
+
+	@Test
+	public void aKeptPbAnsweredTooSlowForTheBoardOnRetryStaysOutOfTheChat()
+	{
+		tasks();
+		PendingPost pending = new PendingPost(Instant.now().toString(), payload("Kept PB").withKind("pb"));
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(pending));
+		botFindsEveryPbTooSlowForTheBoard("Personal best 0:55.00 at Zulrah not sent to the board: under the board minimum.");
+
+		login();
+		ticks(16);
+
+		verify(botClient).send(any(), resendOf(pending.getPayload()), (byte[]) any());
+		verify(client, never()).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("under the board minimum."), isNull());
+	}
+
+	@Test
+	public void aClanTaskTheBotDidNotSendForReviewStillShowsInTheChat()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		botRecordsEveryPostSaying("Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now.");
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			contains("Slay Clan: Clan task Any raid (Easy) not sent for review: you cannot get points for this task right now."), isNull());
+	}
+
+	private void botFindsEveryPbTooSlowForTheBoard(String message)
+	{
+		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind()) ? BotReply.pbTooSlowForTheBoard(message) : BotReply.recorded(null));
+	}
+
+	private void botAnswersEveryPbSaying(BotReply pbAnswer)
+	{
+		botAnswersEveryPost(payload -> PostKind.PB.getName().equals(payload.getKind()) ? pbAnswer.withAnswerToPbPost(true) : BotReply.recorded(null));
+	}
+
+	private void botRecordsEveryPostSaying(String message)
+	{
+		botAnswersEveryPost(payload -> isFeed(payload) ? BotReply.recorded(null) : BotReply.recorded(message));
+	}
+
+	private static boolean isFeed(PostPayload payload)
+	{
+		return PostKind.find(payload.getKind()).map(PostKind::isFeed).orElse(false);
+	}
+
+	private void botAnswersEveryPost(java.util.function.Function<PostPayload, BotReply> answer)
+	{
+		when(botClient.send(any(), any(), (byte[]) any())).thenAnswer(invocation ->
+			CompletableFuture.completedFuture(answer.apply(invocation.getArgument(1))));
+	}
+
+	private void killWithNewPersonalBest()
+	{
+		ticks(16);
+		chat("Fight duration: <col=ff0000>0:55</col> (new personal best)");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+	}
+
+	@Test
 	public void oneTimeTaskRefusedForTheMembersSetupPostsAgainAfterTheNextLogin()
 	{
 		TaskDefinition task = task("cave-runner", "KILL:TzTok-Jad", null, 0, false);
@@ -2008,13 +2313,6 @@ public class SlayClanPluginFlowTest
 		when(itemManager.canonicalize(id)).thenReturn(id);
 	}
 
-	private void inventory(Item... items)
-	{
-		ItemContainer inventory = mock(ItemContainer.class);
-		when(inventory.getItems()).thenReturn(items);
-		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
-	}
-
 
 	private void inventoryHolding(String... itemNames)
 	{
@@ -2083,7 +2381,7 @@ public class SlayClanPluginFlowTest
 	// The activity feed goes out on its own at login, so tests about what the member did look past it
 	private List<PostPayload> postedTasksDropsAndBests()
 	{
-		return posted().stream().filter(payload -> !payload.postKind().isFeed()).collect(Collectors.toList());
+		return posted().stream().filter(payload -> !isFeed(payload)).collect(Collectors.toList());
 	}
 
 	private List<String> postedTasks()
@@ -3216,6 +3514,375 @@ public class SlayClanPluginFlowTest
 		assertEquals(List.of(), posted("drop"));
 		assertEquals(List.of("Valuable drop Dragonbone necklace (5,000,000 gp) not posted: not in the configured clan Slay Clan"),
 			valuableDropLogLines());
+	}
+
+	@Test
+	public void valuableNewCollectionLogItemTheLootTrackerNeverReportsIsPostedOnceAsADropFromTheCollectionLog()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		Map<String, String> drop = postedDrop();
+		assertEquals(RING_NAME, drop.get("Item"));
+		assertEquals(UntrackedDrops.COLLECTION_LOG_SOURCE, drop.get("Source"));
+	}
+
+	@Test
+	public void newCollectionLogItemTheLootTrackerReportsShortlyAfterIsPostedOnceFromTheBoss()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS - 1);
+		loot("Vorkath", RING_NAME, 4_000_000L);
+		ticks(20);
+
+		assertEquals("Vorkath", postedDrop().get("Source"));
+	}
+
+	@Test
+	public void newCollectionLogItemTheLootTrackerReportedJustBeforeIsPostedOnceFromTheBoss()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+
+		loot("Vorkath", RING_NAME, 4_000_000L);
+		ticks(1);
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals("Vorkath", postedDrop().get("Source"));
+	}
+
+	@Test
+	public void newCollectionLogItemWorthLessThanTheMinimumIsNotPosted()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 100_000L, false);
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void stackableNewCollectionLogItemIsNotPostedAsADrop()
+	{
+		tasks(dropsFrom500k());
+		knownItem(DRAGON_DART_TIP, "Dragon dart tip", 2_000_000L, true);
+
+		newCollectionLogItem("Dragon dart tip");
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void newCollectionLogItemInsideChambersOfXericWaitsForTheChestInsteadOfPostingFromTheCollectionLog()
+	{
+		tasks(dropsFrom500k());
+		knownItem(TWISTED_BOW, "Twisted bow", 1_000_000_000L, false);
+		when(client.getVarbitValue(VarbitID.RAIDS_CLIENT_INDUNGEON)).thenReturn(1);
+
+		newCollectionLogItem("Twisted bow");
+		ticks(200);
+
+		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void newCollectionLogItemStaffListedAsSkippedIsNotPostedAsADropFromTheCollectionLog()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of(), List.of(RING_NAME)));
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void newCollectionLogItemBoughtFromAShopOnALogPageStaffListedIsNotPostedAsADrop()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		logPage("Magic Training Arena", RING_OF_ENDURANCE);
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of("Magic Training Arena"), List.of()));
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void newCollectionLogItemOnAnotherLogPageThanTheOnesStaffListedIsStillPostedFromTheCollectionLog()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		logPage("Hallowed Sepulchre", RING_OF_ENDURANCE);
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of("Magic Training Arena"), List.of()));
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(UntrackedDrops.COLLECTION_LOG_SOURCE, postedDrop().get("Source"));
+	}
+
+	@Test
+	public void itemOnALogPageStaffListedIsStillPostedWhenTheLootTrackerReportsIt()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		logPage("Fractured Archive", RING_OF_ENDURANCE);
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of("Fractured Archive"), List.of()));
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+		loot("Fractured Archive", RING_NAME, 4_000_000L);
+		ticks(20);
+
+		assertEquals("Fractured Archive", postedDrop().get("Source"));
+	}
+
+	@Test
+	public void aCollectionLogThatCannotBeReadFromTheCacheIsWrittenToTheClientLogOnceHoweverManyNewItemsFollow()
+	{
+		tasks(dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		when(client.getEnum(2102)).thenThrow(new IllegalStateException("broken cache"));
+		remoteConfig.setCollectionLogFallback(new CollectionLogFallback(List.of("Magic Training Arena"), List.of()));
+
+		newCollectionLogItem(RING_NAME);
+		newCollectionLogItem(RING_NAME);
+
+		assertEquals(1, pluginLog.list.stream().filter(event -> event.getFormattedMessage().startsWith("Collection log pages could not be read")).count());
+	}
+
+	private void logPage(String name, int... itemIds)
+	{
+		CollectionLogCacheMock cache = new CollectionLogCacheMock(client, itemManager);
+		cache.logPages(itemIds);
+		cache.pageNames(name);
+	}
+
+	@Test
+	public void itemThatAppearsAfterOpeningAListedRewardContainerIsPostedWithTheContainerAsSource()
+	{
+		tasks(dropsFrom500k());
+		remoteConfig.setRewardContainers(List.of(GRAND_COFFIN));
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		knownItem(SHARK, "Shark", 1_000L, false);
+		inventory(new Item(SHARK, 1), new Item(-1, 0));
+
+		clickObject(GRAND_COFFIN, MenuAction.GAME_OBJECT_FIRST_OPTION);
+		ticks(3);
+		inventory(new Item(SHARK, 1), new Item(RING_OF_ENDURANCE, 1));
+		ticks(3);
+
+		Map<String, String> drop = postedDrop();
+		assertEquals(RING_NAME, drop.get("Item"));
+		assertEquals(GRAND_COFFIN, drop.get("Source"));
+	}
+
+	@Test
+	public void valuableItemEnteringTheInventoryWithoutOpeningARewardContainerIsNeverPosted()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers(GRAND_COFFIN);
+
+		clickObject("Bank booth", MenuAction.GAME_OBJECT_SECOND_OPTION);
+		ringEntersTheInventory();
+
+		assertNoDropPosted();
+	}
+
+	@Test
+	public void openingAContainerTheClanConfigDoesNotListNeverPostsWhatAppearsInTheInventory()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers("Reward Chest");
+
+		openGrandCoffin();
+		ringEntersTheInventory();
+
+		assertNoDropPosted();
+	}
+
+	@Test
+	public void clanConfigWithoutRewardContainersNeverPostsWhatAppearsAfterOpeningACoffin()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers();
+
+		openGrandCoffin();
+		ringEntersTheInventory();
+
+		assertNoDropPosted();
+	}
+
+	@Test
+	public void rewardContainerItemThatIsAlsoANewCollectionLogItemIsPostedOnceWithTheContainerAsSource()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers(GRAND_COFFIN);
+
+		openGrandCoffin();
+		ticks(2);
+		inventory(new Item(RING_OF_ENDURANCE, 1));
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		assertEquals(GRAND_COFFIN, postedDrop().get("Source"));
+	}
+
+	@Test
+	public void walkingAndSwitchingAPrayerOnTheWayToTheCoffinStillPostsItsReward()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers(GRAND_COFFIN);
+
+		openGrandCoffin();
+		click(MenuAction.WALK, -1, "Walk here");
+		click(MenuAction.CC_OP, InterfaceID.PRAYERBOOK << 16, "Activate");
+		click(MenuAction.CC_OP, InterfaceID.ORBS << 16, "Toggle Run");
+		ringEntersTheInventory();
+
+		assertEquals(GRAND_COFFIN, postedDrop().get("Source"));
+	}
+
+	@Test
+	public void takingAGroundItemAfterOpeningTheCoffinPostsNothing()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers(GRAND_COFFIN);
+
+		openGrandCoffin();
+		click(MenuAction.GROUND_ITEM_THIRD_OPTION, -1, "Take");
+		ringEntersTheInventory();
+
+		assertNoDropPosted();
+	}
+
+	@Test
+	public void coffinOpenedBeforeAWorldHopPostsNothingThatAppearsAfterIt()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers(GRAND_COFFIN);
+
+		openGrandCoffin();
+		gameState(GameState.HOPPING);
+		gameState(GameState.LOGGED_IN);
+		ringEntersTheInventory();
+
+		assertNoDropPosted();
+	}
+
+	@Test
+	public void wieldingSomethingElseWhileOpeningTheCoffinDoesNotPostTheRingTakenOffAsItsReward()
+	{
+		valuableRingKnownAndInventoryEmptyWithRewardContainers(GRAND_COFFIN);
+		worn(new Item(RING_OF_ENDURANCE, 1));
+
+		openGrandCoffin();
+		worn(new Item(-1, 0));
+		ringEntersTheInventory();
+
+		assertNoDropPosted();
+	}
+
+	private void valuableRingKnownAndInventoryEmptyWithRewardContainers(String... containers)
+	{
+		tasks(dropsFrom500k());
+		remoteConfig.setRewardContainers(List.of(containers));
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+		inventory(new Item(-1, 0));
+	}
+
+	private void openGrandCoffin()
+	{
+		clickObject(GRAND_COFFIN, MenuAction.GAME_OBJECT_FIRST_OPTION);
+	}
+
+	// Past the container wait, so a reward that counts has been posted by the end
+	private void ringEntersTheInventory()
+	{
+		inventory(new Item(RING_OF_ENDURANCE, 1));
+		ticks(UntrackedDrops.CONTAINER_WAIT_TICKS + 3);
+	}
+
+	private void assertNoDropPosted()
+	{
+		assertEquals(List.of(), posted("drop"));
+	}
+
+	@Test
+	public void dropFromTheCollectionLogNamesNoTeamAndCompletesNoClanOnlyLootTask()
+	{
+		tasks(withItems(task("clan-ring", "LOOT", null, 0, true), RING_NAME), dropsFrom500k());
+		knownItem(RING_OF_ENDURANCE, RING_NAME, 4_000_000L, false);
+
+		newCollectionLogItem(RING_NAME);
+		ticks(UntrackedDrops.COLLECTION_LOG_WAIT_TICKS + 20);
+
+		Map<String, String> drop = postedDrop();
+		assertNull(drop.get("Party"));
+		assertNull(drop.get("Clan team"));
+		assertEquals(List.of(), postedTasks());
+	}
+
+	private void click(MenuAction action, int widgetId, String option)
+	{
+		MenuEntry entry = mock(MenuEntry.class);
+		when(entry.getType()).thenReturn(action);
+		when(entry.getTarget()).thenReturn("");
+		when(entry.getOption()).thenReturn(option);
+		when(entry.getParam1()).thenReturn(widgetId);
+		plugin.onMenuOptionClicked(new MenuOptionClicked(entry));
+	}
+
+	private void knownItem(int id, String name, long price, boolean stackable)
+	{
+		ItemComposition item = mock(ItemComposition.class);
+		when(item.getName()).thenReturn(name);
+		when(item.isStackable()).thenReturn(stackable);
+		when(itemManager.getItemComposition(id)).thenReturn(item);
+		when(itemManager.canonicalize(id)).thenReturn(id);
+		when(itemManager.getItemPriceWithSource(id, false)).thenReturn(price);
+		ItemPrice searchHit = new ItemPrice();
+		searchHit.setId(id);
+		searchHit.setName(name);
+		when(itemManager.search(name)).thenReturn(List.of(searchHit));
+	}
+
+	private void newCollectionLogItem(String name)
+	{
+		chat("New item added to your collection log: <col=ef1020>" + name + "</col>");
+	}
+
+	private void clickObject(String name, MenuAction action)
+	{
+		MenuEntry entry = mock(MenuEntry.class);
+		when(entry.getType()).thenReturn(action);
+		when(entry.getTarget()).thenReturn("<col=ffff>" + name);
+		when(entry.getOption()).thenReturn("Open");
+		plugin.onMenuOptionClicked(new MenuOptionClicked(entry));
+	}
+
+	private void worn(Item... items)
+	{
+		ItemContainer worn = mock(ItemContainer.class);
+		when(worn.getItems()).thenReturn(items);
+		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.WORN, worn));
+	}
+
+	private void inventory(Item... items)
+	{
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.getItems()).thenReturn(items);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
 	}
 
 	private List<String> valuableDropLogLines()

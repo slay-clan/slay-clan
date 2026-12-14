@@ -34,11 +34,7 @@ public class PostPayload
 
 	public boolean isReceiptQuiet()
 	{
-		return postKind().isFeed();
-	}
-
-	public PostKind postKind()
-	{
-		return PostKind.named(kind);
+		// A post of a kind this version does not know is kept from a newer one, and its answer must still settle it
+		return PostKind.find(kind).map(PostKind::isFeed).orElse(false);
 	}
 }

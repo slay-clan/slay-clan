@@ -4,10 +4,16 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
   - package-ecosystem: gradle
     directory: /
     schedule:
       interval: weekly
+    groups:
+      gradle-minor-and-patch:
+        update-types: ["minor", "patch"]
     ignore:
       # The build fails on Gradle 9 and the Plugin Hub builds with Gradle 8, so only major bumps are ignored
       - dependency-name: gradle-wrapper
