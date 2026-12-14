@@ -7,7 +7,9 @@ import java.awt.Container;
 import javax.swing.text.JTextComponent;
 import com.slayclan.config.RemoteConfigParser;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 import static org.mockito.Mockito.mock;
@@ -48,22 +50,19 @@ public class MeTabRankUpStatsTest
 
 	private static Color colourOf(Container container, String text)
 	{
-		for (Component child : container.getComponents())
-		{
-			if (child instanceof JTextComponent && text.equals(((JTextComponent) child).getText()))
-			{
-				return child.getForeground();
-			}
-			if (child instanceof Container)
-			{
-				Color found = colourOf((Container) child, text);
-				if (found != null)
-				{
-					return found;
-				}
-			}
-		}
-		return null;
+		return allComponentsIn(container).filter(component -> showsText(component, text)).findFirst()
+			.map(Component::getForeground).orElse(null);
+	}
+
+	private static Stream<Component> allComponentsIn(Container container)
+	{
+		return Arrays.stream(container.getComponents())
+			.flatMap(child -> child instanceof Container ? Stream.concat(Stream.of(child), allComponentsIn((Container) child)) : Stream.of(child));
+	}
+
+	private static boolean showsText(Component component, String text)
+	{
+		return component instanceof JTextComponent && text.equals(((JTextComponent) component).getText());
 	}
 
 	private static void assertStatsLineRightUnderTheRequirement(MemberPanel member, String requirementStart)
