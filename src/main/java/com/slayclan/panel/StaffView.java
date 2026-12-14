@@ -329,7 +329,7 @@ public class StaffView
 
 	private static String gp(Double amount)
 	{
-		return amount == null ? "" : Numbers.compact(amount);
+		return amount == null ? "" : Numbers.tradeGp(amount);
 	}
 
 	private static List<String> texts(List<String> texts)

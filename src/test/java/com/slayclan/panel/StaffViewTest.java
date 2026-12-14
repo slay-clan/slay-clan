@@ -25,6 +25,26 @@ public class StaffViewTest
 	private final StaffView view = viewOf(PanelJson.STAFF);
 
 	@Test
+	public void staffAmountsThatTheShortFormWouldCutShortAreShownInFullGp()
+	{
+		StaffView uneven = viewOf("{'buyIns':{'holding':[{'event':'Bingo','gp':79388500}],'toPay':[{'member':'Muse','event':'Bingo','gp':8380500}]},"
+			+ "'clanCash':{'total':79388500,'holders':[{'name':'Woo','gp':1620000}]},"
+			+ "'lists':[{'title':'Payouts: Bingo','state':'paying-out','pot':79388500,'total':79388500,"
+			+ "'rows':[{'number':1,'text':'Muse','gp':79388500,'paid':false}],'holdings':[{'name':'Woo','gp':79380000}],"
+			+ "'after':[{'name':'Woo','gp':8380500}]}]}");
+		assertEquals("79,388,500", uneven.getHolding().get(0).getAmount());
+		assertEquals("8,380,500", uneven.getToPay().get(0).getAmount());
+		assertEquals("79,388,500", uneven.getClanCash().getTotal());
+		assertEquals("1.62m", uneven.getClanCash().getHolders().get(0).getAmount());
+		StaffView.OpenList list = uneven.getLists().get(0);
+		assertEquals("Pot 79,388,500", list.getPotAndSummary());
+		assertEquals("79,388,500", list.getRows().get(0).getAmount());
+		assertEquals("79.38m", list.getHoldings().get(0).getAmount());
+		assertEquals("79,388,500", list.getTotal());
+		assertEquals("8,380,500", list.getAfter().get(0).getAmount());
+	}
+
+	@Test
 	public void aMemberTheBotSendsNoStaffBlockHasNoStaffView()
 	{
 		assertNull(StaffView.of(null, NOW));

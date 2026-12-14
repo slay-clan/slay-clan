@@ -36,7 +36,7 @@ public class CompletedTrade
 
 	public String summary()
 	{
-		String amount = Numbers.compact(gp);
+		String amount = Numbers.tradeGp(gp);
 		return givenAway ? "You gave " + partner + " " + amount : partner + " gave you " + amount;
 	}
 
