@@ -95,6 +95,12 @@ final class PanelParts
 		return label(text, color, bodyFont());
 	}
 
+	/** The title of a box, the same on every tab; grey small text stays for the labels inside a box. */
+	static JLabel boxTitle(String text)
+	{
+		return bold(text);
+	}
+
 	static JLabel bold(String text)
 	{
 		return label(text, PanelColors.TEXT, headingFont());

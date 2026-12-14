@@ -162,7 +162,7 @@ class MeTab extends JPanel
 		JLabel next = PanelParts.bold(bar.getNextRank());
 		next.setIcon(icons.icon(view.getNextRankIconTitle(), NEXT_RANK_ICON_SIZE));
 		next.setIconTextGap(8);
-		box.add(PanelParts.row(null, PanelParts.small("Next rank", PanelColors.MUTED), next));
+		box.add(PanelParts.row(null, PanelParts.boxTitle("Next rank"), next));
 		box.add(new PanelParts.Bar(bar.getFraction(), bar.isReady() ? BarLook.GOOD : BarLook.ACCENT));
 
 		JLabel from = PanelParts.small(bar.getFrom(), PanelColors.MUTED);
@@ -242,7 +242,7 @@ class MeTab extends JPanel
 	private JPanel yourPostsBox(List<WaitingPosts.YourPost> posts)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.row(null, PanelParts.small("Your posts", PanelColors.MUTED),
+		box.add(PanelParts.row(null, PanelParts.boxTitle("Your posts"),
 			posts.isEmpty() ? null : PanelParts.small(String.valueOf(posts.size()), PanelColors.TEXT)));
 		if (posts.isEmpty())
 		{
@@ -263,7 +263,7 @@ class MeTab extends JPanel
 	private static JPanel recentDecisionsBox(List<StaffDecisions.Line> decisions)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.small("Recent decisions", PanelColors.MUTED));
+		box.add(PanelParts.boxTitle("Recent decisions"));
 		if (decisions.isEmpty())
 		{
 			box.add(PanelParts.wrapped(NOBODY_REVIEWED, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
@@ -278,7 +278,7 @@ class MeTab extends JPanel
 	private static JPanel notSentBox(List<NotSentPost> notSent)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.small("Not sent", PanelColors.MUTED));
+		box.add(PanelParts.boxTitle("Not sent"));
 		if (notSent.isEmpty())
 		{
 			box.add(PanelParts.wrapped(EVERYTHING_WENT_OUT, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
@@ -303,7 +303,7 @@ class MeTab extends JPanel
 	private static JPanel closestToDoneBox(ClosestToDone closest)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.small("Closest to done", PanelColors.MUTED));
+		box.add(PanelParts.boxTitle("Closest to done"));
 		if (closest.getLines().isEmpty())
 		{
 			String line = emptyLine(closest.getEmpty());
@@ -319,7 +319,7 @@ class MeTab extends JPanel
 	private static JPanel biggestDropBox(BiggestDropView drop)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.small("Biggest drop", PanelColors.MUTED));
+		box.add(PanelParts.cutToFit(PanelParts.boxTitle("Biggest drop · last 30 days"), PanelParts.BOX_TEXT_WIDTH));
 		if (drop.isEmpty())
 		{
 			box.add(PanelParts.wrapped(NO_BIGGEST_DROP, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
@@ -431,7 +431,7 @@ class MeTab extends JPanel
 	private JPanel categoriesBox(PointCategories categories)
 	{
 		JPanel box = PanelParts.box();
-		box.add(PanelParts.small("Points by category", PanelColors.MUTED));
+		box.add(PanelParts.boxTitle("Points by category"));
 		JPanel lines = PanelParts.stack(3);
 		categories.getEarning().forEach(line -> lines.add(categoryRow(line, line.isManual() ? PanelColors.MUTED : PanelColors.TEXT)));
 		if (allCategoriesShown)

@@ -59,6 +59,17 @@ public class TasksTabHideDoneTest
 	}
 
 	@Test
+	public void aTierTitleWithoutTheToggleIsWhiteAndBoldLikeEveryBoxTitle()
+	{
+		TasksTab tab = tab(() -> false);
+		button(tab, "Repeatable").doClick();
+		JLabel title = labelNamed(tab, "Repeatable");
+
+		assertEquals(PanelColors.TEXT, title.getForeground());
+		assertTrue(title.getFont().isBold());
+	}
+
+	@Test
 	public void theTierSummaryKeepsCountingTheHiddenTasks()
 	{
 		assertTrue(labels(tab(() -> true)).contains("1 of 2 done · 50 points"));

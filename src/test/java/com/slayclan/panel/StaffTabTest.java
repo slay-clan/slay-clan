@@ -6,6 +6,7 @@ import com.slayclan.buyin.CompletedTrade;
 import com.slayclan.buyin.UnansweredTrade;
 import com.slayclan.buyin.WaitingTrades;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.font.TextAttribute;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,8 +15,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.swing.AbstractButton;
+import javax.swing.JComponent;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.MatteBorder;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -26,8 +32,8 @@ import org.junit.Test;
 
 public class StaffTabTest
 {
-	private static final String BUY_INS = "Buy-ins: Bingo December";
-	private static final String PAYOUTS = "Payouts: Bingo November";
+	private static final String BUY_INS = "Bingo December";
+	private static final String PAYOUTS = "Bingo November";
 
 	private final List<String> opened = new ArrayList<>();
 	private final Set<String> openRows = new HashSet<>();
@@ -38,8 +44,8 @@ public class StaffTabTest
 	{
 		List<String> texts = PanelTexts.of(tab);
 
-		assertEquals(List.of("Your buy-ins", "Clan cash", "Buy-in and payout lists", "Waiting for staff"),
-			texts.stream().filter(List.of("Your buy-ins", "Clan cash", "Buy-in and payout lists", "Waiting for staff")::contains).collect(Collectors.toList()));
+		assertEquals(List.of("Your trades", "Clan cash", "Buy-in and payout lists", "Waiting for staff"),
+			texts.stream().filter(List.of("Your trades", "Clan cash", "Buy-in and payout lists", "Waiting for staff")::contains).collect(Collectors.toList()));
 	}
 
 	@Test
@@ -91,7 +97,7 @@ public class StaffTabTest
 		Parts.button(tab, BUY_INS).doClick();
 		List<String> texts = PanelTexts.of(tab);
 
-		assertEquals(List.of("1", "Muse gave Xalchs 200m", "", "2", "Feestbeest gave Woo 200m", "", "Holding", "Xalchs", "800m", "Woo", "400m", "Total", "1.2b"),
+		assertEquals(List.of("1", "Muse", "200m", "2", "Feestbeest", "200m", "Holding", "Xalchs", "800m", "Woo", "400m", "Total", "1.2b"),
 			texts.subList(texts.indexOf("1"), texts.indexOf("1.2b") + 1));
 	}
 
@@ -214,8 +220,9 @@ public class StaffTabTest
 		Parts.button(tab, "Tasks to review").doClick();
 
 		List<String> cuttable = List.of("You hold in Bingo December", "Pay Muse · Bingo November", "Xalchs (you)", "Pot 900m · 1 of 2 paid",
-			"Muse gave Xalchs 200m", "Team Orange, Muse", "Tekk pays Rowell 200m", "Xalchs holds");
+			"Team Orange, Muse", "Tekk pays Rowell 200m", "Xalchs holds");
 		cuttable.forEach(text -> assertEquals(text, Parts.label(tab, text).getToolTipText()));
+		assertEquals("Muse gave Xalchs 200m", Parts.label(tab, "Muse").getToolTipText());
 		assertEquals(PAYOUTS, Parts.button(tab, PAYOUTS).getToolTipText());
 		assertEquals("Tasks to review", Parts.button(tab, "Tasks to review").getToolTipText());
 		assertEquals("Muse · Clan Raid, opens the post in Discord", Parts.button(tab, "Muse · Clan Raid").getToolTipText());
@@ -303,6 +310,119 @@ public class StaffTabTest
 		assertTrue(openRows.isEmpty());
 	}
 
+	@Test
+	public void theListsAreGroupedUnderBuyInsAndPayoutsHeadingsAndOnlyTheHeadingsThatHaveLists()
+	{
+		List<String> texts = PanelTexts.of(tab);
+
+		assertTrue(texts.indexOf("Buy-ins") < texts.indexOf(BUY_INS));
+		assertTrue(texts.indexOf(BUY_INS) < texts.indexOf("Payouts"));
+		assertTrue(texts.indexOf("Payouts") < texts.indexOf(PAYOUTS));
+		List<String> onlyBuyIns = PanelTexts.of(tabShowing("{'lists':[{'kind':'buy-ins','title':'Bingo'}]}"));
+		assertTrue(onlyBuyIns.contains("Buy-ins"));
+		assertFalse(onlyBuyIns.contains("Payouts"));
+	}
+
+	@Test
+	public void aListShowsItsStateChipOnTheSameRowAsItsTitle()
+	{
+		AbstractButton title = Parts.button(tab, PAYOUTS);
+		JLabel chip = Parts.label(tab, "paying out");
+
+		assertTrue(SwingUtilities.isDescendingFrom(chip, title.getParent()));
+	}
+
+	@Test
+	public void aListTitleTheBotSendsWithItsKindPrefixIsShownWithoutIt()
+	{
+		StaffTab older = tabShowing("{'lists':[{'kind':'buy-ins','title':'Buy-ins: BOTW - Obor','state':'taking-buy-ins'}]}");
+
+		assertEquals("BOTW - Obor", Parts.button(older, "BOTW - Obor").getToolTipText());
+	}
+
+	@Test
+	public void aBuyInRowShowsThePayerAtTheLeftAndTheAmountAtTheRightWithTheDetailsOnHover()
+	{
+		Parts.button(tab, BUY_INS).doClick();
+
+		assertEquals("Muse gave Xalchs 200m", Parts.label(tab, "Muse").getToolTipText());
+		assertEquals(Parts.label(tab, "Muse").getParent(), Parts.of(tab, JLabel.class).stream()
+			.filter(label -> "200m".equals(label.getText())).findFirst().orElseThrow().getParent());
+	}
+
+	@Test
+	public void theTotalOfAListSitsUnderAThinLineInBold()
+	{
+		Parts.button(tab, BUY_INS).doClick();
+		JLabel total = Parts.label(tab, "Total");
+
+		MatteBorder line = (MatteBorder) ((CompoundBorder) ((JComponent) total.getParent()).getBorder()).getOutsideBorder();
+		assertEquals(PanelColors.LINE, line.getMatteColor());
+		assertEquals(1, line.getBorderInsets().top);
+		assertEquals(0, line.getBorderInsets().bottom);
+		assertTrue(total.getFont().isBold());
+	}
+
+	@Test
+	public void theRowsOfAFoldedOutListSitInABoxWithThePanelBackground()
+	{
+		Parts.button(tab, BUY_INS).doClick();
+		Parts.button(tab, "Tasks to review").doClick();
+
+		for (String row : List.of("Muse", "Muse · Clan Raid"))
+		{
+			Container inset = insetAround(Parts.of(tab, JComponent.class).stream()
+				.filter(part -> part instanceof JLabel ? row.equals(((JLabel) part).getText()) : part instanceof AbstractButton && row.equals(((AbstractButton) part).getText()))
+				.findFirst().orElseThrow());
+			assertEquals(PanelColors.PANEL, inset.getBackground());
+		}
+	}
+
+	@Test
+	public void everyBoxTitleOfTheStaffTabIsWhiteAndBold()
+	{
+		for (String title : List.of("Your trades", "Clan cash", "Buy-in and payout lists", "Waiting for staff"))
+		{
+			JLabel label = Parts.label(tab, title);
+			assertEquals(PanelColors.TEXT, label.getForeground());
+			assertTrue(label.getFont().isBold());
+		}
+	}
+
+	@Test
+	public void openingTheBuyInListOfAnEventLeavesItsPayoutListFolded()
+	{
+		StaffTab twins = tabShowing("{'lists':[{'kind':'buy-ins','title':'Buy-ins: BOTW','rows':[{'number':1,'text':'Muse gave Xalchs 200m'}]},"
+			+ "{'kind':'payouts','title':'Payouts: BOTW','rows':[{'number':1,'text':'Winner row','gp':1}]}]}");
+
+		Parts.of(twins, AbstractButton.class).stream().filter(button -> "BOTW".equals(button.getText())).findFirst().orElseThrow().doClick();
+
+		assertTrue(PanelTexts.of(twins).contains("Muse"));
+		assertFalse(PanelTexts.of(twins).contains("Winner row"));
+	}
+
+	@Test
+	public void aListOfAnUnknownKindComesFirstWithoutAHeadingSoItIsNotReadAsAPayout()
+	{
+		StaffTab mixed = tabShowing("{'lists':[{'kind':'payouts','title':'Pay'},{'kind':'buy-ins','title':'Buy'},{'title':'Odd'}]}");
+		List<String> texts = PanelTexts.of(mixed);
+
+		assertTrue(texts.indexOf("Odd") < texts.indexOf("Buy-ins"));
+		assertTrue(texts.indexOf("Buy-ins") < texts.indexOf("Buy"));
+		assertTrue(texts.indexOf("Buy") < texts.indexOf("Payouts"));
+		assertTrue(texts.indexOf("Payouts") < texts.indexOf("Pay"));
+	}
+
+	private static Container insetAround(Component part)
+	{
+		Container parent = part.getParent();
+		while (parent != null && !(parent.isOpaque() && PanelColors.INSET_FILL.equals(parent.getBackground())))
+		{
+			parent = parent.getParent();
+		}
+		return parent == null ? new JPanel() : parent;
+	}
+
 	private AbstractButton foldArrowOf(String title)
 	{
 		return Parts.of(tab, AbstractButton.class).stream()
@@ -314,7 +434,7 @@ public class StaffTabTest
 	@Test
 	public void theBuyInsTitleCarriesTheWaitingDotWhileAPayLineIsToMake()
 	{
-		List<PanelParts.Dot> dots = dotsBeside(Parts.label(tab, "Your buy-ins"));
+		List<PanelParts.Dot> dots = dotsBeside(Parts.label(tab, "Your trades"));
 
 		assertEquals(1, dots.size());
 		assertEquals("Waits for you", dots.get(0).getAccessibleContext().getAccessibleDescription());
@@ -325,7 +445,7 @@ public class StaffTabTest
 	{
 		StaffTab holdingOnly = tabShowing("{'buyIns':{'holding':[{'event':'Bingo','gp':1}]}}");
 
-		assertTrue(dotsBeside(Parts.label(holdingOnly, "Your buy-ins")).isEmpty());
+		assertTrue(dotsBeside(Parts.label(holdingOnly, "Your trades")).isEmpty());
 	}
 
 	@Test
@@ -391,20 +511,20 @@ public class StaffTabTest
 	{
 		StaffTab shown = tabShowing("{'buyIns':{'toPay':[{'member':'Muse','gp':1}]}}");
 		shown.showTrades(new WaitingTrades(List.of(tradeFrom("Muse")), null), trade -> { });
-		assertEquals(1, dotsBeside(Parts.label(shown, "Your buy-ins")).size());
+		assertEquals(1, dotsBeside(Parts.label(shown, "Your trades")).size());
 
 		shown.show(staffView("{'buyIns':{'holding':[{'event':'Bingo','gp':1}]}}"));
-		assertEquals(1, dotsBeside(Parts.label(shown, "Your buy-ins")).size());
+		assertEquals(1, dotsBeside(Parts.label(shown, "Your trades")).size());
 		shown.showTrades(WaitingTrades.NONE, trade -> { });
 
-		assertTrue(dotsBeside(Parts.label(shown, "Your buy-ins")).isEmpty());
+		assertTrue(dotsBeside(Parts.label(shown, "Your trades")).isEmpty());
 	}
 
 	@Test
 	public void aWaitingTitleSaysItWaitsForYouToScreenReadersAndAQuietOneDoesNot()
 	{
 		assertEquals("Fold out Tasks to review, waits for you", Parts.button(tab, "Tasks to review").getAccessibleContext().getAccessibleDescription());
-		assertEquals("waits for you", Parts.label(tab, "Your buy-ins").getAccessibleContext().getAccessibleDescription());
+		assertEquals("waits for you", Parts.label(tab, "Your trades").getAccessibleContext().getAccessibleDescription());
 		assertEquals("waits for you", Parts.label(tab, "Waiting for staff").getAccessibleContext().getAccessibleDescription());
 		assertEquals("Fold out " + PAYOUTS, Parts.button(tab, PAYOUTS).getAccessibleContext().getAccessibleDescription());
 		assertNull(Parts.label(tab, "Clan cash").getAccessibleContext().getAccessibleDescription());
