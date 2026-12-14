@@ -176,7 +176,7 @@ class MeTab extends JPanel
 		}
 		if (!rankUp.getBarNote().isEmpty())
 		{
-			box.add(PanelParts.wrapped(rankUp.getBarNote(), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
+			box.add(PanelParts.wrapped(rankUp.getBarNote(), PanelColors.TEXT, PanelParts.BOX_TEXT_WIDTH));
 			addStats(box, rankUp);
 		}
 		return box;
