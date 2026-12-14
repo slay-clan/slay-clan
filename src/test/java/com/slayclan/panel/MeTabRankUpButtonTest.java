@@ -47,7 +47,9 @@ public class MeTabRankUpButtonTest
 
 		assertEquals(Optional.empty(), button(tab, BUTTON));
 		assertEquals(Optional.empty(), button(tab, "Sending..."));
-		assertTrue(PanelTexts.visible(tab).contains("Rank-up request sent, waiting for staff"));
+		assertTrue(PanelTexts.visible(tab).contains("Rank-up request sent"));
+		assertTrue(PanelTexts.visible(tab).contains("Waiting for staff. Your rank changes when they approve it."));
+		assertFalse(PanelTexts.visible(tab).contains("Your rank changes when staff approve your request."));
 		assertFalse(PanelTexts.visible(tab).contains("Ready to rank up"));
 	}
 
