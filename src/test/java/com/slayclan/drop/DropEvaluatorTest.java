@@ -1,7 +1,9 @@
 package com.slayclan.drop;
 
 import com.slayclan.config.TaskDefinition;
+import com.slayclan.notsent.NotSentReason;
 import java.util.List;
+import static com.slayclan.drop.DropTasks.countingSingleStackables;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -68,7 +70,8 @@ public class DropEvaluatorTest
 	{
 		DropJudgement judgement = evaluator.evaluate(List.of(new PricedItem("Venator shard", 1, 14_882_505, true)), dropTask());
 
-		assertEquals(List.of(new SkippedDrop("Venator shard", 14_882_505, "stackable items do not count")), judgement.getSkipped());
+		assertEquals(List.of(new SkippedDrop("Venator shard", 14_882_505, NotSentReason.STACKABLE)), judgement.getSkipped());
+		assertEquals("stackable items do not count", judgement.getSkipped().get(0).logReason());
 	}
 
 	@Test
@@ -80,6 +83,83 @@ public class DropEvaluatorTest
 	}
 
 	@Test
+	public void singleVenatorShardIsPostedWhenTheClanCountsSingleStackables()
+	{
+		List<ValuableDrop> drops = drops(List.of(stack("Venator shard", 1, 14_882_505)), countingSingleStackables(dropTask()));
+
+		assertEquals(List.of(new ValuableDrop("Venator shard", 1, 14_882_505, 1488)), drops);
+	}
+
+	@Test
+	public void singleStackableWorthExactlyTheMinimumIsPostedWhenTheClanCountsSingleStackables()
+	{
+		assertEquals(1, drops(List.of(stack("Venator shard", 1, 10_000)), countingSingleStackables(dropTask())).size());
+	}
+
+	@Test
+	public void singleVenatorShardStaysUnpostedWhileTheClanDoesNotCountSingleStackables()
+	{
+		DropJudgement judgement = evaluator.evaluate(List.of(stack("Venator shard", 1, 14_882_505)), dropTask());
+
+		assertTrue(judgement.getDrops().isEmpty());
+		assertEquals(List.of(new SkippedDrop("Venator shard", 14_882_505, NotSentReason.STACKABLE)), judgement.getSkipped());
+	}
+
+	@Test
+	public void pileOfStackablesIsNotPostedAndShowsAsMoreThanOneWhenTheClanCountsSingleStackables()
+	{
+		DropJudgement judgement = evaluator.evaluate(List.of(stack("Venator shard", 2, 14_882_505)), countingSingleStackables(dropTask()));
+
+		assertTrue(judgement.getDrops().isEmpty());
+		assertEquals(List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE)), judgement.getSkipped());
+	}
+
+	@Test
+	public void twoSingleStacksOfTheSameStackableAreLeftOutAsOnePileWhenTheClanCountsSingleStackables()
+	{
+		PricedItem oneShard = stack("Venator shard", 1, 14_882_505);
+
+		DropJudgement judgement = evaluator.evaluate(List.of(oneShard, oneShard), countingSingleStackables(dropTask()));
+
+		assertEquals(new DropJudgement(List.of(), List.of(new SkippedDrop("Venator shard", 29_765_010, NotSentReason.STACKABLE_PILE))), judgement);
+	}
+
+	@Test
+	public void twoSingleStackablesSharingANameButNotAPriceArePostedAsTwoDropsWhenTheClanCountsSingleStackables()
+	{
+		List<PricedItem> differentItemsOfOneName = List.of(stack("Mysterious shard", 1, 14_882_505), stack("Mysterious shard", 1, 2_000_000));
+
+		assertEquals(2, drops(differentItemsOfOneName, countingSingleStackables(dropTask())).size());
+	}
+
+	@Test
+	public void pileLeftOutWhileSingleStackablesCountIsLoggedAsOnlyASingleOneCounting()
+	{
+		DropJudgement judgement = evaluator.evaluate(List.of(stack("Venator shard", 2, 14_882_505)), countingSingleStackables(dropTask()));
+
+		assertEquals("only a single stackable item counts", judgement.getSkipped().get(0).logReason());
+	}
+
+	@Test
+	public void pileIsPostedAsAWholeStackWhenTheClanCountsEveryStackable()
+	{
+		TaskDefinition task = countingSingleStackables(dropTask());
+		task.setIncludeStackable(true);
+
+		List<ValuableDrop> drops = drops(List.of(stack("Zulrah's scales", 500, 150)), task);
+
+		assertEquals(List.of(new ValuableDrop("Zulrah's scales", 500, 75_000, 8)), drops);
+	}
+
+	@Test
+	public void singleStackableBelowTheMinimumIsNeitherPostedNorShownAsNotSent()
+	{
+		DropJudgement judgement = evaluator.evaluate(List.of(stack("Zulrah's scales", 1, 9_999)), countingSingleStackables(dropTask()));
+
+		assertEquals(new DropJudgement(List.of(), List.of()), judgement);
+	}
+
+	@Test
 	public void valuableItemIsReportedAsLeftOutWhenTheTaskSetsNoValuePerPoint()
 	{
 		TaskDefinition task = dropTask();
@@ -87,7 +167,8 @@ public class DropEvaluatorTest
 
 		DropJudgement judgement = evaluator.evaluate(List.of(single("Dragon warhammer", 452_312)), task);
 
-		assertEquals(List.of(new SkippedDrop("Dragon warhammer", 452_312, "the DROP task sets no valuePerPoint")), judgement.getSkipped());
+		assertEquals(List.of(new SkippedDrop("Dragon warhammer", 452_312, NotSentReason.NO_DROP_POINTS)), judgement.getSkipped());
+		assertEquals("the DROP task sets no valuePerPoint", judgement.getSkipped().get(0).logReason());
 	}
 
 	@Test
@@ -186,6 +267,12 @@ public class DropEvaluatorTest
 	{
 		return new PricedItem(name, 1, price, false);
 	}
+
+	private static PricedItem stack(String name, int quantity, long unitPrice)
+	{
+		return new PricedItem(name, quantity, unitPrice, true);
+	}
+
 
 	private static TaskDefinition dropTask()
 	{
