@@ -1,9 +1,15 @@
 package com.slayclan.panel;
 
 import com.google.gson.Gson;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import javax.swing.text.JTextComponent;
 import com.slayclan.config.RemoteConfigParser;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 import static org.mockito.Mockito.mock;
@@ -16,13 +22,13 @@ public class MeTabRankUpStatsTest
 	@Test
 	public void aMemberStillClimbingSeesTheirNumbersUnderTheRequirementUnderTheBar()
 	{
-		assertStatsLineRightUnderTheRequirement(PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, WISE_OLD_MAN, false));
+		assertStatsLineRightUnderTheRequirement(PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, WISE_OLD_MAN, false), "Needs");
 	}
 
 	@Test
 	public void aReadyMemberSeesTheirNumbersUnderTheRequirementInTheReadyBox()
 	{
-		assertStatsLineRightUnderTheRequirement(PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, WISE_OLD_MAN, true));
+		assertStatsLineRightUnderTheRequirement(PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, WISE_OLD_MAN, true), "150 EHB");
 	}
 
 	@Test
@@ -33,10 +39,36 @@ public class MeTabRankUpStatsTest
 		assertEquals(0, texts.stream().filter(text -> PanelTexts.startsWith(text, "You have")).count());
 	}
 
-	private static void assertStatsLineRightUnderTheRequirement(MemberPanel member)
+	@Test
+	public void theRequirementUnderTheBarIsInNormalTextColourAndTheNumbersLineStaysGrey()
+	{
+		MeTab tab = tabShowing(PanelJson.withRankUp(PanelJson.RANK_UP_NOTE, WISE_OLD_MAN, false));
+
+		assertEquals(PanelColors.TEXT, colourOf(tab, "Needs 150 EHB or 450 EHP"));
+		assertEquals(PanelColors.MUTED, colourOf(tab, STATS_LINE));
+	}
+
+	private static Color colourOf(Container container, String text)
+	{
+		return allComponentsIn(container).filter(component -> showsText(component, text)).findFirst()
+			.map(Component::getForeground).orElse(null);
+	}
+
+	private static Stream<Component> allComponentsIn(Container container)
+	{
+		return Arrays.stream(container.getComponents())
+			.flatMap(child -> child instanceof Container ? Stream.concat(Stream.of(child), allComponentsIn((Container) child)) : Stream.of(child));
+	}
+
+	private static boolean showsText(Component component, String text)
+	{
+		return component instanceof JTextComponent && text.equals(((JTextComponent) component).getText());
+	}
+
+	private static void assertStatsLineRightUnderTheRequirement(MemberPanel member, String requirementStart)
 	{
 		List<String> texts = PanelTexts.of(tabShowing(member));
-		String requirement = texts.stream().filter(text -> PanelTexts.startsWith(text, "Also needs")).findFirst().orElseThrow();
+		String requirement = texts.stream().filter(text -> PanelTexts.startsWith(text, requirementStart)).findFirst().orElseThrow();
 
 		assertEquals(1, texts.stream().filter(STATS_LINE::equals).count());
 		assertEquals(texts.indexOf(requirement) + 1, texts.indexOf(STATS_LINE));
