@@ -72,6 +72,28 @@ public class StaffViewTest
 	}
 
 	@Test
+	public void namesTheBotSentInLowerCaseAreDrawnWithACapitalFirstLetter()
+	{
+		StaffView lower = viewOf("{'buyIns':{'toPay':[{'member':'amu2e','event':'Bingo','gp':50000000}]},"
+			+ "'clanCash':{'total':1,'holders':[{'name':'imve','gp':1,'you':false},{'name':'WeedSmuggl3r','gp':2,'you':true}]},"
+			+ "'lists':[{'kind':'buy-ins','title':'Buy-ins: Bingo','state':'taking-buy-ins','holdings':[{'name':'imve','gp':1000000}],"
+			+ "'after':[{'name':'amu2e','gp':1000000}]}]}");
+
+		assertEquals("Pay Amu2e · Bingo", lower.getToPay().get(0).getText());
+		assertEquals(List.of("WeedSmuggl3r (you)", "Imve"), lower.getClanCash().getHolders().stream().map(StaffView.Line::getText).collect(Collectors.toList()));
+		assertEquals("Imve", lower.getLists().get(0).getHoldings().get(0).getText());
+		assertEquals("Amu2e holds", lower.getLists().get(0).getAfter().get(0).getText());
+	}
+
+	@Test
+	public void aWaitingPostNamesItsMemberWithACapitalFirstLetter()
+	{
+		StaffView.Queue tasks = viewOf("{'waiting':[{'kind':'tasks','posts':[{'who':'amu2e','what':'Clan Raid'}]}]}").getQueues().get(0);
+
+		assertEquals("Amu2e · Clan Raid", tasks.getPosts().get(0).getLabel());
+	}
+
+	@Test
 	public void aBotThatSendsNoClanCashLeavesTheClanCashOut()
 	{
 		assertNull(viewOf("{}").getClanCash());

@@ -169,7 +169,7 @@ public class StaffView
 	private static Line payLine(StaffBlock.ToPay row)
 	{
 		String event = PanelText.trimmed(row.getEvent());
-		String whom = "Pay " + PanelText.trimmed(row.getMember());
+		String whom = "Pay " + PanelText.displayName(row.getMember());
 		return new Line(event.isEmpty() ? whom : whom + PanelText.SEPARATOR + event, gp(row.getGp()), false);
 	}
 
@@ -181,7 +181,7 @@ public class StaffView
 		}
 		List<Line> holders = MemberPanel.present(cash.getHolders()).stream()
 			.sorted(Comparator.comparingDouble(StaffView::held).reversed())
-			.map(holder -> new Line(PanelText.trimmed(holder.getName()) + (holder.isYou() ? " (you)" : ""), gp(holder.getGp()), holder.isYou()))
+			.map(holder -> new Line(PanelText.displayName(holder.getName()) + (holder.isYou() ? " (you)" : ""), gp(holder.getGp()), holder.isYou()))
 			.collect(Collectors.toUnmodifiableList());
 		return new ClanCash(gp(cash.getTotal()), holders);
 	}
@@ -286,7 +286,7 @@ public class StaffView
 
 	private static List<Line> holderLines(List<StaffBlock.Holder> holders, String after)
 	{
-		return mapped(holders, holder -> new Line(PanelText.trimmed(holder.getName()) + after, gp(holder.getGp()), false));
+		return mapped(holders, holder -> new Line(PanelText.displayName(holder.getName()) + after, gp(holder.getGp()), false));
 	}
 
 	private static Queue queue(StaffBlock.Waiting waiting, Instant now)
@@ -299,7 +299,7 @@ public class StaffView
 
 	private static Post post(StaffBlock.Post post, Instant now)
 	{
-		String who = PanelText.trimmed(post.getWho());
+		String who = PanelText.displayName(post.getWho());
 		String what = PanelText.trimmed(post.getWhat());
 		return new Post(what.isEmpty() ? who : who + PanelText.SEPARATOR + what, waited(post.getPostedAt(), now), DiscordLink.checked(post.getLink()).orElse(null));
 	}
