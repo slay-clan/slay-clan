@@ -359,7 +359,7 @@ public class StaffTabTest
 	}
 
 	@Test
-	public void theRowsOfAFoldedOutListSitInADarkInsetBox()
+	public void theRowsOfAFoldedOutListSitInABoxWithThePanelBackground()
 	{
 		Parts.button(tab, BUY_INS).doClick();
 		Parts.button(tab, "Tasks to review").doClick();
@@ -369,7 +369,7 @@ public class StaffTabTest
 			Container inset = insetAround(Parts.of(tab, JComponent.class).stream()
 				.filter(part -> part instanceof JLabel ? row.equals(((JLabel) part).getText()) : part instanceof AbstractButton && row.equals(((AbstractButton) part).getText()))
 				.findFirst().orElseThrow());
-			assertEquals(PanelColors.INSET_FILL, inset.getBackground());
+			assertEquals(PanelColors.PANEL, inset.getBackground());
 		}
 	}
 
