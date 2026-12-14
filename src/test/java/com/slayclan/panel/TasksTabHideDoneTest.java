@@ -19,6 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JToolTip;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -59,14 +60,12 @@ public class TasksTabHideDoneTest
 	}
 
 	@Test
-	public void aTierTitleWithoutTheToggleIsWhiteAndBoldLikeEveryBoxTitle()
+	public void aTierWithoutTheToggleShowsNoTierNameBesideItsSummary()
 	{
 		TasksTab tab = tab(() -> false);
 		button(tab, "Repeatable").doClick();
-		JLabel title = labelNamed(tab, "Repeatable");
 
-		assertEquals(PanelColors.TEXT, title.getForeground());
-		assertTrue(title.getFont().isBold());
+		assertNull(labelNamed(tab, "Repeatable"));
 	}
 
 	@Test
@@ -167,6 +166,32 @@ public class TasksTabHideDoneTest
 
 		assertEquals("Show completed tasks", eye(tab).getToolTipText());
 		assertEquals("Show completed tasks", eye(tab).getAccessibleContext().getAccessibleName());
+	}
+
+	@Test
+	public void hoveringATaskNameShowsTheWholeNameInCaseItIsCutShort()
+	{
+		JLabel name = labelNamed(tab(() -> false), "Trial by Fire");
+
+		assertEquals("Trial by Fire", name.getToolTipText());
+	}
+
+	@Test
+	public void theRepeatableTierSummaryStartsWithDoneInsteadOfRepeatingTheTierName()
+	{
+		TasksTab tab = tab(() -> false);
+		button(tab, "Repeatable").doClick();
+
+		assertTrue(labels(tab).contains("Done 2 times · 60 points"));
+	}
+
+	@Test
+	public void theRepeatableTierHeaderShowsOnlyTheSummaryWithoutAnotherTierNameLabel()
+	{
+		TasksTab tab = tab(() -> false);
+		button(tab, "Repeatable").doClick();
+
+		assertFalse(labels(tab).contains("Repeatable"));
 	}
 
 	private static JLabel laidOutSummary(TasksTab tab)
