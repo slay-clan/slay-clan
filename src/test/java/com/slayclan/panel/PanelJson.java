@@ -30,7 +30,7 @@ final class PanelJson
 		return new PanelReplyParser(new Gson()).parse(replyJson).getPanel();
 	}
 
-	static final String RANK_UP_NOTE = "Also needs 150 EHB or 450 EHP";
+	static final String RANK_UP_NOTE = "150 EHB or 450 EHP";
 
 	/** The next rank with an extra requirement and what the bot sends about Wise Old Man as JSON (null for a bot that sends none); reached puts the points over the requirement. */
 	static MemberPanel withRankUp(String note, String wiseOldManJson, boolean reached)

@@ -70,7 +70,7 @@ public class RankUp
 	{
 		String channel = PanelText.trimmed(settings.getRankUpChannel());
 		String requirement = requirementOf(next);
-		String note = requirement(requirementOrUnnamed(next), channel);
+		String note = requirement(requirementOrUnnamed(next));
 		String stats = note.isEmpty() ? "" : progressLine(next.getWiseOldMan());
 		if (!ready)
 		{
@@ -106,13 +106,18 @@ public class RankUp
 		return note.isEmpty() ? "" : asASentence(note) + " Ask staff once you meet it.";
 	}
 
-	private static String requirement(String note, String channel)
+	private static String requirement(String note)
 	{
 		if (note.isEmpty())
 		{
 			return "";
 		}
-		return asASentence(note) + " " + whereToAsk(channel) + " once you meet it.";
+		return note.equals(UNNAMED_REQUIREMENT) ? asASentence(note) : "Needs " + withoutFullStop(note);
+	}
+
+	private static String withoutFullStop(String note)
+	{
+		return note.endsWith(".") ? note.substring(0, note.length() - 1) : note;
 	}
 
 	private static String whereToAsk(String channel)
