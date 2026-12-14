@@ -2253,7 +2253,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		if (!onMainGameWorld())
 		{
-			warnInChat("Slay Clan: nothing is posted on this world type. Deadman, Leagues, speedrun, tournament and beta worlds do not count. Posts waiting for a retry are sent when you are back on a normal world.");
+			warnInChat("Slay Clan: posts are paused on this world type and sent when you are back on a normal world.");
 		}
 		int dropped = pendingPostStore.takeDroppedCount();
 		if (dropped > 0)
@@ -2328,7 +2328,20 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			return;
 		}
-		clientThread.invoke(() -> warnInChat("Slay Clan: " + reply.getMessage()));
+		clientThread.invoke(() -> sayReply(reply));
+	}
+
+	private void sayReply(BotReply reply)
+	{
+		String line = "Slay Clan: " + reply.getMessage();
+		if (reply.isCalm())
+		{
+			GameChat.say(client, line);
+		}
+		else
+		{
+			warnInChat(line);
+		}
 	}
 
 	private boolean blockerAlreadySaid(BotReply reply)

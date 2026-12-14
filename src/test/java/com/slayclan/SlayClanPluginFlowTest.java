@@ -1512,7 +1512,7 @@ public class SlayClanPluginFlowTest
 
 		verify(botClient, never()).send(any(), any(), (byte[]) any());
 		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
-			contains("nothing is posted on this world type"), isNull());
+			contains("Slay Clan: posts are paused on this world type and sent when you are back on a normal world."), isNull());
 	}
 
 	@Test
@@ -1530,7 +1530,7 @@ public class SlayClanPluginFlowTest
 		ticks(3);
 		assertEquals(List.of(), postedTasks());
 		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
-			contains("nothing is posted on this world type"), isNull());
+			contains("Slay Clan: posts are paused on this world type and sent when you are back on a normal world."), isNull());
 
 		when(client.getWorldType()).thenReturn(EnumSet.of(WorldType.MEMBERS));
 		gameState(GameState.HOPPING);
@@ -1622,6 +1622,34 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void saysARecordedPostInTheNormalChatColour()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		when(botClient.send(any(), any(), (byte[]) any()))
+			.thenReturn(CompletableFuture.completedFuture(BotReply.recorded("Clan task Any Raid (Easy) sent to staff for review.")));
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			eq("Slay Clan: Clan task Any Raid (Easy) sent to staff for review."), isNull());
+	}
+
+	@Test
+	public void saysARecordedPostWithANoteInRed()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		when(botClient.send(any(), any(), (byte[]) any()))
+			.thenReturn(CompletableFuture.completedFuture(BotReply.recorded("Clan task Any Raid (Easy) not sent for review: it is already approved.")));
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			eq("<col=ff0000>Slay Clan: Clan task Any Raid (Easy) not sent for review: it is already approved.</col>"), isNull());
+	}
+
+	@Test
 	public void saysInChatWhatTheBotAnsweredAboutAPost()
 	{
 		tasks(task("any-raid", "RAID:*", null, 0, false));
@@ -1632,7 +1660,7 @@ public class SlayClanPluginFlowTest
 		ticks(3);
 
 		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
-			contains("Slay Clan: Not recorded: already completed."), isNull());
+			eq("<col=ff0000>Slay Clan: Not recorded: already completed.</col>"), isNull());
 		verify(pendingPostStore, never()).add(any(), any(), anyBoolean());
 	}
 
