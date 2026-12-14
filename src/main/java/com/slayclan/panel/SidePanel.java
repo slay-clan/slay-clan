@@ -106,7 +106,7 @@ public class SidePanel
 	private int generation;
 	private int drawing;
 	private PanelFetch latest;
-	private MemberPanel numbers;
+	private volatile MemberPanel numbers;
 	private WaitingTrades unansweredTrades = WaitingTrades.NONE;
 	private Consumer<UnansweredTrade> answerTrade = trade ->
 	{
@@ -444,6 +444,12 @@ public class SidePanel
 	public long clanCashHeld()
 	{
 		return clanCashHeld;
+	}
+
+	/** Whether the name is the member's main or an alt, by the bot's last answer. Read from any thread. */
+	public boolean isOwnAccount(String name)
+	{
+		return AccountList.isOwnAccount(numbers, name);
 	}
 
 	private void rememberClanCashHeld()

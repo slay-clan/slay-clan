@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.Value;
 
 /**
@@ -45,6 +46,17 @@ public class AccountList
 		}
 		String rank = altRankName == null ? panel.getRank() : altRankName;
 		return shown(currentAlt.get().getName(), rank, true, entries);
+	}
+
+	/** False for every name while the member's numbers have not been loaded. */
+	public static boolean isOwnAccount(MemberPanel panel, String name)
+	{
+		return panel != null && mainAndAlts(panel).anyMatch(own -> sameAccount(own, name));
+	}
+
+	private static Stream<String> mainAndAlts(MemberPanel panel)
+	{
+		return Stream.concat(Stream.of(panel.getRsn()), panel.getAlts().stream());
 	}
 
 	private static AccountList shown(String who, String rank, boolean onAlt, List<Entry> entries)

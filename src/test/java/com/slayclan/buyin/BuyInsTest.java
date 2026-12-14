@@ -7,9 +7,11 @@ import com.slayclan.discord.PostPayload;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -51,6 +53,7 @@ public class BuyInsTest
 	private int reminders;
 	private final List<BuyInTrade> clanCashQuestions = new ArrayList<>();
 	private long clanCashHeld;
+	private final Set<String> ownAccounts = new HashSet<>();
 	private BuyIns buyIns;
 
 	@Before
@@ -904,6 +907,30 @@ public class BuyInsTest
 	}
 
 	@Test
+	public void gpGivenToTheMembersOwnAccountWhileAPayoutListIsOpenOffersOnlyThePayout()
+	{
+		clanCashHeld = 240_000_000;
+		payoutEvents = List.of(BINGO);
+		ownAccounts.add("Muse");
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of("Bingo"), asker.offered());
+	}
+
+	@Test
+	public void gpGivenToAnotherPlayerWhileAPayoutListIsOpenStillOffersClanCashWhenTheMemberHasOtherAccounts()
+	{
+		clanCashHeld = 240_000_000;
+		payoutEvents = List.of(BINGO);
+		ownAccounts.add("Woo");
+
+		buyIns.tradeCompleted(MUSE_IS_PAID);
+
+		assertEquals(List.of("Bingo", "Clan cash to Muse"), asker.offered());
+	}
+
+	@Test
 	public void gpReceivedWhileHoldingClanCashIsNeverOfferedAsClanCash()
 	{
 		clanCashHeld = 240_000_000;
@@ -1003,6 +1030,7 @@ public class BuyInsTest
 		buyIns.start(posting, trades -> waiting = trades, () -> reminders++);
 		buyIns.whenNoEventFits(clanCashQuestions::add);
 		buyIns.knowsClanCashHeld(() -> clanCashHeld);
+		buyIns.knowsOwnAccounts(name -> ownAccounts.contains(name));
 	}
 
 	private CompletableFuture<Optional<OpenEvents>> openEventsAsTheBotAnswers()

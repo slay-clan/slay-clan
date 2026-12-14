@@ -15,6 +15,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -55,6 +56,7 @@ public class BuyIns
 	{
 	};
 	private volatile LongSupplier clanCashHeld = () -> 0;
+	private volatile Predicate<String> isOwnAccount = name -> false;
 	private Runnable remindOfWaitingTrades = () ->
 	{
 	};
@@ -89,6 +91,12 @@ public class BuyIns
 	public void knowsClanCashHeld(LongSupplier held)
 	{
 		clanCashHeld = held;
+	}
+
+	/** @param isOwnAccount whether a name is the member's main or one of their alts, false for all until the bot has answered */
+	public void knowsOwnAccounts(Predicate<String> isOwnAccount)
+	{
+		this.isOwnAccount = isOwnAccount;
 	}
 
 	/** @param remindOfWaitingTrades called on the Swing thread when a trade is left waiting without an open question */
@@ -226,7 +234,7 @@ public class BuyIns
 
 	private void ask(UnansweredTrade trade, List<BuyInChoice> choices)
 	{
-		List<BuyInChoice> offered = BuyInChoices.withClanCash(trade.getTrade(), choices, clanCashHeld.getAsLong());
+		List<BuyInChoice> offered = BuyInChoices.withClanCash(trade.getTrade(), choices, clanCashHeld.getAsLong(), isOwnAccount);
 		asker.ask(new BuyInQuestion(trade, offered), answer -> answered(trade, offered, answer));
 	}
 

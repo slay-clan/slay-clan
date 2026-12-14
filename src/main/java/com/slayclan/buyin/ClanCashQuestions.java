@@ -6,6 +6,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
@@ -28,6 +29,7 @@ public class ClanCashQuestions
 	// Null while the plugin is off. Read on the client, Swing and OkHttp threads
 	private volatile BuyInPosting posting;
 	private volatile LongSupplier clanCashHeld = () -> 0;
+	private volatile Predicate<String> isOwnAccount = name -> false;
 	private volatile Consumer<String> warn = message ->
 	{
 	};
@@ -46,10 +48,13 @@ public class ClanCashQuestions
 
 	/**
 	 * @param clanCashHeld the gp of clan cash the bot last said the member holds, read on any thread
+	 * @param isOwnAccount whether a name is the member's main or one of their alts, read on any thread
 	 * @param warn         says a line in the game chat, called on an HTTP thread
 	 */
-	public void start(BuyInPosting posting, LongSupplier clanCashHeld, Consumer<String> warn)
+	public void start(BuyInPosting posting, LongSupplier clanCashHeld, Predicate<String> isOwnAccount,
+		Consumer<String> warn)
 	{
+		this.isOwnAccount = isOwnAccount;
 		this.warn = warn;
 		this.clanCashHeld = clanCashHeld;
 		this.posting = posting;
@@ -64,7 +69,7 @@ public class ClanCashQuestions
 	/** For a trade with a clan member that no buy-in or payout question is asked about. Called on any thread. */
 	public void tradedOutsideAnyEvent(BuyInTrade trade)
 	{
-		if (BuyInCheck.asksAboutClanCash(trade.getTrade(), clanCashHeld.getAsLong()))
+		if (BuyInCheck.asksAboutClanCash(trade.getTrade(), clanCashHeld.getAsLong(), isOwnAccount))
 		{
 			UnansweredTrade given = new UnansweredTrade(trade, Instant.now().truncatedTo(ChronoUnit.MILLIS));
 			ui.execute(() -> askOnce(given));

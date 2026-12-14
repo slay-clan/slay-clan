@@ -1,6 +1,7 @@
 package com.slayclan.buyin;
 
 import java.util.List;
+import java.util.function.Predicate;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
@@ -9,6 +10,7 @@ public class BuyInCheckTest
 {
 	private static final BuyInSettings CAPTAINS_FROM_ONE_MILLION = new BuyInSettings(List.of("Captain", "General"), 1_000_000);
 	private static final long ENOUGH = 1_000_000;
+	private static final Predicate<String> NOBODY_IS_OWN = name -> false;
 
 	@Test
 	public void aCaptainReceivingEnoughFromAClanMemberIsAsked()
@@ -73,19 +75,25 @@ public class BuyInCheckTest
 	@Test
 	public void gpGivenAwayByAMemberWhoHoldsClanCashMayBeClanCash()
 	{
-		assertTrue(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 1), 240_000_000));
+		assertTrue(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 1), 240_000_000, NOBODY_IS_OWN));
 	}
 
 	@Test
 	public void gpGivenAwayByAMemberWithoutClanCashGpReceivedAndATradeWithoutGpAreNeverClanCash()
 	{
-		assertFalse(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 50_000_000), 0));
-		assertFalse(BuyInCheck.asksAboutClanCash(new CompletedTrade("Muse", 50_000_000), 240_000_000));
-		assertFalse(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 0), 240_000_000));
+		assertFalse(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 50_000_000), 0, NOBODY_IS_OWN));
+		assertFalse(BuyInCheck.asksAboutClanCash(new CompletedTrade("Muse", 50_000_000), 240_000_000, NOBODY_IS_OWN));
+		assertFalse(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 0), 240_000_000, NOBODY_IS_OWN));
 	}
 
 	private static CompletedTrade received(long gp)
 	{
 		return new CompletedTrade("Muse", gp);
+	}
+
+	@Test
+	public void gpGivenToOneOfTheMembersOwnAccountsIsNeverClanCash()
+	{
+		assertFalse(BuyInCheck.asksAboutClanCash(CompletedTrade.givenTo("Muse", 1), 240_000_000, name -> name.equals("Muse")));
 	}
 }
