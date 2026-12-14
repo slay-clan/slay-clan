@@ -163,6 +163,7 @@ public class BotClientTest
 
 		assertFalse(reply.isDelivered());
 		assertEquals(BotReply.Blocker.UNREACHABLE, reply.getBlocker());
+		assertEquals("The clan bot could not be reached. Your posts are kept and sent later.", reply.getMessage());
 	}
 
 	@Test

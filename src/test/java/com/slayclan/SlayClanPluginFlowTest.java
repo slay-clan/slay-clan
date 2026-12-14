@@ -5,8 +5,19 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.google.gson.Gson;
+import com.slayclan.activity.Account;
+import com.slayclan.activity.ClogUnlockPairing;
+import com.slayclan.activity.CollectionLogCacheMock;
 import com.slayclan.activity.CollectionLogCapture;
 import com.slayclan.activity.CombatAchievementReader;
+import com.slayclan.buyin.BuyInPosting;
+import com.slayclan.buyin.BuyInSettings;
+import com.slayclan.buyin.BuyInTrade;
+import com.slayclan.buyin.BuyIns;
+import com.slayclan.buyin.ClanCashQuestions;
+import com.slayclan.buyin.CompletedTrade;
+import com.slayclan.buyin.UnansweredTrade;
+import com.slayclan.buyin.WaitingTrades;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.RemoteConfigService;
 import com.slayclan.config.TaskDefinition;
@@ -14,30 +25,43 @@ import com.slayclan.discord.BotClient;
 import com.slayclan.discord.BotReply;
 import com.slayclan.discord.BotTarget;
 import com.slayclan.discord.KeptScreenshots;
+import com.slayclan.discord.MessageFormatter;
 import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PendingPostStore;
+import com.slayclan.discord.PostKind;
 import com.slayclan.discord.ScreenshotService;
 import com.slayclan.discord.PostPayload;
+import com.slayclan.drop.PricedItem;
 import com.slayclan.PluginVersion;
+import com.slayclan.notsent.NotSentPost;
+import com.slayclan.notsent.NotSentPosts;
+import com.slayclan.notsent.NotSentRecorder;
+import com.slayclan.notsent.NotSentReason;
+import com.slayclan.panel.RetryRounds;
+import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.WorldType;
 import net.runelite.api.Client;
 import net.runelite.api.EnumComposition;
 import net.runelite.api.GameState;
+import net.runelite.api.IndexedObjectSet;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ScriptEvent;
@@ -46,14 +70,19 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
 import net.runelite.api.clan.ClanMember;
+import net.runelite.api.clan.ClanRank;
 import net.runelite.api.clan.ClanSettings;
+import net.runelite.api.clan.ClanTitle;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.PlayerSpawned;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.gameval.VarPlayerID;
@@ -68,6 +97,7 @@ import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.loottracker.LootReceived;
 import net.runelite.http.api.item.ItemPrice;
 import net.runelite.http.api.loottracker.LootRecordType;
+import static com.slayclan.drop.DropTasks.countingSingleStackables;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -92,6 +122,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
@@ -113,7 +144,16 @@ public class SlayClanPluginFlowTest
 	private static final BotTarget TARGET = new BotTarget(API, TOKEN);
 	private static final String ME = "Clanmate";
 	private static final String OUTSIDER = "Stranger";
+	private static final String WITHOUT_CLAN_MEMBERS = "Without clan members";
 	private static final int HORN_OF_BRAN = 32000;
+	private static final int MEDALLION_FRAGMENT_BY_NAME = 32388;
+	private static final int SECOND_MEDALLION_FRAGMENT = 32395;
+	private static final int BRIMHAVEN_GRACEFUL_HOOD = 30000;
+	private static final int COINS = 995;
+	private static final int GRACEFUL_HOOD_OUTSIDE_THE_LOG = 30010;
+	private static final int MOTHERLODE_PROSPECTOR_HELMET = 12013;
+	private static final int VOLCANIC_PROSPECTOR_HELMET = 29472;
+	private static final int NOXIOUS_HALBERD = 29796;
 	private static final byte[] PLAIN_SCREENSHOT = {1};
 
 	@Mock
@@ -139,6 +179,8 @@ public class SlayClanPluginFlowTest
 	@Mock
 	private KeptScreenshots keptScreenshots;
 	@Mock
+	private SidePanel sidePanel;
+	@Mock
 	private PluginManager pluginManager;
 	@Mock
 	private ConfigManager configManager;
@@ -150,9 +192,15 @@ public class SlayClanPluginFlowTest
 	private Player localPlayer;
 	@Mock
 	private WorldView worldView;
+	@Mock
+	private BuyIns buyIns;
+	@Mock
+	private ClanCashQuestions clanCashQuestions;
 
 	@Spy
 	private Gson gson = new Gson();
+	@Spy
+	private NotSentRecorder notSent = new NotSentRecorder(new NotSentPosts());
 
 	@InjectMocks
 	private SlayClanPlugin plugin;
@@ -161,6 +209,7 @@ public class SlayClanPluginFlowTest
 	private final ListAppender<ILoggingEvent> pluginLog = new ListAppender<>();
 	private final Set<String> completed = new HashSet<>();
 	private final Set<String> judged = new HashSet<>();
+	private final List<Player> playersInView = new ArrayList<>();
 	private int tick = 100;
 
 	@Before
@@ -171,6 +220,12 @@ public class SlayClanPluginFlowTest
 		remoteConfig.setClanName("Slay Clan");
 		when(remoteConfigService.current()).thenReturn(remoteConfig);
 		when(remoteConfigService.refresh(any())).thenReturn(CompletableFuture.completedFuture(null));
+		// Like the real service, no URL clears the config at once
+		when(remoteConfigService.refresh(isNull())).thenAnswer(invocation ->
+		{
+			when(remoteConfigService.current()).thenReturn(null);
+			return CompletableFuture.completedFuture(null);
+		});
 		when(config.enabled()).thenReturn(true);
 		when(config.configUrl()).thenReturn("https://example.test/config.json");
 		when(config.botUrl()).thenReturn(API);
@@ -191,6 +246,9 @@ public class SlayClanPluginFlowTest
 		doAnswer(invocation -> memory.put(invocation.getArgument(0) + "." + invocation.getArgument(1), invocation.getArgument(2)))
 			.when(configManager).setConfiguration(anyString(), anyString(), anyString());
 		when(worldView.isInstance()).thenReturn(true);
+		IndexedObjectSet<Player> players = mock(IndexedObjectSet.class);
+		when(players.iterator()).thenAnswer(invocation -> new ArrayList<>(playersInView).iterator());
+		doReturn(players).when(worldView).players();
 		doAnswer(invocation ->
 		{
 			invocation.<Runnable>getArgument(0).run();
@@ -430,6 +488,26 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void theSidePanelIsToldARetryRoundIsOverOnlyOnceItsKeptPostsHaveBeenSent()
+	{
+		tasks();
+		PendingPost pending = new PendingPost(Instant.now().toString(), payload("Old post"));
+		when(pendingPostStore.load(anyLong(), any())).thenReturn(List.of(pending));
+		CompletableFuture<BotReply> reply = new CompletableFuture<>();
+		when(botClient.send(any(), any(), (byte[]) any())).thenReturn(reply);
+		ArgumentCaptor<RetryRounds> rounds = ArgumentCaptor.forClass(RetryRounds.class);
+		verify(sidePanel).startUp(rounds.capture(), any());
+
+		login();
+		ticks(16);
+		long finishedWhileSending = rounds.getValue().finished();
+		reply.complete(BotReply.undelivered(null));
+
+		assertEquals(0, finishedWhileSending);
+		assertEquals(1, rounds.getValue().finished());
+	}
+
+	@Test
 	public void releasesTheRetryLockWhenLoadingThePendingPostsFails()
 	{
 		tasks();
@@ -462,7 +540,7 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void postsEveryNewCollectionLogItemToTheActivityWebhook()
+	public void postsANewCollectionLogItemNotSeenArrivingWithTheIdLookedUpByItsName()
 	{
 		tasks();
 		ItemPrice vorki = new ItemPrice();
@@ -471,12 +549,208 @@ public class SlayClanPluginFlowTest
 		when(itemManager.search("Vorki")).thenReturn(List.of(vorki));
 
 		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		ticks(ClogUnlockPairing.WINDOW_TICKS);
+		verify(botClient, never()).send(any(), any(), (byte[]) isNull());
+		ticks(1);
 
-		ArgumentCaptor<PostPayload> payload = ArgumentCaptor.forClass(PostPayload.class);
-		verify(botClient).send(eq(TARGET), payload.capture(), (byte[]) isNull());
-		Map<String, String> fields = payload.getValue().getFields();
+		Map<String, String> fields = postedClogUnlock();
 		assertEquals("Vorki", fields.get("Item"));
 		assertEquals("21992", fields.get("Item id"));
+		assertEquals("name", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemWithTheIdOfTheDropThatArrivesJustAfterTheLine()
+	{
+		tasks();
+		item(MEDALLION_FRAGMENT_BY_NAME, "Medallion fragment");
+		item(SECOND_MEDALLION_FRAGMENT, "Medallion fragment");
+		collectionLogHolds(MEDALLION_FRAGMENT_BY_NAME, SECOND_MEDALLION_FRAGMENT);
+		ItemPrice byName = new ItemPrice();
+		byName.setId(MEDALLION_FRAGMENT_BY_NAME);
+		byName.setName("Medallion fragment");
+		when(itemManager.search("Medallion fragment")).thenReturn(List.of(byName));
+
+		chat("New item added to your collection log: <col=ff0000>Medallion fragment</col>");
+		ticks(1);
+		plugin.onLootReceived(new LootReceived("Moons of Peril", 0, LootRecordType.EVENT,
+			List.of(new ItemStack(SECOND_MEDALLION_FRAGMENT, 1)), 1, null));
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(SECOND_MEDALLION_FRAGMENT), fields.get("Item id"));
+		assertEquals("received", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemReceivedUnderALookAlikeIdWithTheIdTheFullLogListsItUnder()
+	{
+		tasks();
+		item(MOTHERLODE_PROSPECTOR_HELMET, "Prospector helmet");
+		item(VOLCANIC_PROSPECTOR_HELMET, "Prospector helmet");
+		new CollectionLogCacheMock(client, itemManager)
+			.logPages(new int[]{MOTHERLODE_PROSPECTOR_HELMET}, new int[]{VOLCANIC_PROSPECTOR_HELMET});
+		inventory();
+
+		inventory(new Item(VOLCANIC_PROSPECTOR_HELMET, 1));
+		chat("New item added to your collection log: <col=ff0000>Prospector helmet</col>");
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(MOTHERLODE_PROSPECTOR_HELMET), fields.get("Item id"));
+		assertEquals("received", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemBoughtIntoTheInventoryWithTheIdOfTheItemBought()
+	{
+		tasks();
+		item(COINS, "Coins");
+		item(BRIMHAVEN_GRACEFUL_HOOD, "Graceful hood");
+		collectionLogHolds(BRIMHAVEN_GRACEFUL_HOOD);
+		inventory(new Item(COINS, 100));
+
+		inventory(new Item(COINS, 100), new Item(BRIMHAVEN_GRACEFUL_HOOD, 1));
+		chat("New item added to your collection log: <col=ff0000>Graceful hood</col>");
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(BRIMHAVEN_GRACEFUL_HOOD), fields.get("Item id"));
+		assertEquals("received", fields.get("Item id source"));
+	}
+
+	@Test
+	public void postsANewCollectionLogItemWithTheIdLookedUpByNameWhenOnlyASameNameItemOutsideTheLogIsTakenFromTheBank()
+	{
+		tasks();
+		item(COINS, "Coins");
+		item(BRIMHAVEN_GRACEFUL_HOOD, "Graceful hood");
+		item(GRACEFUL_HOOD_OUTSIDE_THE_LOG, "Graceful hood");
+		collectionLogHolds(BRIMHAVEN_GRACEFUL_HOOD);
+		ItemPrice byName = new ItemPrice();
+		byName.setId(BRIMHAVEN_GRACEFUL_HOOD);
+		byName.setName("Graceful hood");
+		when(itemManager.search("Graceful hood")).thenReturn(List.of(byName));
+		inventory(new Item(COINS, 100));
+
+		chat("New item added to your collection log: <col=ff0000>Graceful hood</col>");
+		inventory(new Item(COINS, 100), new Item(GRACEFUL_HOOD_OUTSIDE_THE_LOG, 1));
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
+
+		Map<String, String> fields = postedClogUnlock();
+		assertEquals(String.valueOf(BRIMHAVEN_GRACEFUL_HOOD), fields.get("Item id"));
+		assertEquals("name", fields.get("Item id source"));
+	}
+
+	@Test
+	public void rateLimitedResendsStopWhenThePluginIsSwitchedOffNotLaterWhenTheGameThreadPostsTheWaitingUnlock()
+	{
+		tasks();
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		List<Runnable> gameThread = new ArrayList<>();
+		doAnswer(invocation -> gameThread.add(invocation.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
+
+		plugin.shutDown();
+		verify(botClient).cancelRetries();
+		gameThread.forEach(Runnable::run);
+
+		verify(botClient, times(1)).cancelRetries();
+		assertEquals("Vorki", postedClogUnlock().get("Item"));
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingWhenThePluginIsSwitchedOffIsPostedOnlyOnTheGameThread()
+	{
+		tasks();
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		List<Runnable> gameThread = new ArrayList<>();
+		doAnswer(invocation -> gameThread.add(invocation.getArgument(0))).when(clientThread).invoke(any(Runnable.class));
+
+		plugin.shutDown();
+		boolean postedBeforeTheGameThreadRan = !posted("clog").isEmpty();
+		gameThread.forEach(Runnable::run);
+
+		assertFalse(postedBeforeTheGameThreadRan);
+		assertEquals("Vorki", postedClogUnlock().get("Item"));
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingAtLogoutIsPostedOnceUnderTheAccountOfTheLine()
+	{
+		PostPayload unlock = clogLineWaitingWhileAnotherAccountLogsIn();
+
+		assertEquals(ME, unlock.getAccount());
+		assertEquals("1", unlock.getAccountHash());
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingAtLogoutIsPostedWithTheTimeAndLogSlotsOfTheLine()
+	{
+		PostPayload unlock = clogLineWaitingWhileAnotherAccountLogsIn();
+
+		assertEquals("141", unlock.getFields().get("Log slots"));
+		assertFalse(Instant.parse(unlock.getAt()).isAfter(clogLineArrivedBy));
+	}
+
+	private Instant clogLineArrivedBy;
+
+	private PostPayload clogLineWaitingWhileAnotherAccountLogsIn()
+	{
+		tasks();
+		when(client.getVarpValue(VarPlayerID.COLLECTION_COUNT)).thenReturn(141);
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		clogLineArrivedBy = Instant.now();
+		waitUntilTheClockPasses(clogLineArrivedBy);
+
+		gameState(GameState.LOGIN_SCREEN);
+		when(localPlayer.getName()).thenReturn("Other account");
+		when(client.getAccountHash()).thenReturn(2L);
+		when(client.getVarpValue(VarPlayerID.COLLECTION_COUNT)).thenReturn(900);
+		login();
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
+
+		List<PostPayload> unlocks = posted("clog");
+		assertEquals(1, unlocks.size());
+		return unlocks.get(0);
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingWhenTheMemberHopsIsPostedAtOnceAndOnlyOnce()
+	{
+		tasks();
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+
+		gameState(GameState.HOPPING);
+		assertEquals(1, posted("clog").size());
+
+		login();
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
+		assertEquals(1, posted("clog").size());
+	}
+
+	@Test
+	public void newCollectionLogItemStillWaitingWhenTheConnectionDropsIsPostedAtOnce()
+	{
+		tasks();
+		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+
+		gameState(GameState.CONNECTION_LOST);
+
+		assertEquals(1, posted("clog").size());
+	}
+
+	@Test
+	public void itemInTheFirstInventorySeenAfterAHopIsNotTakenAsTheNewCollectionLogItem()
+	{
+		tasks();
+		item(COINS, "Coins");
+		item(BRIMHAVEN_GRACEFUL_HOOD, "Graceful hood");
+		inventory(new Item(COINS, 100));
+		gameState(GameState.HOPPING);
+		login();
+
+		inventory(new Item(COINS, 100), new Item(BRIMHAVEN_GRACEFUL_HOOD, 1));
+		chat("New item added to your collection log: <col=ff0000>Graceful hood</col>");
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
+
+		assertEquals("name", postedClogUnlock().get("Item id source"));
 	}
 
 	@Test
@@ -972,6 +1246,69 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void postsAYamaContractWhenTheGameSaysItIsFulfilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		chat("Contract of divine severance, fulfilled.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsAYamaContractThatLeftTheInventoryWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventoryHolding("Contract of Divine Severance", "Shark");
+		inventoryHolding("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsAYamaContractTakenFromANotedStackWhenYamaIsKilled()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+
+		inventoryStack("Contract of Divine Severance", 2);
+		inventoryStack("Contract of Divine Severance", 1);
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of("Severance"), postedTasks());
+	}
+
+	@Test
+	public void postsNothingWhenYamaIsKilledAfterUsingAContractTheClanHasSwitchedOff()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
+
+		inventoryHolding("Contract of Divine Severance", "Shark");
+		inventoryHolding("Shark");
+		chat("Your Yama success count is: <col=ff0000>12</col>.");
+		ticks(2);
+
+		assertEquals(List.of(), postedTasks());
+	}
+
+	@Test
+	public void postsNothingForAYamaContractTheClanHasSwitchedOff()
+	{
+		tasks(task("severance", "CONTRACT:Contract of Divine Severance", null, 0, false));
+		remoteConfig.setIgnoredContent(List.of("Contract of Divine Severance"));
+
+		chat("Contract of divine severance, fulfilled.");
+		ticks(2);
+
+		assertEquals(List.of(), postedTasks());
+	}
+
+	@Test
 	public void keepsPostingOtherContentWhenOneRaidIsSwitchedOff()
 	{
 		tasks(task("any-raid", "RAID:*", null, 0, false));
@@ -1175,7 +1512,7 @@ public class SlayClanPluginFlowTest
 
 		verify(botClient, never()).send(any(), any(), (byte[]) any());
 		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
-			contains("nothing is posted on this world type"), isNull());
+			contains("Slay Clan: posts are paused on this world type and sent when you are back on a normal world."), isNull());
 	}
 
 	@Test
@@ -1193,7 +1530,7 @@ public class SlayClanPluginFlowTest
 		ticks(3);
 		assertEquals(List.of(), postedTasks());
 		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
-			contains("nothing is posted on this world type"), isNull());
+			contains("Slay Clan: posts are paused on this world type and sent when you are back on a normal world."), isNull());
 
 		when(client.getWorldType()).thenReturn(EnumSet.of(WorldType.MEMBERS));
 		gameState(GameState.HOPPING);
@@ -1277,10 +1614,39 @@ public class SlayClanPluginFlowTest
 		login();
 		ticks(6);
 		chat("New item added to your collection log: <col=ff0000>Vorki</col>");
+		ticks(ClogUnlockPairing.WINDOW_TICKS + 1);
 
 		verify(client, times(1)).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
 			contains("Token not accepted."), isNull());
 		verify(pendingPostStore).add(any(), any(), anyBoolean());
+	}
+
+	@Test
+	public void saysARecordedPostInTheNormalChatColour()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		when(botClient.send(any(), any(), (byte[]) any()))
+			.thenReturn(CompletableFuture.completedFuture(BotReply.recorded("Clan task Any Raid (Easy) sent to staff for review.")));
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			eq("Slay Clan: Clan task Any Raid (Easy) sent to staff for review."), isNull());
+	}
+
+	@Test
+	public void saysARecordedPostWithANoteInRed()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		when(botClient.send(any(), any(), (byte[]) any()))
+			.thenReturn(CompletableFuture.completedFuture(BotReply.recorded("Clan task Any Raid (Easy) not sent for review: it is already approved.")));
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
+			eq("<col=ff0000>Slay Clan: Clan task Any Raid (Easy) not sent for review: it is already approved.</col>"), isNull());
 	}
 
 	@Test
@@ -1294,7 +1660,7 @@ public class SlayClanPluginFlowTest
 		ticks(3);
 
 		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""),
-			contains("Slay Clan: Not recorded: already completed."), isNull());
+			eq("<col=ff0000>Slay Clan: Not recorded: already completed.</col>"), isNull());
 		verify(pendingPostStore, never()).add(any(), any(), anyBoolean());
 	}
 
@@ -1629,21 +1995,77 @@ public class SlayClanPluginFlowTest
 		}
 	}
 
+	private void collectionLogHolds(int... itemIds)
+	{
+		new CollectionLogCacheMock(client, itemManager).logPages(itemIds);
+	}
+
+	private void item(int id, String name)
+	{
+		ItemComposition composition = mock(ItemComposition.class);
+		when(composition.getName()).thenReturn(name);
+		when(itemManager.getItemComposition(id)).thenReturn(composition);
+		when(itemManager.canonicalize(id)).thenReturn(id);
+	}
+
+	private void inventory(Item... items)
+	{
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(inventory.getItems()).thenReturn(items);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
+
+	private void inventoryHolding(String... itemNames)
+	{
+		ItemContainer inventory = containerHolding(2000, itemNames);
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
+	private static void waitUntilTheClockPasses(Instant moment)
+	{
+		while (!Instant.now().isAfter(moment))
+		{
+			Thread.onSpinWait();
+		}
+	}
+
+	private Map<String, String> postedClogUnlock()
+	{
+		List<PostPayload> unlocks = posted("clog");
+		assertEquals(1, unlocks.size());
+		return unlocks.get(0).getFields();
+	}
+
+	private void inventoryStack(String itemName, int quantity)
+	{
+		ItemContainer inventory = containerHolding(2000, itemName);
+		when(inventory.getItems()).thenReturn(new Item[]{new Item(2000, quantity)});
+		plugin.onItemContainerChanged(new ItemContainerChanged(InventoryID.INV, inventory));
+	}
+
 	private void wearing(String... itemNames)
 	{
-		ItemContainer worn = mock(ItemContainer.class);
+		ItemContainer worn = containerHolding(1000, itemNames);
+		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(null);
+	}
+
+	// Each container gets its own id range, so items worn and carried at once keep their own names
+	private ItemContainer containerHolding(int firstItemId, String... itemNames)
+	{
+		ItemContainer container = mock(ItemContainer.class);
 		Item[] items = new Item[itemNames.length];
 		for (int i = 0; i < itemNames.length; i++)
 		{
-			int id = 1000 + i;
+			int id = firstItemId + i;
 			items[i] = new Item(id, 1);
 			ItemComposition composition = mock(ItemComposition.class);
 			when(composition.getName()).thenReturn(itemNames[i]);
 			when(itemManager.getItemComposition(id)).thenReturn(composition);
 		}
-		when(worn.getItems()).thenReturn(items);
-		when(client.getItemContainer(InventoryID.WORN)).thenReturn(worn);
-		when(client.getItemContainer(InventoryID.INV)).thenReturn(null);
+		when(container.getItems()).thenReturn(items);
+		return container;
 	}
 
 	private void tasks(TaskDefinition... tasks)
@@ -1890,6 +2312,331 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void dropInAnInstanceWhereNoClanMemberWasSeenSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
+
+		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropInAnInstanceWithOnlyRandomsAroundSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		outsiderAround();
+
+		loot("The Leviathan", "Virtus mask", 30_000_000L);
+
+		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAClanMemberWasSeenBeforeTheyLeftSaysAClanMemberWasThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		clanMateCameAndWent();
+
+		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
+
+		assertEquals("no", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAClanMemberAppearedWhileItLoadedSaysAClanMemberWasThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstanceAfter(() ->
+		{
+			gameState(GameState.LOADING);
+			clanMateAround("Raidbuddy");
+		});
+
+		assertEquals("no", withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAClanMemberWasAlreadyStandingOnEntrySaysAClanMemberWasThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstanceAfter(() -> playersInView.add(clanMate("Raidbuddy")));
+
+		assertEquals("no", withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceEnteredPastAClanMemberStandingAtItsEntranceSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		when(worldView.isInstance()).thenReturn(false);
+		gameState(GameState.LOGGED_IN);
+		playersInView.add(clanMate("Raidbuddy"));
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		clanMateLeaves("Raidbuddy");
+		ticks(1);
+
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
+
+		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropAfterDyingAndComingBackToAnInstanceWhereAClanMemberWasSeenLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		clanMateCameAndWent();
+		leaveInstance();
+		enterInstanceAgain();
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAPlayerAppearedDuringLoginLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		gameState(GameState.LOGIN_SCREEN);
+		gameState(GameState.LOGGING_IN);
+		when(worldView.isInstance()).thenReturn(false);
+		outsiderAround();
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
+
+		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void raidDropWithAClanMemberInThePartySaysAClanMemberWasThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		raidPartyOf(ME, "Raidbuddy");
+
+		loot("Tombs of Amascut", "Tumeken's shadow (uncharged)", 1_000_000_000L);
+
+		assertEquals("no", postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void openWorldDropNeverSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		when(worldView.isInstance()).thenReturn(false);
+		gameState(GameState.LOGGED_IN);
+
+		loot("Callisto", "Voidwaker hilt", 30_000_000L);
+
+		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropInAnInstanceLoggedBackIntoLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		gameState(GameState.LOGIN_SCREEN);
+		login();
+
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
+
+		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropInAnInstanceAfterAWorldHopLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		gameState(GameState.HOPPING);
+		gameState(GameState.LOGGED_IN);
+
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
+
+		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void dropAfterReconnectingIntoAnInstanceWhereAClanMemberWasSeenLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		clanMateCameAndWent();
+		reconnect();
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInTheFirstInstanceEnteredAfterTurningThePluginOnOutsideSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		turnThePluginOnWhileLoggedIn(false);
+		enterInstanceAgain();
+
+		assertEquals("yes", withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceThePluginWasTurnedOnInsideLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		turnThePluginOnWhileLoggedIn(true);
+		enterInstanceAgain();
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropAfterReconnectingIntoAnInstanceWhereNobodyWasSeenLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		reconnect();
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceEnteredRightAfterReconnectingInASoloInstanceSaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		reconnect();
+		leaveInstance();
+		enterInstanceAgain();
+
+		assertEquals("yes", withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAPlayerWithoutANameAppearedLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		appears(mock(Player.class));
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereAPlayerAppearedBeforeTheClanConfigLoadedLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		when(remoteConfigService.current()).thenReturn(null);
+		outsiderAround();
+		when(remoteConfigService.current()).thenReturn(remoteConfig);
+
+		assertNull(withoutClanMembersOnANexDrop());
+	}
+
+	@Test
+	public void dropInAnInstanceWhereThePlayersClanCouldNotBeReadLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		when(client.getClanSettings()).thenReturn(null);
+		outsiderAround();
+		when(client.getClanSettings()).thenReturn(clan);
+
+		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
+
+		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	private void enterInstance()
+	{
+		enterInstanceAfter(() -> {});
+	}
+
+	private void enterInstanceAfter(Runnable whileOutside)
+	{
+		when(worldView.isInstance()).thenReturn(false);
+		gameState(GameState.LOGGED_IN);
+		whileOutside.run();
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		ticks(1);
+	}
+
+	private void enterInstanceAgain()
+	{
+		when(worldView.isInstance()).thenReturn(true);
+		gameState(GameState.LOGGED_IN);
+		ticks(1);
+	}
+
+	private void turnThePluginOnWhileLoggedIn(boolean inInstance)
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(worldView.isInstance()).thenReturn(inInstance);
+		plugin.startUp();
+	}
+
+	private void reconnect()
+	{
+		gameState(GameState.CONNECTION_LOST);
+		gameState(GameState.LOGGED_IN);
+	}
+
+	private void clanMateCameAndWent()
+	{
+		clanMateAround("Raidbuddy");
+		clanMateLeaves("Raidbuddy");
+	}
+
+	private void leaveInstance()
+	{
+		when(worldView.isInstance()).thenReturn(false);
+		gameState(GameState.LOGGED_IN);
+	}
+
+	private String withoutClanMembersOnANexDrop()
+	{
+		loot("Nex", "Torva full helm (damaged)", 30_000_000L);
+		return postedDrop().get(WITHOUT_CLAN_MEMBERS);
+	}
+
+	private void clanMateAround(String name)
+	{
+		appears(clanMate(name));
+	}
+
+	private void outsiderAround()
+	{
+		Player outsider = mock(Player.class);
+		when(outsider.getName()).thenReturn(OUTSIDER);
+		appears(outsider);
+	}
+
+	private Player clanMate(String name)
+	{
+		Player player = mock(Player.class);
+		when(player.getName()).thenReturn(name);
+		when(clan.findMember(name)).thenReturn(mock(ClanMember.class));
+		return player;
+	}
+
+	private void appears(Player player)
+	{
+		playersInView.add(player);
+		plugin.onPlayerSpawned(new PlayerSpawned(player));
+	}
+
+	private void clanMateLeaves(String name)
+	{
+		playersInView.removeIf(player -> name.equals(player.getName()));
+	}
+
+	@Test
 	public void soloDropAtAnInstancedBossNamesTheMemberAndCountsAsAClanTeam()
 	{
 		tasks(dropsFrom500k());
@@ -2026,6 +2773,386 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
+	public void valuableStackableDropShowsAsNotSentBecauseStackablesNeverCount()
+	{
+		tasks(dropsFrom500k());
+
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void singleVenatorShardIsPostedAsADropWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(1, 1);
+
+		assertEquals("Venator shard", postedDrop().get("Item"));
+	}
+
+	@Test
+	public void pileOfVenatorShardsIsNotPostedAndShowsAsMoreThanOneWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(2, 1);
+
+		assertEquals(List.of(), posted("drop"));
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE_PILE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void twoSingleVenatorShardsFromOneKillAreNotPostedAndShowAsMoreThanOneWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(1, 2);
+
+		assertEquals(List.of(), posted("drop"));
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE_PILE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void aSingleVenatorShardFromEachOfTwoKillsIsPostedTwiceWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(1, 1);
+		lootVenatorShards(1, 1);
+
+		assertEquals(2, posted("drop").size());
+	}
+
+	@Test
+	public void venatorShardReportedWithoutAQuantityIsPostedAsASingleWhenTheClanCountsSingleStackables()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootVenatorShards(0, 1);
+
+		assertEquals("Venator shard", postedDrop().get("Item"));
+	}
+
+	@Test
+	public void pileOfVenatorShardsShowsAsStackableNeverCountingWhileSingleStackablesDoNotCount()
+	{
+		tasks(dropsFrom500k());
+
+		lootVenatorShards(2, 1);
+
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void singleStackableBelowTheMinimumIsNotPostedAndDoesNotShowAsNotSent()
+	{
+		tasks(countingSingleStackables(dropsFrom500k()));
+
+		lootStackable("Vorkath", "Zulrah's scales", 150L);
+
+		assertEquals(List.of(), posted("drop"));
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void notSentListStaysEmptyWhenThePluginIsSwitchedOffWhileADropIsStillBeingHandled()
+	{
+		tasks(dropsFrom500k());
+		List<Runnable> gameThread = new ArrayList<>();
+		doAnswer(invocation ->
+		{
+			lootStackable("Vorkath", "Venator shard", 14_882_505L);
+			return gameThread.add(invocation.getArgument(0));
+		}).when(clientThread).invoke(any(Runnable.class));
+
+		plugin.shutDown();
+		gameThread.forEach(Runnable::run);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void aDropThatShowsAsNotSentRedrawsTheSidePanel()
+	{
+		tasks(dropsFrom500k());
+
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		verify(sidePanel).notSentChanged();
+	}
+
+	@Test
+	public void valuableDropWhileStaffHaveSetNoDropPointsShowsAsNotSent()
+	{
+		TaskDefinition drops = dropsFrom500k();
+		drops.setValuePerPoint(0);
+		tasks(drops);
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Dragonbone necklace", NotSentReason.NO_DROP_POINTS)), notSent.newestFirst());
+	}
+
+	@Test
+	public void dropBelowTheMinimumValueDoesNotShowAsNotSent()
+	{
+		tasks(dropsFrom500k());
+
+		loot("Vorkath", "Rune platebody", 38_000L);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void valuableDropOnADeadmanWorldShowsAsNotSentForTheWrongWorldType()
+	{
+		tasks(dropsFrom500k());
+		onADeadmanWorld();
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Dragonbone necklace", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	private void onADeadmanWorld()
+	{
+		when(client.getWorldType()).thenReturn(EnumSet.of(WorldType.MEMBERS, WorldType.DEADMAN));
+		login();
+	}
+
+	@Test
+	public void valuableDropWithoutAClanTokenDoesNotShowAsNotSentSinceTheChatAlreadyAsksForTheToken()
+	{
+		tasks(dropsFrom500k());
+		when(config.clanToken()).thenReturn("");
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidPurpleWithAnOutsiderShowsTheClanTaskAsNotSent()
+	{
+		tasks(withItems(task("clan-purple", "LOOT", null, 0, true), "Scythe of vitur*"));
+		raidPartyOf(ME, "Raidbuddy", OUTSIDER);
+
+		loot("Theatre of Blood", "Scythe of vitur (uncharged)", 1_000_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Clan Purple", NotSentReason.NOT_ALL_CLAN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidPurpleWithPartOfThePartyUnreadShowsTheClanTaskAsNotSentBecauseTheTeamCouldNotBeChecked()
+	{
+		tasks(withItems(task("clan-purple", "LOOT", null, 0, true), "Tome of fire"));
+		raidPartyOf(ME, "Raidbuddy");
+		when(participantReader.gamesTeamSize("RAID:Fractured Archive")).thenReturn(3);
+
+		loot("Fractured Archive", "Tome of fire", 1_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Clan Purple", NotSentReason.TEAM_UNKNOWN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void valuableStackableDropWithoutAClanTokenDoesNotShowAsNotSent()
+	{
+		tasks(dropsFrom500k());
+		when(config.clanToken()).thenReturn("");
+
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void valuableStackableDropOnADeadmanWorldShowsAsNotSentBecauseStackablesNeverCount()
+	{
+		tasks(dropsFrom500k());
+		onADeadmanWorld();
+
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		assertEquals(List.of(new NotSentPost("Venator shard", NotSentReason.STACKABLE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidPurpleThatIsAlsoAValuableDropShowsOnceOnADeadmanWorld()
+	{
+		tasks(dropsFrom500k(), withItems(task("raid-purple", "LOOT", null, 0, false), "Twisted bow"));
+		onADeadmanWorld();
+
+		loot("Chambers of Xeric", "Twisted bow", 1_000_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Twisted bow", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	@Test
+	public void lootTaskOnADeadmanWorldShowsTheTaskAsNotSent()
+	{
+		tasks(withItems(task("raid-purple", "LOOT", null, 0, false), "Twisted bow"));
+		onADeadmanWorld();
+
+		loot("Chambers of Xeric", "Twisted bow", 1_000_000_000L);
+
+		assertEquals(List.of(new NotSentPost("Raid Purple", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidCompletionOnADeadmanWorldShowsTheTaskItMetAsNotSent()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		onADeadmanWorld();
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Any Raid", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidCompletionOnADeadmanWorldWithoutAClanTokenDoesNotShowAsNotSent()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		onADeadmanWorld();
+		when(config.clanToken()).thenReturn("");
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void newBossPersonalBestOnADeadmanWorldShowsAsNotSent()
+	{
+		tasks();
+		onADeadmanWorld();
+
+		chat("Fight duration: <col=ff0000>0:55</col> (new personal best)");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Zulrah 0:55", NotSentReason.WRONG_WORLD)), notSent.newestFirst());
+	}
+
+	@Test
+	public void pieceOfAnItemWithoutAGrandExchangePriceShowsAsNotSent()
+	{
+		TaskDefinition halberdPieces = withItems(task("halberd-pieces", "LOOT", null, 0, false), "Noxious point");
+		halberdPieces.setPoints(0);
+		halberdPieces.setValueOf("Noxious halberd");
+		halberdPieces.setPieces(3);
+		halberdPieces.setMinValue(1_000_000);
+		halberdPieces.setValuePerPoint(1_000_000);
+		tasks();
+		remoteConfig.setPieceDrops(List.of(halberdPieces));
+
+		loot("Araxxor", "Noxious point", 0L);
+
+		assertEquals(List.of(new NotSentPost("Noxious point", NotSentReason.NO_GE_PRICE)), notSent.newestFirst());
+	}
+
+	@Test
+	public void turningThePluginOffEmptiesTheNotSentList()
+	{
+		tasks(dropsFrom500k());
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		plugin.shutDown();
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void newBossPersonalBestWithAStrangerInTheInstanceShowsAsNotSent()
+	{
+		tasks();
+		when(participantReader.read(anyString())).thenReturn(List.of(ME, OUTSIDER));
+
+		chat("Fight duration: <col=ff0000>0:55</col> (new personal best)");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Zulrah 0:55", NotSentReason.NOT_ALL_CLAN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void newBossPersonalBestOutsideAnInstanceShowsAsNotSentBecauseTheTeamCouldNotBeChecked()
+	{
+		tasks();
+		when(worldView.isInstance()).thenReturn(false);
+
+		chat("Fight duration: <col=ff0000>0:55</col> (new personal best)");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Zulrah 0:55", NotSentReason.TEAM_UNKNOWN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void anOrdinaryKillWithAStrangerInTheInstanceDoesNotShowAsNotSent()
+	{
+		tasks();
+		when(participantReader.read(anyString())).thenReturn(List.of(ME, OUTSIDER));
+
+		chat("Fight duration: <col=ff0000>1:10</col>. Personal best: 0:55");
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void clanOnlyRaidTaskWithAnOutsiderShowsAsNotSentWhileTheSoloTaskIsPosted()
+	{
+		tasks(task("clan-raid", "RAID:*", null, 0, true), task("any-raid", "RAID:*", null, 0, false));
+		when(participantReader.read(anyString())).thenReturn(List.of(ME, OUTSIDER));
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Clan Raid", NotSentReason.NOT_ALL_CLAN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void raidTaskWithPartOfThePartyUnreadShowsAsNotSentBecauseTheTeamCouldNotBeChecked()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, false));
+		when(participantReader.read(anyString())).thenReturn(List.of(ME));
+		when(participantReader.gamesTeamSize("RAID:Theatre of Blood")).thenReturn(3);
+
+		chat("Your completed Theatre of Blood count is: <col=ff0000>5</col>.");
+		ticks(3);
+
+		assertEquals(List.of(new NotSentPost("Any Raid", NotSentReason.TEAM_UNKNOWN)), notSent.newestFirst());
+	}
+
+	@Test
+	public void aKillThatMeetsNoTaskDoesNotShowAsNotSent()
+	{
+		tasks(task("cave-runner", "KILL:TzTok-Jad", null, 0, false));
+
+		chat("Your Zulrah kill count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
+	public void loggingOutEmptiesTheNotSentList()
+	{
+		tasks(dropsFrom500k());
+		lootStackable("Vorkath", "Venator shard", 14_882_505L);
+
+		gameState(GameState.LOGIN_SCREEN);
+
+		assertEquals(List.of(), notSent.newestFirst());
+	}
+
+	@Test
 	public void lootWithoutADropTaskInTheClanConfigSaysSoOnceInTheLog()
 	{
 		tasks();
@@ -2036,6 +3163,46 @@ public class SlayClanPluginFlowTest
 		assertEquals(1, pluginLog.list.stream()
 			.filter(event -> event.getFormattedMessage().equals("No DROP task in the clan config, so valuable drops are not posted"))
 			.count());
+	}
+
+	@Test
+	public void lootWithOnlyPieceDropsInTheClanConfigSaysInTheLogThatOnlyPieceDropsArePosted()
+	{
+		tasks();
+		remoteConfig.setPieceDrops(List.of(noxiousHalberdPieces()));
+
+		loot("Vorkath", "Dragonbone necklace", 5_000_000L);
+
+		assertEquals(1, pluginLog.list.stream()
+			.filter(event -> event.getFormattedMessage().equals("No DROP task in the clan config, so only piece drops are posted"))
+			.count());
+	}
+
+	@Test
+	public void anUntradeablePieceIsPostedAsADropWorthItsShareOfTheFinishedItemsGePrice()
+	{
+		tasks();
+		remoteConfig.setPieceDrops(List.of(noxiousHalberdPieces()));
+		ItemPrice halberd = new ItemPrice();
+		halberd.setId(NOXIOUS_HALBERD);
+		halberd.setName("Noxious halberd");
+		when(itemManager.search("")).thenReturn(List.of(halberd));
+		when(itemManager.getItemPriceWithSource(NOXIOUS_HALBERD, false)).thenReturn(30_000_000L);
+
+		loot("Araxxor", "Noxious point", 0L);
+
+		assertEquals("10", postedDrop().get("Value in M"));
+	}
+
+	private static TaskDefinition noxiousHalberdPieces()
+	{
+		TaskDefinition pieces = withItems(new TaskDefinition(), "Noxious point", "Noxious blade", "Noxious pommel");
+		pieces.setId("halberd");
+		pieces.setValueOf("Noxious halberd");
+		pieces.setPieces(3);
+		pieces.setMinValue(1_000_000);
+		pieces.setValuePerPoint(1_000_000);
+		return pieces;
 	}
 
 	@Test
@@ -2067,23 +3234,39 @@ public class SlayClanPluginFlowTest
 
 	private void lootStackable(String source, String itemName, long price)
 	{
-		loot(source, itemName, price, true);
+		loot(source, new PricedItem(itemName, 1, price, true));
 	}
 
 	private void loot(String source, String itemName, long price)
 	{
-		loot(source, itemName, price, false);
+		loot(source, new PricedItem(itemName, 1, price, false));
 	}
 
-	private void loot(String source, String itemName, long price, boolean stackable)
+	private void loot(String source, PricedItem dropped)
+	{
+		lootInStacks(source, HORN_OF_BRAN, dropped, 1);
+	}
+
+	private void lootVenatorShards(int quantityEach, int stacks)
+	{
+		lootInStacks("Vorkath", ItemID.VENATOR_SHARD, venatorShards(quantityEach), stacks);
+	}
+
+	private void lootInStacks(String source, int itemId, PricedItem eachStack, int stacks)
 	{
 		ItemComposition item = mock(ItemComposition.class);
-		when(item.getName()).thenReturn(itemName);
-		when(item.isStackable()).thenReturn(stackable);
-		when(itemManager.getItemComposition(HORN_OF_BRAN)).thenReturn(item);
-		when(itemManager.canonicalize(HORN_OF_BRAN)).thenReturn(HORN_OF_BRAN);
-		when(itemManager.getItemPriceWithSource(HORN_OF_BRAN, false)).thenReturn(price);
-		plugin.onLootReceived(new LootReceived(source, 0, LootRecordType.EVENT, List.of(new ItemStack(HORN_OF_BRAN, 1)), 1, null));
+		when(item.getName()).thenReturn(eachStack.getName());
+		when(item.isStackable()).thenReturn(eachStack.isStackable());
+		when(itemManager.getItemComposition(itemId)).thenReturn(item);
+		when(itemManager.canonicalize(itemId)).thenReturn(itemId);
+		when(itemManager.getItemPriceWithSource(itemId, false)).thenReturn(eachStack.getUnitPrice());
+		List<ItemStack> event = Collections.nCopies(stacks, new ItemStack(itemId, eachStack.getQuantity()));
+		plugin.onLootReceived(new LootReceived(source, 0, LootRecordType.EVENT, event, 1, null));
+	}
+
+	private static PricedItem venatorShards(int quantity)
+	{
+		return new PricedItem("Venator shard", quantity, 14_882_505L, true);
 	}
 
 	private static TaskDefinition dropsFrom500k()
@@ -2137,4 +3320,402 @@ public class SlayClanPluginFlowTest
 		return argThat(sent -> sent != null && payload.getNonce().equals(sent.getNonce()));
 	}
 
+	@Test
+	public void aCaptainAcceptingEnoughGpFromAClanMemberIsAskedWhetherItWasABuyIn()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeFrom("Muse", 100_000_000);
+
+		assertEquals(new CompletedTrade("Muse", 100_000_000), askedAbout().getTrade());
+	}
+
+	@Test
+	public void aCaptainGivingEnoughGpToAClanMemberIsAskedWhetherItWasAPayout()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		assertEquals(CompletedTrade.givenTo("Muse", 100_000_000), askedAbout().getTrade());
+	}
+
+	@Test
+	public void gpGivenAwayBelowTheBuyInMinimumIsStillAskedAboutAsAPayout()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 0, 999_999);
+
+		assertEquals(CompletedTrade.givenTo("Muse", 999_999), askedAbout().getTrade());
+	}
+
+	@Test
+	public void gpGivenToAPlayerOutsideTheClanAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Stranger", 0, 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
+	public void aMemberBelowTheBuyInRanksGivingGpAwayAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+		titled(ME, 10, "Recruit");
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
+	public void aTradeBelowTheBuyInMinimumAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeFrom("Muse", 999_999);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
+	public void changeTheCaptainGaveBackIsTakenOffTheGpTheyAreAskedAbout()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 100_000_000, 10_000_000);
+
+		assertEquals(90_000_000L, askedAbout().getTrade().getGp());
+	}
+
+	@Test
+	public void aTradeWithAPlayerOutsideTheClanAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeFrom("Stranger", 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
+	public void gpFromAnotherCaptainIsAskedAboutAsBuyInsTheyMayHaveBeenHolding()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+		titled("Muse", 100, "Captain");
+
+		acceptTradeFrom("Muse", 100_000_000);
+
+		assertTrue(askedAbout().isPartnerHoldsBuyIns());
+	}
+
+	@Test
+	public void aTradeAcceptedWhileEnablePostingIsOffAsksNothing()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+		when(config.enabled()).thenReturn(false);
+
+		acceptTradeFrom("Muse", 100_000_000);
+
+		verify(buyIns, never()).tradeCompleted(any());
+	}
+
+	@Test
+	public void whileTheClanHasBuyInsOffTheTradeScreenIsNeverRead()
+	{
+		remoteConfig.setBuyIns(BuyInSettings.OFF);
+
+		ticks(1);
+
+		verify(client, never()).getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT);
+	}
+
+	@Test
+	public void aBuyInAnsweredWithPostingAllowedGoesToTheBotTheMemberHasSet()
+	{
+		assertEquals(Optional.of(TARGET), buyInPosting().target());
+	}
+
+	@Test
+	public void aBuyInAnsweredWhileEnablePostingIsOffHasNoBotToGoTo()
+	{
+		when(config.enabled()).thenReturn(false);
+
+		assertEquals(Optional.empty(), buyInPosting().target());
+	}
+
+	@Test
+	public void aBuyInNotSentWhileEnablePostingIsOffNamesThatSettingAsTheReason()
+	{
+		when(config.enabled()).thenReturn(false);
+
+		assertEquals("plugin turned off", buyInPosting().whyNothingIsPosted());
+	}
+
+	@Test
+	public void aBuyInTheBotCouldNotTakeIsNotKeptAmongThePostsToRetry()
+	{
+		PostPayload buyIn = MessageFormatter.payload(PostKind.BUY_IN, ME, Map.of(), Instant.EPOCH);
+		when(botClient.send(any(), eq(buyIn), isNull())).thenReturn(CompletableFuture.completedFuture(BotReply.undelivered(null)));
+
+		buyInPosting().send(TARGET, buyIn);
+
+		verify(pendingPostStore, never()).add(eq(buyIn), any(), anyBoolean());
+	}
+
+	@Test
+	public void aTradeLeftWaitingWhileTheSidePanelIsHiddenIsMentionedInChat()
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		tradesWaiting(1);
+
+		remindOfWaitingTrades().run();
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains("1 trade(s) wait for a buy-in or payout answer"), isNull());
+	}
+
+	@Test
+	public void aTradeLeftWaitingWhileTheSidePanelShowsIsNotMentionedInChat()
+	{
+		when(config.showSidePanel()).thenReturn(true);
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		tradesWaiting(1);
+
+		remindOfWaitingTrades().run();
+
+		verify(client, never()).addChatMessage(any(), any(), contains("payout answer"), any());
+	}
+
+	@Test
+	public void loggingInShowsTheWaitingTradesOfTheAccountThatLoggedIn()
+	{
+		login();
+
+		verify(buyIns).loggedIn(1L);
+	}
+
+	@Test
+	public void loggingInBeforeTheGameHasSentTheAccountShowsItsWaitingTradesOnceItArrives()
+	{
+		tasks();
+		when(client.getAccountHash()).thenReturn(-1L);
+		login();
+		ticks(3);
+
+		verify(buyIns, never()).loggedIn(anyLong());
+
+		when(client.getAccountHash()).thenReturn(1L);
+		ticks(2);
+
+		verify(buyIns, times(1)).loggedIn(1L);
+	}
+
+	@Test
+	public void turningThePluginOnWhileLoggedInShowsTheWaitingTradesOfThatAccount()
+	{
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+
+		plugin.startUp();
+
+		verify(buyIns).loggedIn(1L);
+	}
+
+	@Test
+	public void loggingOutTakesTheWaitingTradesOutOfThePanel()
+	{
+		login();
+
+		gameState(GameState.LOGIN_SCREEN);
+
+		verify(buyIns).loggedOut();
+	}
+
+	@Test
+	public void hoppingWorldsOrReconnectingDoesNotTakeTheWaitingTradesOutOfThePanel()
+	{
+		login();
+
+		gameState(GameState.HOPPING);
+		gameState(GameState.LOGGED_IN);
+		gameState(GameState.CONNECTION_LOST);
+		gameState(GameState.LOGGED_IN);
+
+		verify(buyIns, never()).loggedOut();
+	}
+
+	private void tradesWaiting(int count)
+	{
+		List<UnansweredTrade> trades = new ArrayList<>();
+		for (int i = 0; i < count; i++)
+		{
+			trades.add(new UnansweredTrade(new BuyInTrade(new CompletedTrade("Muse", 100_000_000 + i), false, new Account(ME, 1L)), Instant.EPOCH));
+		}
+		ArgumentCaptor<Consumer<WaitingTrades>> changed = ArgumentCaptor.forClass(Consumer.class);
+		verify(buyIns).start(any(), changed.capture(), any());
+		changed.getValue().accept(new WaitingTrades(trades, null));
+	}
+
+	private Runnable remindOfWaitingTrades()
+	{
+		ArgumentCaptor<Runnable> remind = ArgumentCaptor.forClass(Runnable.class);
+		verify(buyIns).start(any(), any(), remind.capture());
+		return remind.getValue();
+	}
+
+
+	@Test
+	public void tradesMadeWhileTheBotIsAwayAreMeasuredAgainstTheClansBuyInMinimum()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		assertEquals(1_000_000L, buyInPosting().buyInMinimum());
+	}
+
+	@Test
+	public void gpGivenToAClanMemberByAMemberBelowTheBuyInRanksGoesToTheClanCashQuestion()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+		titled(ME, 10, "Recruit");
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		assertEquals(CompletedTrade.givenTo("Muse", 100_000_000), tradedOutsideAnyEvent().getTrade());
+		assertEquals(new Account(ME, 1L), tradedOutsideAnyEvent().getAccount());
+	}
+
+	@Test
+	public void gpGivenToAPlayerOutsideTheClanNeverGoesToTheClanCashQuestion()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Stranger", 0, 100_000_000);
+
+		verify(clanCashQuestions, never()).tradedOutsideAnyEvent(any());
+	}
+
+	@Test
+	public void aTradeThatMayBeABuyInOrPayoutIsLeftToThatQuestionFirst()
+	{
+		captainsLogBuyInsFrom(1_000_000);
+
+		acceptTradeWithChange("Muse", 0, 100_000_000);
+
+		verify(buyIns).tradeCompleted(any());
+		verify(clanCashQuestions, never()).tradedOutsideAnyEvent(any());
+	}
+
+	@Test
+	public void aTradeNoEventFitsGoesOnFromTheBuyInQuestionToTheClanCashQuestion()
+	{
+		BuyInTrade trade = new BuyInTrade(CompletedTrade.givenTo("Muse", 100_000_000), false, new Account(ME, 1L));
+		ArgumentCaptor<Consumer<BuyInTrade>> noEventFits = ArgumentCaptor.forClass(Consumer.class);
+		verify(buyIns).whenNoEventFits(noEventFits.capture());
+
+		noEventFits.getValue().accept(trade);
+
+		verify(clanCashQuestions).tradedOutsideAnyEvent(trade);
+	}
+
+	@Test
+	public void theClanCashQuestionGoesByTheClanCashTheSidePanelsLastAnswerSaysTheMemberHolds()
+	{
+		ArgumentCaptor<LongSupplier> held = ArgumentCaptor.forClass(LongSupplier.class);
+		verify(clanCashQuestions).start(any(), held.capture(), any(), any());
+		when(sidePanel.clanCashHeld()).thenReturn(240_000_000L);
+
+		assertEquals(240_000_000L, held.getValue().getAsLong());
+	}
+
+	@Test
+	public void thePayoutQuestionOffersClanCashByTheClanCashTheSidePanelsLastAnswerSaysTheMemberHolds()
+	{
+		ArgumentCaptor<LongSupplier> held = ArgumentCaptor.forClass(LongSupplier.class);
+		verify(buyIns).knowsClanCashHeld(held.capture());
+		when(sidePanel.clanCashHeld()).thenReturn(240_000_000L);
+
+		assertEquals(240_000_000L, held.getValue().getAsLong());
+	}
+
+	@Test
+	public void aClanCashAnswerThatNeverReachedTheBotIsWarnedAboutInTheGameChat()
+	{
+		ArgumentCaptor<Consumer<String>> warn = ArgumentCaptor.forClass(Consumer.class);
+		verify(clanCashQuestions).start(any(), any(), any(), warn.capture());
+
+		warn.getValue().accept("Slay Clan: The clan cash answer did not reach the clan bot.");
+
+		verify(client).addChatMessage(eq(ChatMessageType.GAMEMESSAGE), eq(""), contains("The clan cash answer did not reach the clan bot."), isNull());
+	}
+
+	@Test
+	public void turningThePluginOffStopsTheClanCashQuestion()
+	{
+		plugin.shutDown();
+
+		verify(clanCashQuestions).stop();
+	}
+
+	private BuyInTrade tradedOutsideAnyEvent()
+	{
+		ArgumentCaptor<BuyInTrade> traded = ArgumentCaptor.forClass(BuyInTrade.class);
+		verify(clanCashQuestions).tradedOutsideAnyEvent(traded.capture());
+		return traded.getValue();
+	}
+
+	private void captainsLogBuyInsFrom(long minimum)
+	{
+		remoteConfig.setBuyIns(new BuyInSettings(List.of("Captain"), minimum));
+		titled(ME, 100, "Captain");
+		titled("Muse", 10, "Recruit");
+	}
+
+	private void titled(String name, int rankNumber, String title)
+	{
+		ClanRank rank = new ClanRank(rankNumber);
+		ClanMember member = mock(ClanMember.class);
+		when(member.getRank()).thenReturn(rank);
+		when(clan.findMember(name)).thenReturn(member);
+		when(clan.titleForRank(rank)).thenReturn(new ClanTitle(rankNumber, title));
+	}
+
+	private void acceptTradeFrom(String partner, int coins)
+	{
+		acceptTradeWithChange(partner, coins, 0);
+	}
+
+	private void acceptTradeWithChange(String partner, int coins, int changeGivenBack)
+	{
+		Widget opponent = mock(Widget.class);
+		when(opponent.getText()).thenReturn("Trading with:<br>" + partner);
+		when(client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT)).thenReturn(opponent);
+		offers(InventoryID.TRADEOFFER | SlayClanPlugin.OTHER_PLAYERS_SIDE, coins);
+		offers(InventoryID.TRADEOFFER, changeGivenBack);
+		ticks(1);
+		when(client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT)).thenReturn(null);
+		plugin.onChatMessage(new ChatMessage(null, ChatMessageType.TRADE, "", "Accepted trade.", null, 0));
+	}
+
+	private void offers(int tradeOfferId, int coins)
+	{
+		ItemContainer offer = mock(ItemContainer.class);
+		when(offer.getItems()).thenReturn(new Item[]{new Item(COINS, coins)});
+		when(client.getItemContainer(tradeOfferId)).thenReturn(offer);
+	}
+
+	private BuyInTrade askedAbout()
+	{
+		ArgumentCaptor<BuyInTrade> asked = ArgumentCaptor.forClass(BuyInTrade.class);
+		verify(buyIns).tradeCompleted(asked.capture());
+		return asked.getValue();
+	}
+
+	private BuyInPosting buyInPosting()
+	{
+		ArgumentCaptor<BuyInPosting> posting = ArgumentCaptor.forClass(BuyInPosting.class);
+		verify(buyIns).start(posting.capture(), any(), any());
+		return posting.getValue();
+	}
 }

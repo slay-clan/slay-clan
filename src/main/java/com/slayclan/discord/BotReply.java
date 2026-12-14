@@ -29,6 +29,8 @@ public class BotReply
 		UNANSWERED
 	}
 
+	private static final String NOT_SENT = " not sent ";
+
 	boolean delivered;
 	String message;
 	Blocker blocker;
@@ -63,6 +65,16 @@ public class BotReply
 	public boolean isRecorded()
 	{
 		return verdict == Verdict.RECORDED;
+	}
+
+	public boolean isCalm()
+	{
+		return isRecorded() && !carriesANote();
+	}
+
+	private boolean carriesANote()
+	{
+		return message != null && message.contains(NOT_SENT);
 	}
 
 	public boolean isRefused()
