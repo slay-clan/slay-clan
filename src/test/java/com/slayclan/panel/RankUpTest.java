@@ -16,7 +16,7 @@ public class RankUpTest
 	private static final String CHANNEL = "#request-to-rankup";
 	private static final String URL = "https://discord.com/channels/1/2";
 	private static final PanelSettings WITH_CHANNEL = settings(CHANNEL, URL);
-	private static final String NOTE = "Also needs 150 EHB or 450 EHP";
+	private static final String NOTE = "150 EHB or 450 EHP";
 
 	@Test
 	public void aMemberStillClimbingSeesNoRankUpTexts()
@@ -28,25 +28,25 @@ public class RankUpTest
 	}
 
 	@Test
-	public void theNextRanksExtraRequirementIsShownUnderTheBarWithWhereToAsk()
+	public void theNextRanksExtraRequirementIsShownUnderTheBar()
 	{
 		RankUp rankUp = RankUp.of(climbing(NOTE + "."), WITH_CHANNEL).orElseThrow();
 
-		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff in #request-to-rankup once you meet it.", rankUp.getBarNote());
+		assertEquals("Needs 150 EHB or 450 EHP", rankUp.getBarNote());
 		assertFalse(rankUp.isReady());
 	}
 
 	@Test
-	public void aRequirementWrittenWithoutAFullStopStillReadsAsASentence()
+	public void aRequirementWrittenWithoutAFullStopReadsTheSame()
 	{
-		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff in #request-to-rankup once you meet it.",
+		assertEquals("Needs 150 EHB or 450 EHP",
 			RankUp.of(climbing(NOTE), WITH_CHANNEL).orElseThrow().getBarNote());
 	}
 
 	@Test
-	public void withoutAChannelInTheClanConfigTheWordingNamesNoChannel()
+	public void theRequirementIsShownTheSameWithoutAChannelInTheClanConfig()
 	{
-		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff for a rank up once you meet it.",
+		assertEquals("Needs 150 EHB or 450 EHP",
 			RankUp.of(climbing(NOTE), settings("", null)).orElseThrow().getBarNote());
 	}
 
@@ -76,7 +76,7 @@ public class RankUpTest
 
 		assertTrue(rankUp.isReady());
 		assertEquals("", rankUp.getBarNote());
-		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff once you meet it.", rankUp.getReadyNote());
+		assertEquals("150 EHB or 450 EHP. Ask staff once you meet it.", rankUp.getReadyNote());
 	}
 
 	@Test
@@ -104,7 +104,7 @@ public class RankUpTest
 	@Test
 	public void aReadyMemberWithoutALinkButWithAnExtraRequirementIsToldToAskOnceTheyMeetIt()
 	{
-		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff once you meet it.",
+		assertEquals("150 EHB or 450 EHP. Ask staff once you meet it.",
 			RankUp.of(reached(NOTE), settings(CHANNEL, null)).orElseThrow().getReadyNote());
 	}
 
