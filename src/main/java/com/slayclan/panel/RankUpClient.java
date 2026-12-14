@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.slayclan.discord.BotTarget;
 import java.io.IOException;
-import java.net.SocketTimeoutException;
+import java.io.InterruptedIOException;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -65,7 +65,7 @@ public class RankUpClient
 
 	private static boolean isReadTimeout(Throwable notAnswered)
 	{
-		return notAnswered instanceof SocketTimeoutException && !CONNECT_TIMEOUT_MESSAGE.equals(notAnswered.getMessage());
+		return notAnswered instanceof InterruptedIOException && !CONNECT_TIMEOUT_MESSAGE.equals(notAnswered.getMessage());
 	}
 
 	private RankUpAnswer read(Response response) throws IOException

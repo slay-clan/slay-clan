@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import com.google.gson.Gson;
 import com.slayclan.discord.BotTarget;
+import java.net.SocketTimeoutException;
 import java.util.concurrent.TimeUnit;
 import okhttp3.OkHttpClient;
 import okhttp3.mockwebserver.MockResponse;
@@ -128,6 +129,22 @@ public class RankUpClientTest
 		BotTarget nobodyListening = new BotTarget("http://localhost:1/api/v1/posts", TOKEN);
 
 		RankUpAnswer answer = client.request(nobodyListening).get(5, TimeUnit.SECONDS);
+
+		assertFalse(answer.isTimedOut());
+		assertEquals("The clan bot could not be reached, try again later.", answer.getMessage());
+	}
+
+	@Test
+	public void aBotThatCannotBeConnectedToInTimeIsSaidAsUnreachableInsteadOfSlow() throws Exception
+	{
+		OkHttpClient connectTimingOut = new OkHttpClient.Builder()
+			.addInterceptor(chain ->
+			{
+				throw new SocketTimeoutException("connect timed out");
+			})
+			.build();
+
+		RankUpAnswer answer = new RankUpClient(connectTimingOut, new Gson()).request(target()).get(5, TimeUnit.SECONDS);
 
 		assertFalse(answer.isTimedOut());
 		assertEquals("The clan bot could not be reached, try again later.", answer.getMessage());
