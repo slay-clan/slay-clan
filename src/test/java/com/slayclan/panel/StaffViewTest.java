@@ -133,6 +133,22 @@ public class StaffViewTest
 	}
 
 	@Test
+	public void aBuyInRowShowsAPayerTheBotSendsInLowerCaseWithACapitalLetter()
+	{
+		StaffView sent = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'Muse gave Xalchs 200m','payer':'amu2e'}]}]}");
+
+		assertEquals("Amu2e", sent.getLists().get(0).getRows().get(0).getText());
+	}
+
+	@Test
+	public void aBuyInRowShowsAPayerReadFromLowerCaseTextWithACapitalLetter()
+	{
+		StaffView written = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'amu2e gave Xalchs 200m'}]}]}");
+
+		assertEquals("Amu2e", written.getLists().get(0).getRows().get(0).getText());
+	}
+
+	@Test
 	public void aBuyInRowTheBotSendsWithItsGpShowsThatAmount()
 	{
 		StaffView withGp = viewOf("{'lists':[{'kind':'buy-ins','rows':[{'number':1,'text':'Muse gave Xalchs 200m','gp':250000000}]}]}");
