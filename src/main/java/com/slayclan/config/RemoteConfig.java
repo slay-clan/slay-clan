@@ -38,6 +38,22 @@ public class RemoteConfig
 	private BuyInSettings buyIns = BuyInSettings.OFF;
 	/** Counted from leaving an instance where a clan member was seen. */
 	private int sameFightMinutes = DEFAULT_SAME_FIGHT_MINUTES;
+	private List<String> rewardContainers;
+	private CollectionLogFallback collectionLogFallback;
+
+	public CollectionLogFallback getCollectionLogFallback()
+	{
+		return collectionLogFallback == null ? CollectionLogFallback.skippingNothing() : collectionLogFallback;
+	}
+
+	/**
+	 * Objects whose rewards the Loot Tracker never reports, so their new inventory items are posted as drops. Names
+	 * match like {@link #ignores}. Without the list no container is watched.
+	 */
+	public boolean isRewardContainer(String objectName)
+	{
+		return rewardContainers != null && rewardContainers.stream().anyMatch(pattern -> Names.matches(pattern, objectName));
+	}
 
 	/**
 	 * True when the clan has switched this boss or raid off: no task and no personal best is posted for it.
