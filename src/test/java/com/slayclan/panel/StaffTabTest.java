@@ -40,7 +40,7 @@ public class StaffTabTest
 	private final StaffTab tab = tabShowing(PanelJson.STAFF);
 
 	@Test
-	public void theTabShowsTheOwnBuyInsThenTheClanCashThenTheListsThenTheStaffQueue()
+	public void theTabShowsTheYourTradesBoxThenTheClanCashThenTheListsThenTheStaffQueue()
 	{
 		List<String> texts = PanelTexts.of(tab);
 
@@ -49,7 +49,7 @@ public class StaffTabTest
 	}
 
 	@Test
-	public void yourBuyInsSayWhatYouHoldPerEventAndWhomYouStillPay()
+	public void theYourTradesBoxSaysWhatYouHoldPerEventAndWhomYouStillPay()
 	{
 		List<String> texts = PanelTexts.of(tab);
 
@@ -432,7 +432,7 @@ public class StaffTabTest
 	}
 
 	@Test
-	public void theBuyInsTitleCarriesTheWaitingDotWhileAPayLineIsToMake()
+	public void theYourTradesHeadingCarriesTheWaitingDotWhileAPayLineIsToMake()
 	{
 		List<PanelParts.Dot> dots = dotsBeside(Parts.label(tab, "Your trades"));
 
@@ -441,7 +441,7 @@ public class StaffTabTest
 	}
 
 	@Test
-	public void theBuyInsTitleHasNoDotWhenOnlyHoldingsAreShown()
+	public void theYourTradesHeadingHasNoDotWhenOnlyHoldingsAreShown()
 	{
 		StaffTab holdingOnly = tabShowing("{'buyIns':{'holding':[{'event':'Bingo','gp':1}]}}");
 
@@ -507,7 +507,7 @@ public class StaffTabTest
 	}
 
 	@Test
-	public void theBuyInsDotGoesOutWhenTheTradeIsAnsweredAndNoPayLineIsLeft()
+	public void theYourTradesDotGoesOutWhenTheTradeIsAnsweredAndNoPayLineIsLeft()
 	{
 		StaffTab shown = tabShowing("{'buyIns':{'toPay':[{'member':'Muse','gp':1}]}}");
 		shown.showTrades(new WaitingTrades(List.of(tradeFrom("Muse")), null), trade -> { });

@@ -237,8 +237,8 @@ public class StaffView
 
 	private static String payerOf(StaffBlock.Row row, BuyInRowText parts)
 	{
-		String payer = PanelText.trimmed(row.getPayer());
-		return payer.isEmpty() ? parts.getPayer() : payer;
+		String payer = PanelText.displayName(row.getPayer());
+		return payer.isEmpty() ? PanelText.displayName(parts.getPayer()) : payer;
 	}
 
 	private static Row buyInRow(StaffBlock.Row row, ZoneId zone)
