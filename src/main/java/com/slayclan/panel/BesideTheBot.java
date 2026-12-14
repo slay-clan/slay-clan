@@ -43,6 +43,11 @@ public class BesideTheBot
 		this.httpClient = httpClient.newBuilder().followRedirects(false).followSslRedirects(false).build();
 	}
 
+	int readTimeoutMillis()
+	{
+		return httpClient.readTimeoutMillis();
+	}
+
 	public <T> CompletableFuture<T> ask(BotTarget target, Ask ask, Reader<T> reader)
 	{
 		String what = ask.getWhat();

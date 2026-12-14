@@ -28,6 +28,10 @@ public class MemberPanel
 	private BiggestDrop biggestDrop;
 	/** The place in the clan by points; null for a member without points, and also from a bot too old to send it. */
 	private ClanRanking clanRanking;
+	/** "open" or "closed"; missing from a bot that does not know yet, or is too old to say. */
+	private String rankUpRequest;
+	/** Staff's reason, sent only with a closed request that staff rejected. */
+	private String rankUpRejectReason;
 	/** The panel keys the answer carried at all; Gson cannot tell a null value from a missing key. */
 	@EqualsAndHashCode.Include
 	private transient Set<String> sentKeys = Set.of();

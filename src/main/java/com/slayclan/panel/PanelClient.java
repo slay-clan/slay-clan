@@ -33,7 +33,7 @@ public class PanelClient
 	private static final int UNAUTHORIZED = 401;
 	private static final int NOT_FOUND = 404;
 	// The bot bounds its first read of the clan sheet after a start at 25 seconds, so its answer comes before this
-	private static final int ANSWER_TIMEOUT_SECONDS = 30;
+	static final int ANSWER_TIMEOUT_SECONDS = 30;
 	// The read timeout only bounds the gap between bytes, so a host that trickles its answer needs this too
 	private static final long WHOLE_ANSWER_TIMEOUT_MILLIS = 60_000;
 

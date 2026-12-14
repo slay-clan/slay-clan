@@ -96,6 +96,7 @@ public class SidePanel
 	private ScheduledFuture<?> quietAsks;
 	private boolean asking;
 	private boolean rankUpOnItsWay;
+	private Long accountAwaitingTheBotsWord;
 	private final RankUpRequests rankUpRequests;
 	private boolean freshAnswerWanted;
 	private CompletableFuture<PanelFetch> onItsWay;
@@ -107,6 +108,7 @@ public class SidePanel
 	private int drawing;
 	private PanelFetch latest;
 	private volatile MemberPanel numbers;
+	private long numbersAskedAtMillis;
 	private WaitingTrades unansweredTrades = WaitingTrades.NONE;
 	private Consumer<UnansweredTrade> answerTrade = trade ->
 	{
@@ -416,18 +418,44 @@ public class SidePanel
 		rankUpOnItsWay = false;
 		if (isKnownAccount(account))
 		{
-			if (staffHasTheRequest(answer))
-			{
-				rankUpRequests.sent(account, rankWhenSent);
-			}
-			else
-			{
-				rankUpRequests.failed(account);
-			}
+			keepRankUpRequestOf(account, answer, rankWhenSent);
 		}
 		log.debug("Rank-up request answered by the clan bot, older bot: {}", answer.isFromABotWithoutRankUpRequests());
 		RankUpRequest.handle(answer, rankUp, new RankUpRequest.Replies(LinkBrowser::browse, game::sayInChat, game::warnInChat));
 		draw();
+		if (answer.isTimedOut())
+		{
+			askFreshAfterASlowAnswer();
+		}
+	}
+
+	private void keepRankUpRequestOf(long account, RankUpAnswer answer, String rankWhenSent)
+	{
+		if (answer.isTimedOut())
+		{
+			accountAwaitingTheBotsWord = account;
+		}
+		else if (staffHasTheRequest(answer))
+		{
+			rankUpRequests.sent(account, rankWhenSent);
+		}
+		else
+		{
+			rankUpRequests.failed(account);
+		}
+	}
+
+	// The sending state stays until the answer asked for after this one, so the box never shows the button as if nothing happened
+	private void askFreshAfterASlowAnswer()
+	{
+		if (canAskNow())
+		{
+			askFresh();
+		}
+		else
+		{
+			freshAnswerWanted = true;
+		}
 	}
 
 	private static boolean staffHasTheRequest(RankUpAnswer answer)
@@ -623,11 +651,13 @@ public class SidePanel
 		if (canAskNow())
 		{
 			int asked = generation;
+			long askedAtMillis = clockMillis.getAsLong();
+			Long settlesRankUpOf = accountAwaitingTheBotsWord;
 			CompletableFuture<PanelFetch> answer = question.get();
 			asking = true;
 			onItsWay = answer;
 			gate.asked();
-			answer.thenAccept(fetch -> SwingUtilities.invokeLater(() -> answered(fetch, asked)));
+			answer.thenAccept(fetch -> SwingUtilities.invokeLater(() -> answered(fetch, asked, askedAtMillis, settlesRankUpOf)));
 		}
 		showWhatIsKnownWhileWaiting();
 	}
@@ -650,7 +680,7 @@ public class SidePanel
 		return panel != null && !asking && setup().mayAskTheBot();
 	}
 
-	private void answered(PanelFetch fetch, int asked)
+	private void answered(PanelFetch fetch, int asked, long askedAtMillis, Long settlesRankUpOf)
 	{
 		if (asked != generation)
 		{
@@ -659,10 +689,12 @@ public class SidePanel
 		asking = false;
 		onItsWay = null;
 		gate.answered();
+		settleRankUpRequestOf(settlesRankUpOf);
 		latest = fetch;
 		if (fetch.getOutcome() == PanelFetch.Outcome.LOADED)
 		{
 			numbers = fetch.getPanel();
+			numbersAskedAtMillis = askedAtMillis;
 		}
 		else if (fetch.getOutcome() != PanelFetch.Outcome.UNAVAILABLE)
 		{
@@ -671,6 +703,19 @@ public class SidePanel
 		rememberClanCashHeld();
 		log.debug("Side panel answer from the clan bot: {}", fetch.getOutcome());
 		draw();
+	}
+
+	private void settleRankUpRequestOf(Long account)
+	{
+		if (account == null)
+		{
+			return;
+		}
+		rankUpRequests.failed(account);
+		if (account.equals(accountAwaitingTheBotsWord))
+		{
+			accountAwaitingTheBotsWord = null;
+		}
 	}
 
 	private PanelSetup setup()
@@ -694,7 +739,8 @@ public class SidePanel
 		retryRoundsFinishedWhenDrawn = retryRounds.finished();
 		MemberPanel shown = numbers;
 		boolean botReached = latestAnswerWasLoaded();
-		game.onClientThread(() -> readTheGameThenBuild(shown, botReached, request));
+		BotRankUpRequest botSays = BotRankUpRequest.in(shown, numbersAskedAtMillis);
+		game.onClientThread(() -> readTheGameThenBuild(shown, botReached, botSays, request));
 	}
 
 	private void showNotice()
@@ -717,7 +763,7 @@ public class SidePanel
 		return latest != null && latest.getOutcome() == PanelFetch.Outcome.LOADED;
 	}
 
-	private void readTheGameThenBuild(MemberPanel shown, boolean botReached, int request)
+	private void readTheGameThenBuild(MemberPanel shown, boolean botReached, BotRankUpRequest botSays, int request)
 	{
 		try
 		{
@@ -730,7 +776,7 @@ public class SidePanel
 				.clanConfig(clanConfig)
 				.loggedInName(read.getPlayerName())
 				.showClanRanking(bot.showsClanRanking())
-				.rankUpProgress(rankUpRequests.progressOf(read.getAccountHash(), rankOf(shown)));
+				.rankUpProgress(rankUpRequests.progressOf(read.getAccountHash(), rankOf(shown), botSays));
 			bot.offTheGameAndSwingThreads(() -> buildTheView(sources, read, request));
 		}
 		catch (RuntimeException failure)

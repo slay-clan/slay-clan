@@ -5,10 +5,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
 /**
- * The member's rank-up requests per account, kept in memory only: the bot has no flag for an open request, and
- * keeping it across a restart would need a new stored setting. A restart shows the button again, and the bot then
- * answers that the request is still waiting. A request that staff rejected leaves no trace for the plugin, so the
- * waiting state also ends by itself after {@link #WAITING_MILLIS}.
+ * The member's rank-up requests per account, kept in memory only. A newer bot says in its panel answer whether a
+ * request is open, which also covers a restart and a staff Reject. An older bot does not, so then a restart shows
+ * the button again, and a rejected request ends the waiting state only by itself after {@link #WAITING_MILLIS}.
  */
 final class RankUpRequests
 {
@@ -38,15 +37,48 @@ final class RankUpRequests
 		byAccount.remove(accountHash);
 	}
 
-	RankUp.Progress progressOf(long accountHash, String currentRank)
+	/** Once the bot says whether a request is open, its word decides, except while this client is still sending one. */
+	RankUp.Progress progressOf(long accountHash, String currentRank, BotRankUpRequest botSays)
 	{
-		Entry kept = byAccount.computeIfPresent(accountHash, (account, entry) -> isOver(entry, currentRank) ? null : entry);
+		Entry kept = byAccount.computeIfPresent(accountHash, (account, entry) -> isOver(entry, currentRank, botSays) ? null : entry);
+		if (isSending(kept))
+		{
+			return RankUp.Progress.SENDING;
+		}
+		if (botSays.getStatus() == BotRankUpRequest.Status.OPEN)
+		{
+			return RankUp.Progress.WAITING;
+		}
 		return kept == null ? RankUp.Progress.ASK : kept.progress;
 	}
 
-	private boolean isOver(Entry entry, String currentRank)
+	private static boolean isSending(Entry kept)
 	{
-		return entry.progress == RankUp.Progress.WAITING && (rankChangedSinceSent(entry, currentRank) || waitedLongEnough(entry));
+		return kept != null && kept.progress == RankUp.Progress.SENDING;
+	}
+
+	private boolean isOver(Entry entry, String currentRank, BotRankUpRequest botSays)
+	{
+		if (entry.progress != RankUp.Progress.WAITING)
+		{
+			return false;
+		}
+		if (closedAfterTheSend(entry, botSays))
+		{
+			return true;
+		}
+		return endedWithoutTheBot(entry, currentRank);
+	}
+
+	private boolean endedWithoutTheBot(Entry entry, String currentRank)
+	{
+		return rankChangedSinceSent(entry, currentRank) || waitedLongEnough(entry);
+	}
+
+	// The bot records the request before it answers the send, so only a panel answer asked for after that can know of it
+	private static boolean closedAfterTheSend(Entry entry, BotRankUpRequest botSays)
+	{
+		return botSays.getStatus() == BotRankUpRequest.Status.CLOSED && botSays.getAskedAtMillis() > entry.sinceMillis;
 	}
 
 	private static boolean rankChangedSinceSent(Entry entry, String currentRank)

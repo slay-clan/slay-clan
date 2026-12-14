@@ -2,6 +2,7 @@ package com.slayclan.panel;
 
 import com.google.gson.Gson;
 import com.slayclan.discord.BotTarget;
+import java.net.SocketTimeoutException;
 import java.util.concurrent.TimeUnit;
 import okhttp3.OkHttpClient;
 import okhttp3.mockwebserver.MockResponse;
@@ -111,6 +112,51 @@ public class RankUpClientTest
 	}
 
 	@Test
+	public void aBotThatDoesNotAnswerInTimeIsSaidAsSlowInsteadOfUnreachable() throws Exception
+	{
+		server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE));
+
+		RankUpAnswer answer = new RankUpClient(new OkHttpClient(), new Gson(), 200).request(target()).get(5, TimeUnit.SECONDS);
+
+		assertTrue(answer.isTimedOut());
+		assertFalse(answer.isSent());
+		assertEquals("The clan bot is slow to answer, the panel shows if your rank-up request went through.", answer.getMessage());
+	}
+
+	@Test
+	public void aBotThatRefusesTheConnectionIsStillSaidAsUnreachable() throws Exception
+	{
+		BotTarget nobodyListening = new BotTarget("http://localhost:1/api/v1/posts", TOKEN);
+
+		RankUpAnswer answer = client.request(nobodyListening).get(5, TimeUnit.SECONDS);
+
+		assertFalse(answer.isTimedOut());
+		assertEquals("The clan bot could not be reached, try again later.", answer.getMessage());
+	}
+
+	@Test
+	public void aBotThatCannotBeConnectedToInTimeIsSaidAsUnreachableInsteadOfSlow() throws Exception
+	{
+		OkHttpClient connectTimingOut = new OkHttpClient.Builder()
+			.addInterceptor(chain ->
+			{
+				throw new SocketTimeoutException("connect timed out");
+			})
+			.build();
+
+		RankUpAnswer answer = new RankUpClient(connectTimingOut, new Gson()).request(target()).get(5, TimeUnit.SECONDS);
+
+		assertFalse(answer.isTimedOut());
+		assertEquals("The clan bot could not be reached, try again later.", answer.getMessage());
+	}
+
+	@Test
+	public void theRankUpRequestWaitsAsLongForTheBotAsThePanelDoes() throws Exception
+	{
+		assertEquals(30_000, client.readTimeoutMillis());
+	}
+
+	@Test
 	public void anAnswerThatCannotBeReadIsSaidInTheChat() throws Exception
 	{
 		server.enqueue(new MockResponse().setBody("not json"));
@@ -120,7 +166,11 @@ public class RankUpClientTest
 
 	private RankUpAnswer request() throws Exception
 	{
-		String botUrl = "http://localhost:" + server.getPort() + "/api/v1/posts";
-		return client.request(new BotTarget(botUrl, TOKEN)).get(5, TimeUnit.SECONDS);
+		return client.request(target()).get(5, TimeUnit.SECONDS);
+	}
+
+	private BotTarget target()
+	{
+		return new BotTarget("http://localhost:" + server.getPort() + "/api/v1/posts", TOKEN);
 	}
 }

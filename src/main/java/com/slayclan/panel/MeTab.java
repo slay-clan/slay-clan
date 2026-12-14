@@ -25,6 +25,8 @@ class MeTab extends JPanel
 	private static final String READY_LINE = "Your rank changes when staff approve your request.";
 	private static final String WAITING_HEADING = "Rank-up request sent";
 	private static final String WAITING_LINE = "Waiting for staff. Your rank changes when they approve it.";
+	private static final String REJECTED_HEADING = "Rank-up request rejected";
+	private static final String STAFF_SAID = "Staff said: ";
 	private static final String SENDING_LABEL = "Sending...";
 	private static final int POSTS_SHOWN = 5;
 	private static final String NOTHING_WAITING = "Nothing is waiting. New posts show here until staff review them.";
@@ -193,10 +195,7 @@ class MeTab extends JPanel
 	private JPanel readyBox(RankUp rankUp)
 	{
 		JPanel box = PanelParts.readyBox();
-		JLabel heading = PanelParts.label(readyHeading(rankUp), PanelColors.GOOD_GREEN, PanelParts.headingFont());
-		heading.setIcon(PanelIcons.readyTick(PanelColors.GOOD_GREEN, PanelColors.TICK_MARK));
-		heading.setIconTextGap(7);
-		box.add(heading);
+		box.add(readyBoxHeading(rankUp));
 		box.add(PanelParts.wrapped(readyLine(rankUp), PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
 		if (!rankUp.getReadyNote().isEmpty())
 		{
@@ -210,6 +209,18 @@ class MeTab extends JPanel
 		return box;
 	}
 
+	private JLabel readyBoxHeading(RankUp rankUp)
+	{
+		if (rankUp.isRejected())
+		{
+			return PanelParts.label(REJECTED_HEADING, PanelColors.NEEDS_RED, PanelParts.headingFont());
+		}
+		JLabel heading = PanelParts.label(readyHeading(rankUp), PanelColors.GOOD_GREEN, PanelParts.headingFont());
+		heading.setIcon(PanelIcons.readyTick(PanelColors.GOOD_GREEN, PanelColors.TICK_MARK));
+		heading.setIconTextGap(7);
+		return heading;
+	}
+
 	private String readyHeading(RankUp rankUp)
 	{
 		return isWaiting(rankUp) ? WAITING_HEADING : view.getAccounts().rankUpHeading();
@@ -217,6 +228,10 @@ class MeTab extends JPanel
 
 	private static String readyLine(RankUp rankUp)
 	{
+		if (rankUp.isRejected())
+		{
+			return STAFF_SAID + rankUp.getRejectReason();
+		}
 		return isWaiting(rankUp) ? WAITING_LINE : READY_LINE;
 	}
 

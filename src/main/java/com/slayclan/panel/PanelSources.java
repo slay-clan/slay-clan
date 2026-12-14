@@ -36,7 +36,7 @@ public class PanelSources
 	/** False when the kept posts could not be read, so the panel can say something is missing. */
 	@Builder.Default
 	boolean keptPostsRead = true;
-	/** Where the member's own rank-up request is, kept by the plugin since the bot does not say. */
+	/** Where the member's own rank-up request is, from what this client sent and what the bot says. */
 	@Builder.Default
 	RankUp.Progress rankUpProgress = RankUp.Progress.ASK;
 	/** False when the bot's latest answer could not be had, so what is shown is from an earlier one. */

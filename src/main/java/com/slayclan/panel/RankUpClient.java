@@ -4,8 +4,10 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.slayclan.discord.BotTarget;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import okhttp3.MediaType;
@@ -22,6 +24,7 @@ public class RankUpClient
 {
 	private static final String RANKUP_SEGMENT = "rankup";
 	private static final int NOT_FOUND = 404;
+	private static final String CONNECT_TIMEOUT_MESSAGE = "connect timed out";
 	// The bot's answer is one sentence; anything bigger is a wrong address
 	private static final long MAX_BODY_BYTES = 10_000;
 	private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
@@ -34,14 +37,35 @@ public class RankUpClient
 	@Inject
 	public RankUpClient(OkHttpClient httpClient, Gson gson)
 	{
-		this.bot = new BesideTheBot(httpClient);
+		this(httpClient, gson, TimeUnit.SECONDS.toMillis(PanelClient.ANSWER_TIMEOUT_SECONDS));
+	}
+
+	RankUpClient(OkHttpClient httpClient, Gson gson, long readTimeoutMillis)
+	{
+		this.bot = new BesideTheBot(httpClient.newBuilder().readTimeout(readTimeoutMillis, TimeUnit.MILLISECONDS).build());
 		this.gson = gson;
 	}
 
 	public CompletableFuture<RankUpAnswer> request(BotTarget target)
 	{
 		return bot.ask(target, RANKUP, this::read)
-			.exceptionally(notAnswered -> RankUpAnswer.UNREACHABLE);
+			.exceptionally(RankUpClient::answerToNoAnswer);
+	}
+
+	int readTimeoutMillis()
+	{
+		return bot.readTimeoutMillis();
+	}
+
+	// A read timeout means the request was sent and the bot may have taken it, unlike a bot that cannot be connected to
+	private static RankUpAnswer answerToNoAnswer(Throwable notAnswered)
+	{
+		return isReadTimeout(notAnswered) ? RankUpAnswer.TIMED_OUT : RankUpAnswer.UNREACHABLE;
+	}
+
+	private static boolean isReadTimeout(Throwable notAnswered)
+	{
+		return notAnswered instanceof InterruptedIOException && !CONNECT_TIMEOUT_MESSAGE.equals(notAnswered.getMessage());
 	}
 
 	private RankUpAnswer read(Response response) throws IOException
