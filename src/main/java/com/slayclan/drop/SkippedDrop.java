@@ -43,6 +43,8 @@ public class SkippedDrop
 				return "the DROP task sets no valuePerPoint";
 			case NO_GE_PRICE:
 				return "valueOf '" + finishedItem + "' has no GE price";
+			case SOURCE_NEVER_COUNTS:
+				return "its loot source is in the clan config's ignoredLootSources";
 			default:
 				return reason.getMemberText();
 		}

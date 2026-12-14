@@ -10,7 +10,9 @@ import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class LootRouter
 {
 	private final TaskMatcher taskMatcher = new TaskMatcher();
@@ -67,7 +69,13 @@ public class LootRouter
 				lootMatches.addAll(lootMatches(List.of(entry), source, pieces));
 			}
 		}
-		return new LootRouting(judgements, lootMatches);
+		LootRouting routing = new LootRouting(judgements, lootMatches);
+		if (config.neverCountsLootFrom(source))
+		{
+			log.debug("Ignoring loot from {}: the clan config says this source never counts", source);
+			return routing.fromSourceThatNeverCounts();
+		}
+		return routing;
 	}
 
 	// A one-time task is completed by its first matching item, a repeatable task by every one

@@ -68,6 +68,35 @@ public class RemoteConfigParserTest
 	}
 
 	@Test
+	public void lootFromASourceOnTheClansNeverCountsListIsRecognisedIgnoringCase()
+	{
+		RemoteConfig config = parser.parse(validConfigWith("\"ignoredLootSources\":[\"Tarnished necklace\",\"Tarnished 2h sword\"]")).orElseThrow();
+
+		assertTrue(config.neverCountsLootFrom("tarnished necklace"));
+		assertTrue(config.neverCountsLootFrom("Tarnished 2h sword"));
+		assertFalse(config.neverCountsLootFrom("Araxxor"));
+	}
+
+	@Test
+	public void lootFromEverySourceCountsWhenTheConfigHasNoNeverCountsList()
+	{
+		RemoteConfig config = parser.parse(TestConfigs.VALID_JSON).orElseThrow();
+
+		assertFalse(config.neverCountsLootFrom("Tarnished necklace"));
+	}
+
+	@Test
+	public void theExampleConfigNeverCountsLootFromAnyOfTheNineTarnishedItems() throws Exception
+	{
+		RemoteConfig config = exampleConfig();
+
+		List.of("Tarnished 2h sword", "Tarnished amulet", "Tarnished battleaxe", "Tarnished halberd", "Tarnished longsword",
+				"Tarnished necklace", "Tarnished ring", "Tarnished spear", "Tarnished bracelet")
+			.forEach(source -> assertTrue(source, config.neverCountsLootFrom(source)));
+		assertFalse(config.neverCountsLootFrom("Tarnished chest"));
+	}
+
+	@Test
 	public void readsThePbSeasonStartAndLeavesItUnsetWhenMissing()
 	{
 		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"pbSeasonStart\":\"2026-11-16\",\"tasks\"");

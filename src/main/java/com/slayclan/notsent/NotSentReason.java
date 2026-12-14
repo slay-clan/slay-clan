@@ -11,7 +11,8 @@ public enum NotSentReason
 	NO_GE_PRICE("the finished item has no GE price"),
 	NOT_ALL_CLAN("a non-clan player was in the team"),
 	TEAM_UNKNOWN("the team could not be checked"),
-	WRONG_WORLD("wrong world type");
+	WRONG_WORLD("wrong world type"),
+	SOURCE_NEVER_COUNTS("this loot source never counts");
 
 	@Getter
 	private final String memberText;

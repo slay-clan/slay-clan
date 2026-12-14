@@ -89,6 +89,7 @@ public class RemoteConfigParser
 		config.setPanel(panelSettings(root.get("panel")));
 		config.setPieceDrops(pieceDrops(root.get("pieceDrops"), everyTask));
 		config.setIgnoredContent(strings(root.get("ignoredContent")));
+		config.setIgnoredLootSources(strings(root.get("ignoredLootSources")));
 		config.setPbSeasonStart(string(root, "pbSeasonStart"));
 		config.setBuyIns(buyIns(root.get("buyIns")));
 		config.setSameFightMinutes(sameFightMinutes(root.get("sameFightMinutes")));

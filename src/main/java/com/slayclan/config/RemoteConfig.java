@@ -33,6 +33,7 @@ public class RemoteConfig
 	private PanelSettings panel = PanelSettings.DEFAULTS;
 	private List<TaskDefinition> pieceDrops = List.of();
 	private List<String> ignoredContent;
+	private List<String> ignoredLootSources = List.of();
 	private String pbSeasonStart;
 	private BuyInSettings buyIns = BuyInSettings.OFF;
 	/** Counted from leaving an instance where a clan member was seen. */
@@ -46,6 +47,15 @@ public class RemoteConfig
 	public boolean ignores(String contentName)
 	{
 		return ignoredContent != null && ignoredContent.stream().anyMatch(pattern -> Names.matches(pattern, contentName));
+	}
+
+	/**
+	 * True for a Loot Tracker source that can never honestly hold a drop, such as polishing a tarnished item, whose
+	 * "loot" is whatever the member's inventory changes by next. Names match like {@link #ignores}.
+	 */
+	public boolean neverCountsLootFrom(String source)
+	{
+		return ignoredLootSources.stream().anyMatch(pattern -> Names.matches(pattern, source));
 	}
 
 	public List<TaskDefinition> tasksInTier(String tier)
