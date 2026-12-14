@@ -9,6 +9,10 @@ import com.slayclan.activity.CollectionLogPages;
 import com.slayclan.activity.CollectionLogReader;
 import com.slayclan.activity.CombatAchievementReader;
 import com.slayclan.activity.DeliveredSnapshots;
+import com.slayclan.activity.ClogLineArrival;
+import com.slayclan.activity.ClogUnlock;
+import com.slayclan.activity.ClogUnlockPairing;
+import com.slayclan.activity.InventoryGains;
 import com.slayclan.activity.ItemNameIndex;
 import com.slayclan.activity.CapturedLog;
 import com.slayclan.activity.OwnedItem;
@@ -17,6 +21,18 @@ import com.slayclan.activity.PersonalBestReader;
 import com.slayclan.activity.ScaleBestStore;
 import com.slayclan.activity.StoredPersonalBest;
 import com.slayclan.activity.ToaTotalBestStore;
+import com.slayclan.buyin.BuyInCheck;
+import com.slayclan.buyin.BuyInPosting;
+import com.slayclan.buyin.BuyInSettings;
+import com.slayclan.buyin.BuyInTrade;
+import com.slayclan.buyin.BuyIns;
+import com.slayclan.buyin.ClanCashQuestions;
+import com.slayclan.buyin.ClanTitles;
+import com.slayclan.buyin.CompletedTrade;
+import com.slayclan.buyin.TradeRanks;
+import com.slayclan.buyin.TradeWatcher;
+import com.slayclan.buyin.WaitingTrades;
+import com.slayclan.clan.ClanInInstance;
 import com.slayclan.clan.ClanMembershipChecker;
 import com.slayclan.clan.ClanTeam;
 import com.slayclan.clan.MainGameWorld;
@@ -28,6 +44,7 @@ import com.slayclan.config.TaskDefinition;
 import com.slayclan.discord.BotClient;
 import com.slayclan.discord.BotReply;
 import com.slayclan.discord.BotTarget;
+import com.slayclan.discord.DropOrigin;
 import com.slayclan.discord.GameViewWatch;
 import com.slayclan.discord.KeptScreenshots;
 import com.slayclan.discord.MessageFormatter;
@@ -35,9 +52,12 @@ import com.slayclan.discord.PendingPostStore;
 import com.slayclan.discord.PostProblems;
 import com.slayclan.discord.PostPayload;
 import com.slayclan.discord.ScreenshotService;
-import com.slayclan.drop.DropEvaluator;
 import com.slayclan.drop.DropJudgement;
+import com.slayclan.drop.FinishedItemLookup;
 import com.slayclan.drop.InventoryChangingClicks;
+import com.slayclan.drop.LootMatch;
+import com.slayclan.drop.LootRouter;
+import com.slayclan.drop.LootRouting;
 import com.slayclan.drop.LootTrackerSettledContent;
 import com.slayclan.drop.NamedItem;
 import com.slayclan.drop.PricedItem;
@@ -46,11 +66,15 @@ import com.slayclan.drop.SkippedDrop;
 import com.slayclan.drop.UntrackedDrops;
 import com.slayclan.drop.UntrackedLoot;
 import com.slayclan.drop.ValuableDrop;
+import com.slayclan.notsent.NotSentReason;
+import com.slayclan.notsent.NotSentRecorder;
+import com.slayclan.notsent.PostingBlock;
+import com.slayclan.panel.RetryRounds;
+import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
 import com.slayclan.task.ClogTaskEvaluator;
 import com.slayclan.task.GameDataTaskEvaluator;
-import com.slayclan.task.LootTaskEvaluator;
 import com.slayclan.task.Names;
 import com.slayclan.task.ThresholdTaskEvaluator;
 import com.slayclan.task.TimedTaskFilter;
@@ -64,6 +88,7 @@ import com.slayclan.trigger.KillCountDetector;
 import com.slayclan.trigger.PersonalBest;
 import com.slayclan.trigger.PersonalBestDetector;
 import com.slayclan.trigger.TimeFormat;
+import com.slayclan.trigger.ContractFulfilledDetector;
 import com.slayclan.trigger.ContractTracker;
 import com.slayclan.trigger.DelveDetector;
 import com.slayclan.trigger.DurationDetector;
@@ -73,7 +98,6 @@ import com.slayclan.trigger.RaidTeamSizeDetector;
 import com.slayclan.trigger.Triggers;
 import com.google.gson.Gson;
 import com.google.inject.Provides;
-import java.awt.Color;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -93,6 +117,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -103,6 +128,7 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
+import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuAction;
 import net.runelite.api.Player;
@@ -117,6 +143,7 @@ import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.PlayerSpawned;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InterfaceID;
@@ -136,7 +163,6 @@ import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.loottracker.LootReceived;
 import net.runelite.client.plugins.loottracker.LootTrackerPlugin;
-import net.runelite.client.util.ColorUtil;
 import net.runelite.http.api.item.ItemPrice;
 import net.runelite.http.api.loottracker.LootRecordType;
 import net.runelite.client.util.Text;
@@ -155,6 +181,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private static final long CONFIG_CHANGE_DELAY_SECONDS = 2;
 	// Gives the config fetch time to finish before judging whether it failed
 	private static final int SETUP_WARNING_DELAY_TICKS = 15;
+	// The game keeps the trade partner's offer in the trade inventory id with this bit set, like RuneLite's TRADEOTHER
+	static final int OTHER_PLAYERS_SIDE = 0x8000;
 	// Loot Tracker reports opened PvP loot keys under this name
 	private static final String PVP_LOOT_CHEST = "Loot Chest";
 	// Loot Tracker names a raid's reward chest after the raid, the same in every mode
@@ -228,11 +256,28 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Inject
 	private PluginManager pluginManager;
 
+	@Inject
+	private SidePanel sidePanel;
+
+	@Inject
+	private NotSentRecorder notSent;
+
+	@Inject
+	private BuyIns buyIns;
+
+	@Inject
+	private ClanCashQuestions clanCashQuestions;
+	// Written on the Swing thread, read on the client thread
+	private volatile int waitingTradeCount;
+	// The game can still report no account hash (-1) when LOGGED_IN arrives
+	private boolean buyInAccountPending;
+
 	private final RaidCompletionDetector raidCompletionDetector = new RaidCompletionDetector();
 	private final RaidTeamSizeDetector raidTeamSizeDetector = new RaidTeamSizeDetector();
 	private final DurationDetector durationDetector = new DurationDetector();
 	private final DelveDetector delveDetector = new DelveDetector();
 	private final TimedTaskFilter timedTaskFilter = new TimedTaskFilter();
+	private final TradeWatcher tradeWatcher = new TradeWatcher();
 	private final ThresholdTaskEvaluator thresholdTaskEvaluator = new ThresholdTaskEvaluator();
 	private static final String GAME_DATA_COMBAT_ACHIEVEMENTS = "ca";
 	private static final String GAME_DATA_PERSONAL_BESTS = "pb";
@@ -243,24 +288,26 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private int lastRaidTeamSizeTick = Integer.MIN_VALUE / 2;
 	private int coxTeamSizeUntilLeft;
 	private final KillCountDetector killCountDetector = new KillCountDetector();
+	private final ContractFulfilledDetector contractFulfilledDetector = new ContractFulfilledDetector();
 	private final TaskMatcher taskMatcher = new TaskMatcher();
 	private final GameDataTaskEvaluator gameDataTaskEvaluator = new GameDataTaskEvaluator(taskMatcher, timedTaskFilter);
 	private final ClanMembershipChecker membershipChecker = new ClanMembershipChecker();
+	private final ClanInInstance clanInInstance = new ClanInInstance(() -> remoteConfigService.current());
 	private final MessageFormatter messageFormatter = new MessageFormatter();
-	private final DropEvaluator dropEvaluator = new DropEvaluator();
+	private final LootRouter lootRouter = new LootRouter(this::gePriceOfItemNamed);
 	private final CollectionLogDetector collectionLogDetector = new CollectionLogDetector();
 	private final ClogTaskEvaluator clogTaskEvaluator = new ClogTaskEvaluator();
 	private final CombatAchievementDetector combatAchievementDetector = new CombatAchievementDetector();
-	private final LootTaskEvaluator lootTaskEvaluator = new LootTaskEvaluator();
 	private final DuplicatePetDetector duplicatePetDetector = new DuplicatePetDetector();
 	private final UntrackedDrops untrackedDrops = new UntrackedDrops();
 	private final RewardContainerWatch rewardContainerWatch = new RewardContainerWatch();
 	private CollectionLogPages collectionLogPages = CollectionLogPages.unknown();
 	private boolean logPagesFailureLogged;
 
-	private ScheduledFuture<?> refreshTask;
+	private volatile ScheduledFuture<?> refreshTask;
 	private ScheduledFuture<?> configChangeRefresh;
 	private final AtomicBoolean retryInProgress = new AtomicBoolean();
+	private final AtomicLong retryRoundsFinished = new AtomicLong();
 	private boolean loginPending;
 	private final PersonalBestDetector personalBestDetector = new PersonalBestDetector();
 	private final List<TickedPersonalBest> recentPersonalBests = new ArrayList<>();
@@ -274,6 +321,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private ScaleBestStore scaleBestStore;
 	private ToaTotalBestStore toaTotalBestStore;
 	private ItemNameIndex itemNameIndex;
+	private InventoryGains inventoryGains;
+	private ClogUnlockPairing<ClogLineArrival> clogUnlockPairing;
 	private boolean statusCheckPending;
 	private boolean caSnapshotPending;
 	private boolean pbSnapshotPending;
@@ -291,6 +340,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private boolean caJudgementPending;
 	private boolean pbJudgementPending;
 	private final AtomicBoolean clanConfigChanged = new AtomicBoolean();
+	// RuneLite's search only knows tradeable items, which a finished item made from pieces always is
+	private final FinishedItemLookup finishedItems = new FinishedItemLookup(term -> itemManager.search(term));
 	private boolean clogSettingCheckPending;
 	private boolean setupWarningPending;
 	private boolean thresholdCheckPending;
@@ -303,25 +354,57 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		collectionLogReader = new CollectionLogReader(client);
 		collectionLogCapture = new CollectionLogCapture(client, itemManager, this::canPostForClan);
 		gameViewWatch = new GameViewWatch(this::welcomeScreenOpen);
+		clanInInstance.forget(Instant.now());
 		personalBestReader = new PersonalBestReader(configManager);
 		activityFormatter = new ActivityFormatter(gson);
 		deliveredSnapshots = new DeliveredSnapshots(configManager);
 		scaleBestStore = new ScaleBestStore(configManager);
 		toaTotalBestStore = new ToaTotalBestStore(configManager);
 		itemNameIndex = new ItemNameIndex(client);
+		inventoryGains = new InventoryGains();
+		clogUnlockPairing = new ClogUnlockPairing<>(id -> itemManager.getItemComposition(id).getName(),
+			id -> collectionLogCapture.logIdOf(itemManager.canonicalize(id)), this::itemId, this::reportCollectionLogItem);
 		activityReporter = new ActivityReporter(activityFormatter, botClient, pendingPostStore, keptScreenshots, deliveredSnapshots, this, executor);
 		executor.execute(() -> keptScreenshots.prune(Instant.now()));
 		forgetTheRetiredDiscordNameSetting();
+		notSent.whenChanged(sidePanel::notSentChanged);
+		sidePanel.startUp(pendingPostRetryRounds(), notSent::newestFirst);
+		buyIns.start(buyInPosting(), this::unansweredTradesChanged, this::remindOfWaitingTrades);
+		buyIns.whenNoEventFits(clanCashQuestions::tradedOutsideAnyEvent);
+		buyIns.knowsClanCashHeld(sidePanel::clanCashHeld);
+		buyIns.knowsOwnAccounts(sidePanel::isOwnAccount);
+		clanCashQuestions.start(buyInPosting(), sidePanel::clanCashHeld, sidePanel::isOwnAccount, message -> clientThread.invoke(() -> warnInChat(message)));
 		refreshTask = executor.scheduleAtFixedRate(
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)
 		{
+			clientThread.invoke(this::noteWhetherInInstance);
 			scheduleLoginChecks();
+			clientThread.invoke(this::showBuyInsOfAccountOnceKnown);
 		}
 		else if (client.getGameState() == GameState.LOADING)
 		{
 			loginPending = true;
 		}
+	}
+
+	private RetryRounds pendingPostRetryRounds()
+	{
+		return new RetryRounds()
+		{
+			@Override
+			public long secondsUntilNext()
+			{
+				ScheduledFuture<?> nextRound = refreshTask;
+				return nextRound == null ? -1 : nextRound.getDelay(TimeUnit.SECONDS);
+			}
+
+			@Override
+			public long finished()
+			{
+				return retryRoundsFinished.get();
+			}
+		};
 	}
 
 	@Override
@@ -337,7 +420,22 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh.cancel(false);
 			configChangeRefresh = null;
 		}
+		sidePanel.shutDown();
+		buyIns.stop();
+		clanCashQuestions.stop();
+		// Cancelled here, not on the client thread, so a quick restart cannot have its own retries cancelled
 		botClient.cancelRetries();
+		// The pairing belongs to the client thread. The clan config is cleared below before that thread runs, so its
+		// last posts go with the config from now. The Not sent list is cleared there too, so a drop the client thread
+		// was still handling cannot leave a row behind.
+		ClogUnlockPairing<ClogLineArrival> stoppedPairing = clogUnlockPairing;
+		RemoteConfig configAtStop = remoteConfigService.current();
+		clientThread.invoke(() ->
+		{
+			BotTarget lastTarget = targetFor(configAtStop);
+			stoppedPairing.flush((unlock, arrival) -> reportCollectionLogItem(lastTarget, unlock, arrival));
+			notSent.forget();
+		});
 		screenshotService.shutDown();
 		remoteConfigService.refresh(null);
 		pendingCompletions.clear();
@@ -432,11 +530,25 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		switch (event.getGameState())
 		{
 			case LOGGING_IN:
-			case HOPPING:
-			case CONNECTION_LOST:
 				loginPending = true;
 				break;
+			case HOPPING:
+				clanInInstance.forget(Instant.now());
+				endSessionUntilLoggedInAgain();
+				break;
+			case CONNECTION_LOST:
+				clanInInstance.onConnectionLost();
+				endSessionUntilLoggedInAgain();
+				break;
+			case LOGIN_SCREEN:
+				buyInAccountPending = false;
+				buyIns.loggedOut();
+				clanInInstance.forget(Instant.now());
+				onSessionEnd();
+				notSent.forget();
+				break;
 			case LOGGED_IN:
+				noteWhetherInInstance();
 				if (loginPending)
 				{
 					loginPending = false;
@@ -448,10 +560,38 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 	}
 
+	private void noteWhetherInInstance()
+	{
+		clanInInstance.onInstanceState(client.getTopLevelWorldView().isInstance(), Instant.now());
+	}
+
+	private void endSessionUntilLoggedInAgain()
+	{
+		loginPending = true;
+		onSessionEnd();
+	}
+
+	private void onSessionEnd()
+	{
+		clogUnlockPairing.flush();
+		inventoryGains = new InventoryGains();
+	}
+
 	private void onLogin()
 	{
 		refreshRemoteConfig();
 		scheduleLoginChecks();
+		showBuyInsOfAccountOnceKnown();
+	}
+
+	private void showBuyInsOfAccountOnceKnown()
+	{
+		long accountHash = client.getAccountHash();
+		buyInAccountPending = accountHash == -1;
+		if (!buyInAccountPending)
+		{
+			buyIns.loggedIn(accountHash);
+		}
 	}
 
 	private void scheduleLoginChecks()
@@ -470,6 +610,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		caJudgementPending = false;
 		pbJudgementPending = false;
 		collectionLogCapture.onLogin();
+		clogUnlockPairing.flush();
 		clogSettingCheckPending = true;
 		thresholdCheckPending = true;
 		setupWarningPending = true;
@@ -493,9 +634,13 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		if (event.getContainerId() == InventoryID.INV)
 		{
 			thresholdCheckPending = true;
-			contractTracker.onInventory(itemNames(event.getItemContainer()), client.getTickCount());
-			rewardContainerWatch.inventoryChanged(event.getItemContainer().getItems(), client.getTickCount())
-				.ifPresent(reward -> untrackedDrops.containerGave(new UntrackedLoot(reward.getContainer(), named(reward.getGained())), client.getTickCount()));
+			int tick = client.getTickCount();
+			contractTracker.onInventory(itemCounts(event.getItemContainer()), tick);
+			Optional.ofNullable(event.getItemContainer())
+				.map(inventory -> inventoryGains.gained(inventory.getItems()))
+				.ifPresent(gained -> gained.forEach(id -> clogUnlockPairing.onReceived(id, tick)));
+			rewardContainerWatch.inventoryChanged(event.getItemContainer().getItems(), tick)
+				.ifPresent(reward -> untrackedDrops.containerGave(new UntrackedLoot(reward.getContainer(), named(reward.getGained())), tick));
 		}
 	}
 
@@ -541,6 +686,50 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private String itemName(int itemId)
 	{
 		return itemManager.getItemComposition(itemManager.canonicalize(itemId)).getName();
+	}
+
+	@Subscribe
+	public void onPlayerSpawned(PlayerSpawned event)
+	{
+		if (clanInInstance.isInside())
+		{
+			seeInInstance(event.getPlayer());
+		}
+	}
+
+	// A player already standing in the instance when it loaded may never spawn again
+	private void seePlayersAlreadyInInstance()
+	{
+		for (Player player : client.getTopLevelWorldView().players())
+		{
+			seeInInstance(player);
+		}
+	}
+
+	private void seeInInstance(Player player)
+	{
+		if (!isOtherPlayer(player))
+		{
+			return;
+		}
+		RemoteConfig remoteConfig = remoteConfigService.current();
+		ClanSettings clan = client.getClanSettings();
+		if (cannotCheckClanOf(player, clan, remoteConfig))
+		{
+			clanInInstance.onUncheckedPlayer();
+			return;
+		}
+		clanInInstance.onOtherPlayer(!membershipChecker.membersAmong(clan, remoteConfig.getClanName(), List.of(player.getName())).isEmpty());
+	}
+
+	private boolean isOtherPlayer(Player player)
+	{
+		return player != null && player != client.getLocalPlayer();
+	}
+
+	private boolean cannotCheckClanOf(Player player, ClanSettings clan, RemoteConfig remoteConfig)
+	{
+		return remoteConfig == null || player.getName() == null || !membershipChecker.isClan(clan, remoteConfig.getClanName());
 	}
 
 	@Subscribe
@@ -606,11 +795,124 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onChatMessage(ChatMessage event)
 	{
+		if (isTradeAcceptedLine(event))
+		{
+			tradeWatcher.tradeAccepted(client.getTickCount()).ifPresent(this::askAboutBuyIn);
+			return;
+		}
 		if (event.getType() != ChatMessageType.GAMEMESSAGE && event.getType() != ChatMessageType.SPAM)
 		{
 			return;
 		}
 		processMessage(event.getMessage());
+	}
+
+	private BuyInPosting buyInPosting()
+	{
+		return new BuyInPosting()
+		{
+			@Override
+			public Optional<BotTarget> target()
+			{
+				return Optional.ofNullable(SlayClanPlugin.this.target());
+			}
+
+			@Override
+			public String whyNothingIsPosted()
+			{
+				return remoteConfigService.current() == null ? "clan config not loaded" : String.join(", ", postingBlockers());
+			}
+
+			@Override
+			public long buyInMinimum()
+			{
+				RemoteConfig remoteConfig = remoteConfigService.current();
+				return remoteConfig == null ? 0 : remoteConfig.getBuyIns().getMinimum();
+			}
+
+			@Override
+			public CompletableFuture<BotReply> send(BotTarget target, PostPayload payload)
+			{
+				return botClient.send(target, payload, null).whenComplete((reply, error) -> tellIfAnswered(reply));
+			}
+		};
+	}
+
+	private void tellIfAnswered(BotReply reply)
+	{
+		if (reply != null)
+		{
+			tell(reply);
+		}
+	}
+
+	private void readTradeConfirmScreen()
+	{
+		if (!clanLogsBuyIns())
+		{
+			return;
+		}
+		Widget opponent = client.getWidget(InterfaceID.Tradeconfirm.TRADEOPPONENT);
+		if (!isConfirmScreenShown(opponent))
+		{
+			return;
+		}
+		long netGp = TradeWatcher.netGp(tradeOffer(InventoryID.TRADEOFFER | OTHER_PLAYERS_SIDE), tradeOffer(InventoryID.TRADEOFFER));
+		tradeWatcher.confirmScreenShown(opponent.getText(), netGp, client.getTickCount());
+	}
+
+	private boolean clanLogsBuyIns()
+	{
+		RemoteConfig remoteConfig = remoteConfigService.current();
+		return remoteConfig != null && remoteConfig.getBuyIns().isOn();
+	}
+
+	private List<Item> tradeOffer(int tradeOfferId)
+	{
+		ItemContainer offer = client.getItemContainer(tradeOfferId);
+		return offer == null ? List.of() : Arrays.asList(offer.getItems());
+	}
+
+	private void askAboutBuyIn(CompletedTrade trade)
+	{
+		RemoteConfig remoteConfig = remoteConfigService.current();
+		BotTarget target = target();
+		if (!canAskAboutBuyIns(target, remoteConfig))
+		{
+			return;
+		}
+		BuyInSettings settings = remoteConfig.getBuyIns();
+		TradeRanks ranks = ClanTitles.of(client.getClanSettings(), account(), trade.getPartner());
+		if (!BuyInCheck.isTradeWithClanMember(ranks))
+		{
+			return;
+		}
+		BuyInTrade made = new BuyInTrade(trade, BuyInCheck.partnerHoldsBuyIns(settings, ranks), playingAccount());
+		if (BuyInCheck.asks(settings, ranks, trade))
+		{
+			buyIns.tradeCompleted(made);
+		}
+		else
+		{
+			clanCashQuestions.tradedOutsideAnyEvent(made);
+		}
+	}
+
+	// A player can type the same words in chat, so only the game's own trade and game lines count
+	private static boolean isTradeAcceptedLine(ChatMessage event)
+	{
+		boolean fromTheGame = event.getType() == ChatMessageType.TRADE || event.getType() == ChatMessageType.GAMEMESSAGE;
+		return fromTheGame && TradeWatcher.isAcceptedLine(event.getMessage());
+	}
+
+	private static boolean isConfirmScreenShown(Widget opponent)
+	{
+		return opponent != null && !opponent.isHidden();
+	}
+
+	private boolean canAskAboutBuyIns(BotTarget target, RemoteConfig remoteConfig)
+	{
+		return target != null && membershipChecker.isClan(client.getClanSettings(), remoteConfig.getClanName());
 	}
 
 	private void processMessage(String message)
@@ -636,23 +938,20 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			handleDelve(delveLevel.getAsInt());
 			recognized = true;
 		}
-		if (Text.removeTags(message).startsWith(DEATH_MESSAGE))
-		{
-			contractTracker.onDeath();
-		}
+		boolean contractFulfilled = handleContractLines(message);
 		int killCount = killCountDetector.count(message).orElse(0);
 		Optional<String> killTrigger = killCountDetector.detect(message).filter(this::notSwitchedOff);
 		killTrigger.ifPresent(trigger ->
 		{
 			queueCompletion(trigger, killCount);
-			contractTracker.onKill(trigger, tick).ifPresent(this::handlePersonalTrigger);
+			contractTracker.onKill(trigger, tick).filter(this::notSwitchedOff).ifPresent(this::handlePersonalTrigger);
 		});
 		Optional<String> raidTrigger = raidCompletionDetector.detect(message).filter(this::notSwitchedOff);
 		raidTrigger.ifPresent(trigger -> queueCompletion(trigger, killCount));
 		raidTrigger.filter(this::knowsCoxTeamSize).ifPresent(trigger -> coxTeamSizeUntilLeft = lastRaidTeamSize);
 		Optional<String> clogItem = collectionLogDetector.detect(message);
 		clogItem.ifPresent(this::handleCollectionLog);
-		clogItem.ifPresent(this::reportCollectionLogItem);
+		clogItem.ifPresent(item -> clogUnlockPairing.onUnlock(item, tick, clogLineArrival()));
 		clogItem.ifPresent(item -> awaitLootTrackerFor(item, tick));
 		personalBestDetector.detect(message).ifPresent(best -> recentPersonalBests.add(new TickedPersonalBest(best, tick)));
 		Optional<CombatAchievement> achievement = combatAchievementDetector.detect(message);
@@ -665,12 +964,26 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		Optional<String> personalTrigger = achievement.isPresent() ? Optional.empty() : duplicatePetDetector.detect(message);
 		personalTrigger.ifPresent(this::handlePersonalTrigger);
 
-		recognized = recognized || killTrigger.isPresent() || raidTrigger.isPresent()
+		recognized = recognized || contractFulfilled || killTrigger.isPresent() || raidTrigger.isPresent()
 			|| clogItem.isPresent() || achievement.isPresent() || personalTrigger.isPresent();
 		if (!recognized && looksTaskRelated(message))
 		{
 			log.debug("Unrecognized game message that may belong to a clan task: {}", Text.removeTags(message));
 		}
+	}
+
+	private boolean handleContractLines(String message)
+	{
+		if (Text.removeTags(message).startsWith(DEATH_MESSAGE))
+		{
+			contractTracker.onDeath();
+		}
+		Optional<String> fulfilledContract = contractFulfilledDetector.detect(message);
+		fulfilledContract
+			.flatMap(contractTracker::onFulfilled)
+			.filter(this::notSwitchedOff)
+			.ifPresent(this::handlePersonalTrigger);
+		return fulfilledContract.isPresent();
 	}
 
 	private boolean notSwitchedOff(String trigger)
@@ -704,6 +1017,15 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		if (clanInInstance.onTick())
+		{
+			seePlayersAlreadyInInstance();
+		}
+		readTradeConfirmScreen();
+		if (buyInAccountPending)
+		{
+			showBuyInsOfAccountOnceKnown();
+		}
 		if (clogSettingCheckPending)
 		{
 			warnIfCollectionLogChatDisabled();
@@ -722,6 +1044,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 		int tick = client.getTickCount();
 		gameViewWatch.onTick(tick);
+		clogUnlockPairing.onTick(tick);
 		if (thresholdCheckDue(tick))
 		{
 			thresholdCheckPending = false;
@@ -832,13 +1155,6 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		String trigger;
 		int tick;
 		int killCount;
-	}
-
-	@Value
-	private static class LootMatch
-	{
-		TaskDefinition task;
-		String itemName;
 	}
 
 	@Value
@@ -1059,7 +1375,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	 */
 	private BotTarget target()
 	{
-		RemoteConfig remoteConfig = remoteConfigService.current();
+		return targetFor(remoteConfigService.current());
+	}
+
+	private BotTarget targetFor(RemoteConfig remoteConfig)
+	{
 		if (remoteConfig == null || !canPost())
 		{
 			return null;
@@ -1073,14 +1393,23 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		return new BotTarget(botUrl(), clanToken());
 	}
 
-	private void reportCollectionLogItem(String item)
+	private ClogLineArrival clogLineArrival()
 	{
-		BotTarget target = target();
+		return new ClogLineArrival(playingAccount(), Instant.now(), client.getVarpValue(VarPlayerID.COLLECTION_COUNT));
+	}
+
+	private void reportCollectionLogItem(ClogUnlock unlock, ClogLineArrival arrival)
+	{
+		reportCollectionLogItem(target(), unlock, arrival);
+	}
+
+	private void reportCollectionLogItem(BotTarget target, ClogUnlock unlock, ClogLineArrival arrival)
+	{
 		if (target == null)
 		{
 			return;
 		}
-		activityReporter.reportClog(target, playingAccount(), item, itemId(item), 1, client.getVarpValue(VarPlayerID.COLLECTION_COUNT));
+		activityReporter.reportClog(target, unlock, arrival);
 	}
 
 	private void reportCombatAchievement(CombatAchievement achievement)
@@ -1132,6 +1461,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		RemoteConfig remoteConfig = remoteConfigService.current();
 		if (personalBestsOff(remoteConfig, bests))
 		{
+			notSent.wrongWorldNewRecord(postingBlock(remoteConfig), bossName(trigger), bests);
 			return;
 		}
 		String boss = bossName(trigger);
@@ -1139,12 +1469,14 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		if (team.isEmpty())
 		{
 			log.debug("Personal best at {} not posted: the team cannot be told", boss);
+			notSent.newRecord(boss, bests, NotSentReason.TEAM_UNKNOWN);
 			return;
 		}
 		List<String> party = team.get();
 		if (!membershipChecker.allMembers(client.getClanSettings(), remoteConfig.getClanName(), party))
 		{
 			log.debug("Personal best at {} not posted: only clan teams count, party was {}", boss, party);
+			notSent.newRecord(boss, bests, NotSentReason.NOT_ALL_CLAN);
 			return;
 		}
 		int teamSize = teamSize(party);
@@ -1300,8 +1632,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onLootReceived(LootReceived event)
 	{
+		int tick = client.getTickCount();
+		event.getItems().forEach(item -> clogUnlockPairing.onReceived(item.getId(), tick));
 		untrackedDrops.lootTrackerReported(
-			event.getItems().stream().map(item -> itemName(item.getId())).collect(Collectors.toList()), client.getTickCount());
+			event.getItems().stream().map(item -> itemName(item.getId())).collect(Collectors.toList()), tick);
 		if (event.getType() == LootRecordType.PLAYER || PVP_LOOT_CHEST.equals(event.getName()))
 		{
 			log.debug("Ignoring PvP loot from {}", event.getName());
@@ -1332,20 +1666,21 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		if (!canPost() || remoteConfig == null || localPlayer == null)
 		{
 			log.debug("Ignoring {}: clan config loaded={}, local player={}", trigger, remoteConfig != null, localPlayer != null);
+			notSent.wrongWorldTasks(postingBlock(remoteConfig), () -> tasksMetByTheTeamInSight(remoteConfig, trigger, times, killCount));
 			return;
 		}
 
 		List<String> participants = participantReader.read(trigger);
 		if (partyOnlyPartlyRead(trigger, participants))
 		{
-			log.info("Not posted {}: team size {} but only {} found, cannot verify the clan check", trigger, gamesTeamSize(trigger), participants);
+			int gamesTeamSize = gamesTeamSize(trigger);
+			log.info("Not posted {}: team size {} but only {} found, cannot verify the clan check", trigger, gamesTeamSize, participants);
+			notSent.tasks(unpostedTasksMet(taskMatcher.match(remoteConfig, trigger, gamesTeamSize), times, gamesTeamSize, killCount),
+				NotSentReason.TEAM_UNKNOWN);
 			return;
 		}
-		int teamSize = knowsCoxTeamSize(trigger) ? lastRaidTeamSize : participants.size();
-		List<TaskDefinition> tasks = taskMatcher.match(remoteConfig, trigger, participants.size()).stream()
-			.filter(this::notYetPosted)
-			.filter(task -> timedTaskFilter.accepts(task, times, teamSize, killCount))
-			.collect(Collectors.toList());
+		int teamSize = taskTeamSize(trigger, participants);
+		List<TaskDefinition> tasks = unpostedTasksMet(taskMatcher.match(remoteConfig, trigger, participants.size()), times, teamSize, killCount);
 		if (tasks.isEmpty())
 		{
 			boolean anyCandidate = taskMatcher.byTrigger(remoteConfig, trigger).stream().anyMatch(this::notYetPosted);
@@ -1357,6 +1692,25 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 
 		postSoloAndClanOnly(remoteConfig, trigger, tasks, participants);
+	}
+
+	private List<TaskDefinition> tasksMetByTheTeamInSight(RemoteConfig remoteConfig, String trigger, List<TimedLine> times, int killCount)
+	{
+		List<String> participants = participantReader.read(trigger);
+		return unpostedTasksMet(taskMatcher.match(remoteConfig, trigger, participants.size()), times, taskTeamSize(trigger, participants), killCount);
+	}
+
+	private int taskTeamSize(String trigger, List<String> participants)
+	{
+		return knowsCoxTeamSize(trigger) ? lastRaidTeamSize : participants.size();
+	}
+
+	private List<TaskDefinition> unpostedTasksMet(List<TaskDefinition> matched, List<TimedLine> times, int teamSize, int killCount)
+	{
+		return matched.stream()
+			.filter(this::notYetPosted)
+			.filter(task -> timedTaskFilter.accepts(task, times, teamSize, killCount))
+			.collect(Collectors.toList());
 	}
 
 	private void postSoloAndClanOnly(RemoteConfig remoteConfig, String trigger, List<TaskDefinition> tasks, List<String> participants)
@@ -1385,6 +1739,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		else
 		{
 			log.info("Not posted {}: outsider among {}", trigger, participants);
+			notSent.tasks(clanOnlyTasks, NotSentReason.NOT_ALL_CLAN);
 		}
 	}
 
@@ -1468,14 +1823,21 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private Set<String> itemNames(ItemContainer container)
 	{
+		return itemCounts(container).keySet();
+	}
+
+	private Map<String, Integer> itemCounts(ItemContainer container)
+	{
 		if (container == null)
 		{
-			return Set.of();
+			return Map.of();
 		}
 		return Arrays.stream(container.getItems())
 			.filter(item -> item.getId() > 0)
-			.map(item -> itemManager.getItemComposition(item.getId()).getName())
-			.collect(Collectors.toSet());
+			.collect(Collectors.toMap(
+				item -> itemManager.getItemComposition(item.getId()).getName(),
+				item -> Math.max(1, item.getQuantity()),
+				Integer::sum));
 	}
 
 	private void handleDelve(int level)
@@ -1636,6 +1998,12 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		progressStore.clearCompleted(taskId);
 	}
 
+	@Override
+	public void postRecorded()
+	{
+		sidePanel.postRecorded();
+	}
+
 	private void warnIfCollectionLogChatDisabled()
 	{
 		RemoteConfig remoteConfig = remoteConfigService.current();
@@ -1661,42 +2029,31 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			return;
 		}
 
-		List<TaskDefinition> dropTasks = taskMatcher.byTrigger(remoteConfig, Triggers.DROP);
-		List<TaskDefinition> lootTasks = taskMatcher.byTrigger(remoteConfig, Triggers.LOOT).stream()
-			.filter(this::notYetPosted)
-			.collect(Collectors.toList());
-		if (dropTasks.isEmpty())
+		if (!lootRouter.hasDropTask(remoteConfig))
 		{
-			logNoDropTaskOnce();
+			logNoDropTaskOnce(remoteConfig);
 		}
-		if (noTaskJudgesLoot(dropTasks, lootTasks))
+		if (!lootRouter.judgesLoot(remoteConfig))
 		{
 			log.debug("Ignoring loot from {}: no loot task", source);
 			return;
 		}
 
 		List<PricedItem> pricedItems = items.stream().map(this::price).collect(Collectors.toList());
-		List<DropJudgement> judgements = dropTasks.stream()
-			.map(task -> dropEvaluator.evaluate(pricedItems, task))
-			.collect(Collectors.toList());
-		List<ValuableDrop> drops = judgements.stream()
-			.flatMap(judgement -> judgement.getDrops().stream())
-			.collect(Collectors.toList());
-		Set<String> postedItems = drops.stream().map(ValuableDrop::getItemName).collect(Collectors.toSet());
-		judgements.stream()
-			.flatMap(judgement -> judgement.getSkipped().stream())
-			.filter(skipped -> !postedItems.contains(skipped.getItemName()))
-			.distinct()
-			.forEach(this::logValuableDropNotPosted);
-		Optional<String> clanPostingBlocker = clanPostingBlocker(remoteConfig);
-		if (clanPostingBlocker.isPresent())
+		LootRouting routing = lootRouter.route(remoteConfig, source, pricedItems, this::notYetPosted);
+		List<ValuableDrop> drops = routing.getDrops();
+		routing.getLeftOut().forEach(skipped -> logValuableDropNotPosted(skipped.getItemName(), skipped.getValue(), skipped.logReason()));
+		List<LootMatch> lootMatches = routing.getLootMatches();
+		PostingCheck posting = postingCheck(remoteConfig);
+		notSent.skippedDrops(posting.getBlock(), routing.leftOutAsNotSent());
+		if (posting.getClanBlocker().isPresent())
 		{
-			logBlockedDropOncePerLogin(drops, clanPostingBlocker.get());
-			log.debug("Ignoring loot from {}: {}", source, clanPostingBlocker.get());
+			logBlockedDropOncePerLogin(drops, posting.getClanBlocker().get());
+			log.debug("Ignoring loot from {}: {}", source, posting.getClanBlocker().get());
+			notSent.wrongWorldLoot(posting.getBlock(), routing.dropItems(), routing.lootTasksAsNotSent());
 			return;
 		}
 
-		List<LootMatch> lootMatches = lootMatches(lootTasks, source, pricedItems);
 		Optional<ClanTeam> team = teamToRead(drops, lootMatches, source) ? clanTeamAt(source, remoteConfig) : Optional.empty();
 		Instant completedAt = Instant.now();
 		String account = account();
@@ -1704,7 +2061,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		for (ValuableDrop drop : drops)
 		{
 			posts.add(team
-				.map(clanTeam -> messageFormatter.buildDrop(account, drop, source, clanTeam, completedAt))
+				.map(clanTeam -> messageFormatter.buildDrop(account, drop, new DropOrigin(source, clanTeam,
+					clanInInstance.withoutClanMembers(account, clanTeam.getClanMembers())), completedAt))
 				.orElseGet(() -> messageFormatter.buildDrop(account, drop, source, completedAt)));
 		}
 		for (LootMatch match : lootMatches)
@@ -1713,6 +2071,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			if (lacksTheClanTeamItNeeds(task, team))
 			{
 				log.debug("Not posted {} from {}: only an all-clan team counts, and this team was not one or could not be read", task.getName(), source);
+				notSent.lootTaskWithoutClanTeam(task.getName(), team.isPresent());
 				continue;
 			}
 			posts.add(messageFormatter.buildItemTask(account, task, match.getItemName(), source, clanPartyFor(task, team), completedAt));
@@ -1727,57 +2086,30 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 	}
 
-	private static boolean noTaskJudgesLoot(List<TaskDefinition> dropTasks, List<TaskDefinition> lootTasks)
-	{
-		return dropTasks.isEmpty() && lootTasks.isEmpty();
-	}
-
 	// The blocker is the same for every drop until the settings change, so one example per login is enough
 	private void logBlockedDropOncePerLogin(List<ValuableDrop> drops, String blocker)
 	{
 		drops.stream().findFirst().filter(drop -> !blockedDropLogged).ifPresent(drop ->
 		{
 			blockedDropLogged = true;
-			logValuableDropNotPosted(new SkippedDrop(drop.getItemName(), drop.getValue(), blocker));
+			logValuableDropNotPosted(drop.getItemName(), drop.getValue(), blocker);
 		});
 	}
 
 	// At INFO so the reason reaches the member's client.log; only items at or above minValue get here
-	private void logValuableDropNotPosted(SkippedDrop skipped)
+	private void logValuableDropNotPosted(String itemName, long value, String reason)
 	{
-		log.info("Valuable drop {} ({} gp) not posted: {}", skipped.getItemName(),
-			String.format(Locale.ROOT, "%,d", skipped.getValue()), skipped.getReason());
+		log.info("Valuable drop {} ({} gp) not posted: {}", itemName, String.format(Locale.ROOT, "%,d", value), reason);
 	}
 
-	private void logNoDropTaskOnce()
+	private void logNoDropTaskOnce(RemoteConfig remoteConfig)
 	{
 		if (!noDropTaskLogged)
 		{
 			noDropTaskLogged = true;
-			log.info("No DROP task in the clan config, so valuable drops are not posted");
+			log.info("No DROP task in the clan config, so {}",
+				remoteConfig.getPieceDrops().isEmpty() ? "valuable drops are not posted" : "only piece drops are posted");
 		}
-	}
-
-	// A one-time task is completed by its first matching item, a repeatable task by every one
-	private List<LootMatch> lootMatches(List<TaskDefinition> lootTasks, String source, List<PricedItem> pricedItems)
-	{
-		List<LootMatch> matches = new ArrayList<>();
-		for (TaskDefinition task : lootTasks)
-		{
-			for (PricedItem item : pricedItems)
-			{
-				if (!lootTaskEvaluator.matches(task, source, item.getName()))
-				{
-					continue;
-				}
-				matches.add(new LootMatch(task, item.getName()));
-				if (task.isOnce())
-				{
-					break;
-				}
-			}
-		}
-		return matches;
 	}
 
 	// The collection log line says nothing about where the item came from, so whoever stands nearby is no team
@@ -1822,9 +2154,15 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		int itemId = itemManager.canonicalize(item.getId());
 		return new PricedItem(
 			itemManager.getItemComposition(itemId).getName(),
-			item.getQuantity(),
+			Math.max(1, item.getQuantity()),
 			geGuidePrice(itemId),
 			dropped.isStackable());
+	}
+
+	private long gePriceOfItemNamed(String name)
+	{
+		OptionalInt id = finishedItems.idOf(name);
+		return id.isPresent() ? geGuidePrice(id.getAsInt()) : 0;
 	}
 
 	// Matches the in-game drop broadcast, whatever price source the member set in RuneLite
@@ -1876,7 +2214,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		try
 		{
 			activityReporter.retry(this::botTarget, pendingPostStore.load(accountHash, Instant.now()))
-				.whenComplete((ignored, error) -> retryInProgress.set(false));
+				.whenComplete((ignored, error) ->
+				{
+					retryInProgress.set(false);
+					retryRoundsFinished.incrementAndGet();
+				});
 		}
 		catch (RuntimeException e)
 		{
@@ -1892,11 +2234,35 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 
 	private Optional<String> clanPostingBlocker(RemoteConfig remoteConfig)
 	{
-		List<String> blockers = postingBlockers();
+		return clanPostingBlocker(postingBlockers(), clanSideBlocker(remoteConfig));
+	}
+
+	private Optional<String> clanPostingBlocker(List<String> blockers, Optional<String> clanSideBlocker)
+	{
 		if (!canPost(blockers))
 		{
 			return Optional.of("posting blocked (" + String.join(", ", blockers) + ")");
 		}
+		return clanSideBlocker;
+	}
+
+	private PostingCheck postingCheck(RemoteConfig remoteConfig)
+	{
+		List<String> blockers = postingBlockers();
+		Optional<String> clanSideBlocker = clanSideBlocker(remoteConfig);
+		return new PostingCheck(clanPostingBlocker(blockers, clanSideBlocker), PostingBlock.of(blockers, clanSideBlocker.isPresent()));
+	}
+
+	@Value
+	private static class PostingCheck
+	{
+		/** Why nothing can be posted for the clan right now, as the log names it. */
+		Optional<String> clanBlocker;
+		PostingBlock block;
+	}
+
+	private Optional<String> clanSideBlocker(RemoteConfig remoteConfig)
+	{
 		if (remoteConfig == null)
 		{
 			return Optional.of("clan config not loaded");
@@ -1910,6 +2276,11 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			return Optional.of("not in the configured clan " + remoteConfig.getClanName());
 		}
 		return Optional.empty();
+	}
+
+	private PostingBlock postingBlock(RemoteConfig remoteConfig)
+	{
+		return PostingBlock.of(postingBlockers(), clanSideBlocker(remoteConfig).isPresent());
 	}
 
 	/**
@@ -1957,7 +2328,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		if (!onMainGameWorld())
 		{
-			blockers.add("not on a main game world");
+			blockers.add(PostingBlock.NOT_ON_A_MAIN_GAME_WORLD);
 		}
 		return blockers;
 	}
@@ -2030,7 +2401,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		if (!onMainGameWorld())
 		{
-			warnInChat("Slay Clan: nothing is posted on this world type. Deadman, Leagues, speedrun, tournament and beta worlds do not count. Posts waiting for a retry are sent when you are back on a normal world.");
+			warnInChat("Slay Clan: posts are paused on this world type and sent when you are back on a normal world.");
 		}
 		int dropped = pendingPostStore.takeDroppedCount();
 		if (dropped > 0)
@@ -2051,8 +2422,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			return;
 		}
-		boolean needsLootTracker = !taskMatcher.byTrigger(remoteConfig, Triggers.LOOT).isEmpty()
-			|| !taskMatcher.byTrigger(remoteConfig, Triggers.DROP).isEmpty();
+		boolean needsLootTracker = lootRouter.judgesLoot(remoteConfig);
 		boolean lootTrackerEnabled = pluginManager.getPlugins().stream()
 			.anyMatch(plugin -> plugin instanceof LootTrackerPlugin && pluginManager.isPluginEnabled(plugin));
 		if (needsLootTracker && !lootTrackerEnabled)
@@ -2061,9 +2431,41 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 	}
 
+	private void unansweredTradesChanged(WaitingTrades trades)
+	{
+		waitingTradeCount = trades.getTrades().size();
+		sidePanel.unansweredTradesChanged(trades, buyIns::ask);
+	}
+
+	private void remindOfWaitingTrades()
+	{
+		clientThread.invoke(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				sayIfTradesWaitUnseen();
+			}
+		});
+	}
+
+	// Only the side panel can answer a waiting trade, so with the panel hidden the chat is the only place it shows
+	private void sayIfTradesWaitUnseen()
+	{
+		int waiting = waitingTradeCount;
+		if (tradesWaitUnseen(waiting))
+		{
+			warnInChat("Slay Clan: " + waiting + " trade(s) wait for a buy-in or payout answer. Turn on Show side panel in the plugin settings to answer them.");
+		}
+	}
+
+	private boolean tradesWaitUnseen(int waiting)
+	{
+		return waiting > 0 && !config.showSidePanel();
+	}
+
 	private void warnInChat(String message)
 	{
-		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", ColorUtil.wrapWithColorTag(message, Color.RED), null);
+		GameChat.warn(client, message);
 	}
 
 	// The bot answers on an HTTP thread, and the chat is only written from the client thread
@@ -2074,7 +2476,20 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			return;
 		}
-		clientThread.invoke(() -> warnInChat("Slay Clan: " + reply.getMessage()));
+		clientThread.invoke(() -> sayReply(reply));
+	}
+
+	private void sayReply(BotReply reply)
+	{
+		String line = "Slay Clan: " + reply.getMessage();
+		if (reply.isCalm())
+		{
+			GameChat.say(client, line);
+		}
+		else
+		{
+			warnInChat(line);
+		}
 	}
 
 	private boolean blockerAlreadySaid(BotReply reply)
