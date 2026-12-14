@@ -22,11 +22,14 @@ Points go to your main when you play on an alt. Tasks and points are managed by 
 - **One-time tasks** (Social, PvM, Speed-chaser, Clogging) the first time you complete them.
 - **Repeatable tasks** every time.
 - **Group tasks** only when everyone in the party is in the clan. Each player with the plugin posts their own, and the post names the clan members in the team.
-- **Valuable drops** with the item and its value, and from a raid or an instanced boss also the clan members in the team and whether the whole team was in the clan. The bot asks you in its approval channel who you split with, or press On my own. Only you can answer. A drop from an instance where the plugin saw no other clan member since you entered it, such as a solo raid or instanced boss, goes straight to review as on your own, and nobody asks you.
+- **Valuable drops** with the item and its value, and from a raid or an instanced boss also the clan members in the team and whether the whole team was in the clan. The bot asks you in its approval channel who you split with, or press On my own. Only you can answer. The question is an Answer in Discord item, see [Answer in Discord](#answer-in-discord). A drop from an instance where the plugin saw no other clan member since you entered it, such as a solo raid or instanced boss, goes straight to review as on your own, and nobody asks you.
 - **Personal bests** with a screenshot, plus your fastest kill per team size, since the game keeps one personal best per boss. The plugin does not post a time the game only remembers from before. The bot decides what makes the board. When the clan starts a PB season, the fastest-kill memory starts over with it.
+- **Drops the Loot Tracker does not report**, such as the Grand Hallowed Coffin at the Hallowed Sepulchre. The clan lists those sources, and a new collection log item the Loot Tracker never reported is posted as a drop too. Untradeable pieces are priced from the finished item.
 - **Activity**: new collection log items and combat achievements, your overall progress and your stored personal bests, including your Tombs of Amascut total records, for the members hub. These give no points on their own.
 
-PvP loot and loot keys never count. Nothing is posted on Deadman, Leagues, speedrun, tournament or beta worlds.
+Drops are valued at the Grand Exchange guide price, like the in-game broadcast. Stackable items do not count, with one exception the clan can switch on: a single stackable item worth at least the drop minimum, such as a Venator shard, counts when exactly one dropped. A pile never counts. Loot from sources the clan lists as never counting, such as the tarnished items from the Maggot King, is never posted. PvP loot and loot keys never count.
+
+Posts are only sent from main game worlds. Nothing is posted on Deadman, Leagues, Fresh Start, speedrun, tournament or beta worlds. Posts that wait for a retry go out when you are back on a normal world. A drop or post the plugin skipped on purpose shows under Not sent in the side panel with the reason, so you can see why it never reached Discord.
 
 ![A clan task awaiting review in the clan Discord](docs/images/review-post.png)
 
@@ -34,15 +37,70 @@ Each post goes straight to the clan's bot with your token, in-game name, the tas
 
 ## The side panel
 
-The Slay Clan button in the RuneLite sidebar opens a panel with your rank and points, the next rank, every clan task with what you have done, the running clan events and your posts that are still waiting. While the panel is open and you are logged in, the plugin asks the clan's bot for your numbers with your token, at most once a minute. It needs the same settings as posting and sends nothing but the token. Once you have the points for the next rank, **Ask staff for a rank up** sends your rank-up request to staff through the clan's bot, with your token, only when you press it. Turn it off with **Show side panel**.
+The Slay Clan button in the RuneLite sidebar opens a panel with your numbers from the clan's bot. It has the tabs Me, Tasks and Events, and Staff for clan staff. While the panel is open and you are logged in, the plugin asks the bot for your numbers with your token, at most once a minute. The header counts down to the next update. It needs the same settings as posting and sends nothing but the token. Turn the panel off with **Show side panel**.
+
+### Me
+
+![The Me tab with rank, points and the boxes below](docs/images/panel-me.png)
+
+The Me tab shows, from the top:
+
+- Your rank, your clan points and your place in the clan by points. **Show clan ranking** hides the place for you only.
+- Your accounts, with the main and your alts.
+- The next rank with a bar for the points you still need, and a note when the rank asks for more, such as EHB or EHP.
+- Your posts: what waits for your answer in Discord first, then what waits for staff, then what the plugin still has to send.
+- Recent decisions: the last posts staff approved or rejected, with the points each gave.
+- Not sent: the last drops and posts the plugin skipped on purpose, each with a short reason such as a stackable drop or a non-clan player in the team.
+- Closest to done: the one-time tasks with a goal you are furthest along on, such as skill xp or collection log slots, each with a progress bar.
+- Biggest drop of the last 30 days, with where it came from and your share when it was split.
+- Points by category.
+
+### Rank up
+
+![The Ready to rank up box with the Ask staff for a rank up button](docs/images/panel-rank-up.png)
+
+When you have the points for the next rank and meet any extra requirement, the bar turns green and a Ready to rank up box appears. Press **Ask staff for a rank up** to send the request to staff through the clan's bot. It is only sent when you press the button. The box then says the request is waiting for staff, and says so if staff rejected it. If the rank asks for EHB or EHP you do not have yet, the box stays away and the panel shows what is missing.
+
+### Answer in Discord
+
+![Your posts with a drop that needs your answer](docs/images/panel-answer-in-discord.png)
+
+Some posts need an answer from you in Discord, such as the form that asks who you split a drop with. Those posts show first under Your posts with a red needs you label. Click one to open it in your browser.
+
+### Tasks
+
+![The Tasks tab with a tier open](docs/images/panel-tasks.png)
+
+The Tasks tab lists every clan task by tier, with what you have done, the points each gives and a progress bar for tasks with a goal. Hover a task name to see it whole. **Hide done tasks** on the tab hides the ones you finished, and the plugin remembers your choice.
+
+### Events
+
+![The Events tab with a running boss of the week and a team event](docs/images/panel-events.png)
+
+The Events tab shows the running clan events, with the top three, your own place, the time left and a link to Wise Old Man. A card says No active while no event of that kind runs. An event that gives a drop bonus says so.
+
+### Staff
+
+![The Staff tab for clan staff](docs/images/panel-staff.png)
+
+Staff see a fourth tab. It shows the buy-ins and payouts you hold or still have to pay, the clan cash each staff member holds, the buy-in and payout lists and the posts that wait for staff. A yellow dot on the tab and on a box means something waits for you. After a gp trade with another clan member, staff are also asked whether the gp was clan cash, unless both accounts are your own.
 
 ## Event buy-ins
 
 Only for clan ranks the clan has listed as collecting event buy-ins, and only if the clan uses this. When you accept a trade in which another clan member gave you gp, the plugin asks the clan's bot, with your token, which events take buy-ins right now. If there are any, a small window asks whether the trade was a buy-in. Nothing about the trade is sent unless you pick an event. Then the bot gets your in-game name, the name of the clan member you traded with, the gp you received, the event and the time of the trade, with no screenshot. Other items in the trade are never read, and coins or platinum you gave back as change are taken off the gp you received. Answering No sends nothing and forgets the trade.
 
+![A trade question in the side panel](docs/images/panel-trade-answer.png)
+
 Payouts work the same way in the other direction. When you accept a trade in which you gave gp to another clan member, whatever the amount, the plugin asks the bot which events have a payout list that staff approved. Only if there are any, a small window asks whether the trade was a payout. Nothing is sent unless you pick an event. Then the bot gets your in-game name, the name of the clan member you paid, the gp you gave, the event and the time of the trade, with no screenshot.
 
-A question you close stays in a box at the top of the side panel until you answer it, for at most 14 days. So does a trade made while the clan bot cannot be reached. With **Show side panel** off, the game chat tells you how many trades wait. Until then the plugin keeps the trade partner's name, the gp, your in-game name and the time in its settings in your RuneLite profile, which RuneLite syncs to your RuneLite account like every other plugin setting. It is removed as soon as the bot has the buy-in or you answer No. Like every post, a buy-in is only sent while **Enable posting** is on and you are on a main game world, to the bot address and with the token set at that moment. If it cannot be sent, the bot refuses it, or the bot cannot be reached to say which events are open, the trade stays in the box with the reason.
+A question you close stays in a box at the top of the side panel, whichever tab is open, until you answer it, for at most 14 days. So does a trade made while the clan bot cannot be reached. With **Show side panel** off, the game chat tells you how many trades wait. Until then the plugin keeps the trade partner's name, the gp, your in-game name and the time in its settings in your RuneLite profile, which RuneLite syncs to your RuneLite account like every other plugin setting. It is removed as soon as the bot has the buy-in or you answer No. Like every post, a buy-in is only sent while **Enable posting** is on and you are on a main game world, to the bot address and with the token set at that moment. If it cannot be sent, the bot refuses it, or the bot cannot be reached to say which events are open, the trade stays in the box with the reason.
+
+## Chat colours
+
+The plugin tells you in the game chat what happened to a post.
+
+- The normal chat colour means the bot recorded the post or waits for your answer in Discord.
+- Red means the post was not sent or something is wrong, such as a refusal, a missing screenshot, a token the bot does not accept or a bot that cannot be reached. The line says what to fix.
 
 ## What the plugin cannot see
 

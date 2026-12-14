@@ -8,6 +8,18 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 
 ### Added
 
+- A Slay Clan side panel in the RuneLite sidebar with your rank, points, the next rank, clan tasks, events and your posts, with a setting to turn it off (#24)
+- The Me tab shows Your posts, Recent decisions, Not sent, Closest to done, Biggest drop of the last 30 days and your place in the clan, with a setting to hide the place (#37, #38, #39, #40, #41, #42, #46, #56)
+- Ask staff for a rank up from the side panel once you have the points, with the EHB or EHP you have shown under the requirement (#45, #50, #54, #57, #63)
+- Drops you must answer in Discord, such as who you split with, show first under Your posts with a link to the post (#37)
+- The Events tab shows running events with the top three, your place and the time left, and a card says when no event of a kind runs (#53)
+- A question after a gp trade asks whether it was an event buy-in, or a payout when you gave gp, for clan ranks the clan lists, and a trade you do not answer waits in a box in the side panel (#47, #49)
+- Staff get a Staff tab with their buy-ins, clan cash, buy-in and payout lists and waiting posts, and a question whether a gp trade was clan cash (#58, #59, #60, #61, #62, #64)
+- A setting for which personal best answers show in the chat, with too slow ones hidden by default (#21, #48)
+- Drops from sources the Loot Tracker never reports, such as the Grand Hallowed Coffin, are posted from new collection log items and from reward containers the clan lists (#22)
+- A single stackable drop worth the minimum counts when the clan switches it on (#43)
+- Yama contracts are posted from the game's fulfilled message (#26)
+- A drop from an instance where you saw no other clan member is sent as on your own without a question (#44)
 - Private messages are hidden in posted screenshots when Split friends private chat is on in the game settings, with a setting to turn it off
 - Player chat is hidden in the screenshot frame and a collapsed chatbox is opened for it, then your chat is restored (two new options, on by default) (#12)
 - Posts one-time tasks you did before installing the plugin when the game remembers the work, such as combat achievements and raid and boss personal bests (#11)
@@ -17,6 +29,12 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 
 ### Changed
 
+- Task descriptions, order and the clan ranks come from the clan config (#23)
+- Untradeable pieces are priced from the finished item (#25)
+- A new collection log item takes its id from the item received with it (#27)
+- Loot from sources the clan config lists, such as tarnished items, is never posted (#51)
+- Screenshot uploads to the clan bot get a minute before they time out (#20)
+- Recorded answers from the bot show in the normal chat colour and problems in red (#65)
 - Threshold tasks such as equip, hold, XP and collection log count post on the first check after login (#11)
 - The collection log is captured slot for slot, so items that share a name such as Graceful pieces, Ancient pages and Chompy hats are counted separately (#13)
 - Each collection log snapshot says whether it matches the game's own count, and an incomplete capture is tried again at the next openings (#13)
@@ -31,6 +49,7 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 
 ### Fixed
 
+- Gauntlet personal bests no longer come out black, since the plugin waits for the area to load before the screenshot (#52)
 - A post the bot refused is no longer treated as delivered, so refused snapshots are sent again and a refused one-time task can post again, for example when a new member is not yet in the clan sheet (#10)
 - Tombs of Amascut clan only tasks post nothing when fewer team members can be read than the game's party slots hold (#12)
 - Tasks judged at login wait until the welcome screen is closed so the screenshot shows you in the game (#12)
