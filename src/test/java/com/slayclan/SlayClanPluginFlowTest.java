@@ -3595,7 +3595,7 @@ public class SlayClanPluginFlowTest
 	public void theClanCashQuestionGoesByTheClanCashTheSidePanelsLastAnswerSaysTheMemberHolds()
 	{
 		ArgumentCaptor<LongSupplier> held = ArgumentCaptor.forClass(LongSupplier.class);
-		verify(clanCashQuestions).start(any(), held.capture(), any());
+		verify(clanCashQuestions).start(any(), held.capture(), any(), any());
 		when(sidePanel.clanCashHeld()).thenReturn(240_000_000L);
 
 		assertEquals(240_000_000L, held.getValue().getAsLong());
@@ -3615,7 +3615,7 @@ public class SlayClanPluginFlowTest
 	public void aClanCashAnswerThatNeverReachedTheBotIsWarnedAboutInTheGameChat()
 	{
 		ArgumentCaptor<Consumer<String>> warn = ArgumentCaptor.forClass(Consumer.class);
-		verify(clanCashQuestions).start(any(), any(), warn.capture());
+		verify(clanCashQuestions).start(any(), any(), any(), warn.capture());
 
 		warn.getValue().accept("Slay Clan: The clan cash answer did not reach the clan bot.");
 

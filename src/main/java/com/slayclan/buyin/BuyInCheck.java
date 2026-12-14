@@ -1,5 +1,7 @@
 package com.slayclan.buyin;
 
+import java.util.function.Predicate;
+
 public final class BuyInCheck
 {
 	private BuyInCheck()
@@ -12,9 +14,15 @@ public final class BuyInCheck
 	}
 
 	/** Clan cash only ever leaves the member who holds it, so gp received is not asked about, and neither is a trade without gp. */
-	public static boolean asksAboutClanCash(CompletedTrade trade, long clanCashHeld)
+	public static boolean asksAboutClanCash(CompletedTrade trade, long clanCashHeld, Predicate<String> isOwnAccount)
 	{
-		return clanCashHeld > 0 && gaveGpAway(trade);
+		return clanCashHeld > 0 && gaveGpToAnotherPlayer(trade, isOwnAccount);
+	}
+
+	/** The bot refuses clan cash traded to the member's own account, so that is never asked about. */
+	private static boolean gaveGpToAnotherPlayer(CompletedTrade trade, Predicate<String> isOwnAccount)
+	{
+		return gaveGpAway(trade) && !isOwnAccount.test(trade.getPartner());
 	}
 
 	private static boolean gaveGpAway(CompletedTrade trade)

@@ -353,7 +353,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		buyIns.start(buyInPosting(), this::unansweredTradesChanged, this::remindOfWaitingTrades);
 		buyIns.whenNoEventFits(clanCashQuestions::tradedOutsideAnyEvent);
 		buyIns.knowsClanCashHeld(sidePanel::clanCashHeld);
-		clanCashQuestions.start(buyInPosting(), sidePanel::clanCashHeld, message -> clientThread.invoke(() -> warnInChat(message)));
+		buyIns.knowsOwnAccounts(sidePanel::isOwnAccount);
+		clanCashQuestions.start(buyInPosting(), sidePanel::clanCashHeld, sidePanel::isOwnAccount, message -> clientThread.invoke(() -> warnInChat(message)));
 		refreshTask = executor.scheduleAtFixedRate(
 			() -> refreshRemoteConfig().thenRun(this::retryPendingPosts), 0, CONFIG_REFRESH_MINUTES, TimeUnit.MINUTES);
 		if (client.getGameState() == GameState.LOGGED_IN)

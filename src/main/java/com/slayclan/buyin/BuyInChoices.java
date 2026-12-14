@@ -2,6 +2,7 @@ package com.slayclan.buyin;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Staff who pass on the buy-ins they collected look like any member paying in, so a partner with a buy-in rank
@@ -53,9 +54,10 @@ public final class BuyInChoices
 	}
 
 	/** Gp a member who holds clan cash gave away may have been clan cash instead of a payout, so that is offered last. */
-	public static List<BuyInChoice> withClanCash(BuyInTrade trade, List<BuyInChoice> choices, long clanCashHeld)
+	public static List<BuyInChoice> withClanCash(BuyInTrade trade, List<BuyInChoice> choices, long clanCashHeld,
+		Predicate<String> isOwnAccount)
 	{
-		if (!BuyInCheck.asksAboutClanCash(trade.getTrade(), clanCashHeld))
+		if (!BuyInCheck.asksAboutClanCash(trade.getTrade(), clanCashHeld, isOwnAccount))
 		{
 			return choices;
 		}

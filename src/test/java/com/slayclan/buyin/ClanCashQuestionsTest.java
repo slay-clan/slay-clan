@@ -6,9 +6,11 @@ import com.slayclan.discord.BotTarget;
 import com.slayclan.discord.PostPayload;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import static org.junit.Assert.assertEquals;
@@ -31,6 +33,7 @@ public class ClanCashQuestionsTest
 	private final List<BotTarget> sentTo = new ArrayList<>();
 	private Optional<BotTarget> target = Optional.of(TARGET);
 	private long clanCashHeld = 240_000_000;
+	private final Set<String> ownAccounts = new HashSet<>();
 	private CompletableFuture<BotReply> reply = CompletableFuture.completedFuture(BotReply.recorded(null));
 	private final List<String> warnings = new ArrayList<>();
 	private ClanCashQuestions questions;
@@ -79,7 +82,7 @@ public class ClanCashQuestionsTest
 				sent.add(payload);
 				return reply;
 			}
-		}, () -> clanCashHeld, warnings::add);
+		}, () -> clanCashHeld, name -> ownAccounts.contains(name), warnings::add);
 	}
 
 	@Test
@@ -90,6 +93,36 @@ public class ClanCashQuestionsTest
 		assertEquals(1, asked.size());
 		assertTrue(asked.get(0).isAboutClanCash());
 		assertEquals(GAVE_A_MEMBER, asked.get(0).getTrade().getTrade());
+		assertEquals(List.of("Clan cash to Muse"), labelsOffered());
+	}
+
+	@Test
+	public void gpGivenToTheMembersOwnAltIsNotAskedAboutAsClanCash()
+	{
+		ownAccounts.add("Muse");
+
+		questions.tradedOutsideAnyEvent(GAVE_A_MEMBER);
+
+		assertEquals(List.of(), asked);
+	}
+
+	@Test
+	public void gpGivenToTheMembersOwnMainFromAnAltIsNotAskedAboutAsClanCash()
+	{
+		ownAccounts.add("Woo");
+
+		questions.tradedOutsideAnyEvent(GAVE_A_BUY_IN_HOLDER);
+
+		assertEquals(List.of(), asked);
+	}
+
+	@Test
+	public void gpGivenToSomeoneElseIsStillAskedAboutWhenTheMemberHasOtherAccounts()
+	{
+		ownAccounts.add("Woo");
+
+		questions.tradedOutsideAnyEvent(GAVE_A_MEMBER);
+
 		assertEquals(List.of("Clan cash to Muse"), labelsOffered());
 	}
 

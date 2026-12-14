@@ -79,4 +79,28 @@ public class AccountListTest
 		assertEquals("Amu2e", accounts.getWho());
 		assertTrue(accounts.getEntries().stream().noneMatch(AccountList.Entry::isCurrent));
 	}
+
+	@Test
+	public void theMainAndEveryAltAreTheMembersOwnAccountsWhateverTheCaseOrSeparator()
+	{
+		MemberPanel member = PanelJson.member();
+
+		assertTrue(AccountList.isOwnAccount(member, "Amu2e"));
+		assertTrue(AccountList.isOwnAccount(member, "AMU2E"));
+		assertTrue(AccountList.isOwnAccount(member, "Amu_Alt"));
+		assertTrue(AccountList.isOwnAccount(member, "amu\u00A0alt"));
+		assertTrue(AccountList.isOwnAccount(member, "AMUZ3"));
+	}
+
+	@Test
+	public void anotherPlayerIsNotTheMembersOwnAccount()
+	{
+		assertFalse(AccountList.isOwnAccount(PanelJson.member(), "Muse"));
+	}
+
+	@Test
+	public void beforeTheMemberNumbersAreLoadedNoAccountIsKnownToBeOwn()
+	{
+		assertFalse(AccountList.isOwnAccount(null, "Amu2e"));
+	}
 }
