@@ -296,7 +296,7 @@ class MeTab extends JPanel
 			box.add(PanelParts.wrapped(NO_BIGGEST_DROP, PanelColors.MUTED, PanelParts.BOX_TEXT_WIDTH));
 			return box;
 		}
-		JLabel item = PanelParts.bold(drop.getItem());
+		JLabel item = PanelParts.small(drop.getItem(), PanelColors.TEXT);
 		item.setToolTipText(drop.getItem());
 		JLabel value = PanelParts.small(drop.getValue(), PanelColors.RANK_GOLD);
 		if (!drop.getShareNote().isEmpty())

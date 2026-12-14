@@ -122,11 +122,12 @@ public class MeTabBiggestDropTest
 	}
 
 	@Test
-	public void theItemNameIsBoldAndShowsInFullWhenHovered()
+	public void theItemNameIsPlainTextInThePanelTextColourAndShowsInFullWhenHovered()
 	{
 		JLabel item = labelIn(tabShowing(PanelJson.withBiggestDrop(SPLIT_DROP)), "Twisted bow");
 
-		assertTrue(item.getFont().isBold());
+		assertFalse(item.getFont().isBold());
+		assertEquals(PanelColors.TEXT, item.getForeground());
 		assertEquals("Twisted bow", item.getToolTipText());
 	}
 
