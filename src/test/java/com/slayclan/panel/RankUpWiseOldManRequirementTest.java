@@ -33,7 +33,7 @@ public class RankUpWiseOldManRequirementTest
 
 		assertFalse(rankUp.isReady());
 		assertNull(rankUp.getButtonLabel());
-		assertEquals("Also needs 150 EHB or 450 EHP. Ask staff in #request-to-rankup once you meet it.", rankUp.getBarNote());
+		assertEquals("Needs 150 EHB or 450 EHP", rankUp.getBarNote());
 		assertEquals("You have 91 EHB and 250 EHP, still 59 EHB or 200 EHP to go", rankUp.getStats());
 	}
 
@@ -43,7 +43,7 @@ public class RankUpWiseOldManRequirementTest
 		RankUp rankUp = RankUp.of(PanelJson.withRankUp(NO_NOTE, NOT_MET, true), SETTINGS).orElseThrow();
 
 		assertFalse(rankUp.isReady());
-		assertEquals("The next rank has a requirement you do not meet yet. Ask staff in #request-to-rankup once you meet it.", rankUp.getBarNote());
+		assertEquals("The next rank has a requirement you do not meet yet.", rankUp.getBarNote());
 		assertEquals("You have 91 EHB and 250 EHP, still 59 EHB or 200 EHP to go", rankUp.getStats());
 	}
 
@@ -53,7 +53,7 @@ public class RankUpWiseOldManRequirementTest
 		RankUp rankUp = RankUp.of(PanelJson.withRankUp(NO_NOTE, "{\"met\":false}", true), SETTINGS).orElseThrow();
 
 		assertNull(rankUp.getButtonLabel());
-		assertEquals("The next rank has a requirement you do not meet yet. Ask staff in #request-to-rankup once you meet it.", rankUp.getBarNote());
+		assertEquals("The next rank has a requirement you do not meet yet.", rankUp.getBarNote());
 		assertEquals("", rankUp.getStats());
 	}
 
