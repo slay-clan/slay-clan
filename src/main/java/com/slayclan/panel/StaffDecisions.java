@@ -13,6 +13,7 @@ final class StaffDecisions
 	private static final String KEY = "recentDecisions";
 	private static final String REJECTED = "rejected";
 	private static final String APPROVED = "approved";
+	private static final String DROP = "drop";
 
 	private StaffDecisions()
 	{
@@ -47,11 +48,21 @@ final class StaffDecisions
 		{
 			return REJECTED;
 		}
-		if (decision.getPoints() == 0)
+		if (approvedWithoutPoints(decision))
 		{
 			return APPROVED;
 		}
-		return (decision.getPoints() > 0 ? "+" : "") + points(decision.getPoints());
+		return (decision.getPoints() >= 0 ? "+" : "") + points(decision.getPoints());
+	}
+
+	private static boolean approvedWithoutPoints(MemberPanel.RecentDecision decision)
+	{
+		return decision.getPoints() == 0 && !isDrop(decision);
+	}
+
+	private static boolean isDrop(MemberPanel.RecentDecision decision)
+	{
+		return DROP.equals(PanelText.trimmed(decision.getKind()));
 	}
 
 	// A share of a split drop can be 2.5, which a whole number would hide

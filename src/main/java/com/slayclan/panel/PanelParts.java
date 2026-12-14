@@ -487,6 +487,11 @@ final class PanelParts
 			setPreferredSize(new Dimension(SIZE, SIZE));
 		}
 
+		Color color()
+		{
+			return color;
+		}
+
 		@Override
 		public AccessibleContext getAccessibleContext()
 		{

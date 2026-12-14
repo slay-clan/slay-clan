@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.RemoteConfigParser;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.function.Consumer;
 import static org.mockito.Mockito.mock;
 
@@ -18,7 +19,7 @@ final class MeTabs
 	static PanelSources.PanelSourcesBuilder sources(MemberPanel member)
 	{
 		return PanelSources.builder().member(member).clanConfig(clanConfig(NO_TASKS))
-			.loggedInName("Amu2e").now(Instant.parse("2026-11-28T10:00:00Z"));
+			.loggedInName("Amu2e").now(Instant.parse("2026-11-28T10:00:00Z")).zone(ZoneOffset.UTC);
 	}
 
 	static RemoteConfig clanConfig(String json)

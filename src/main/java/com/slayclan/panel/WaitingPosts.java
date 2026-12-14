@@ -3,11 +3,15 @@ package com.slayclan.panel;
 import com.slayclan.config.DiscordLink;
 import com.slayclan.discord.PendingPost;
 import com.slayclan.discord.PostPayload;
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.stream.Collectors;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import lombok.Value;
 
 public final class WaitingPosts
@@ -17,6 +21,7 @@ public final class WaitingPosts
 	private static final String PERSONAL_BEST = "pb";
 	private static final String NEEDS_YOU_PILL = "needs you";
 	private static final String IN_REVIEW_PILL = "in review";
+	private static final String SPLITTERS_TO_PICK = "splitters to pick";
 
 	private WaitingPosts()
 	{
@@ -43,19 +48,32 @@ public final class WaitingPosts
 	static List<YourPost> inDiscord(List<MemberPanel.AwaitedAnswer> answers)
 	{
 		return answers.stream()
-			.map(answer -> new YourPost(labelled(PanelText.trimmed(answer.getKind()), PanelText.trimmed(answer.getTitle())),
-				DiscordLink.checked(answer.getUrl()).orElse(null), Stage.NEEDS_YOU, NEEDS_YOU_PILL))
+			.map(WaitingPosts::awaited)
 			.collect(Collectors.toList());
 	}
 
+	private static YourPost awaited(MemberPanel.AwaitedAnswer answer)
+	{
+		String kind = PanelText.trimmed(answer.getKind());
+		String item = labelled(kind, PanelText.trimmed(answer.getTitle()));
+		String line = DROP.equals(kind) ? PanelText.trimmed(answer.getTitle()) + PanelText.SEPARATOR + SPLITTERS_TO_PICK : item;
+		return new YourPost(line, DiscordLink.checked(answer.getUrl()).orElse(null), Stage.NEEDS_YOU, NEEDS_YOU_PILL, item);
+	}
+
+	@Getter
+	@RequiredArgsConstructor
 	public enum Stage
 	{
-		NEEDS_YOU,
-		IN_REVIEW,
-		IN_PLUGIN
+		NEEDS_YOU(PanelColors.ACCENT, PillLook.NEEDS_YOU),
+		IN_REVIEW(PanelColors.REVIEW_BLUE, PillLook.WAIT),
+		IN_PLUGIN(PanelColors.WAIT_YELLOW, PillLook.WAIT);
+
+		private final Color dot;
+		private final PillLook pill;
 	}
 
 	@Value
+	@AllArgsConstructor
 	public static class YourPost
 	{
 		String label;
@@ -63,6 +81,13 @@ public final class WaitingPosts
 		String url;
 		Stage stage;
 		String pillText;
+		/** The whole text shown when hovering the line, which may say more than the line itself. */
+		String hover;
+
+		public YourPost(String label, String url, Stage stage, String pillText)
+		{
+			this(label, url, stage, pillText, label);
+		}
 	}
 
 	/** Posts the bot could not take yet, which the plugin keeps and sends again. */

@@ -37,8 +37,17 @@ public class MeTabYourPostsTest
 	{
 		List<String> texts = PanelTexts.of(tabShowing(PanelJson.withAnswersInDiscord(ANSWER), List.of(keptPersonalBest()), link -> { }));
 
-		assertEquals(List.of("Drop · Tanzanite fang", "Clan Raid (Repeatable)", "PB · Zulrah 0:58"),
-			inShownOrder(texts, "PB · Zulrah 0:58", "Clan Raid (Repeatable)", "Drop · Tanzanite fang"));
+		assertEquals(List.of("Tanzanite fang · splitters to pick", "Clan Raid (Repeatable)", "PB · Zulrah 0:58"),
+			inShownOrder(texts, "PB · Zulrah 0:58", "Clan Raid (Repeatable)", "Tanzanite fang · splitters to pick"));
+	}
+
+	@Test
+	public void theDotOfEachPostFollowsItsStage()
+	{
+		MeTab tab = tabShowing(PanelJson.withAnswersInDiscord(ANSWER), List.of(keptPersonalBest()), link -> { });
+
+		assertEquals(List.of(PanelColors.ACCENT, PanelColors.REVIEW_BLUE, PanelColors.REVIEW_BLUE, PanelColors.REVIEW_BLUE, PanelColors.WAIT_YELLOW),
+			components(tab).stream().filter(PanelParts.Dot.class::isInstance).map(dot -> ((PanelParts.Dot) dot).color()).collect(Collectors.toList()));
 	}
 
 	@Test
@@ -66,7 +75,7 @@ public class MeTabYourPostsTest
 		List<String> opened = new ArrayList<>();
 		MeTab tab = tabShowing(PanelJson.withAnswersInDiscord(ANSWER), List.of(), opened::add);
 
-		button(tab, "Drop · Tanzanite fang").doClick();
+		button(tab, "Tanzanite fang · splitters to pick").doClick();
 
 		assertEquals(List.of(FORM_URL), opened);
 	}
@@ -77,7 +86,7 @@ public class MeTabYourPostsTest
 		MeTab tab = tabShowing(PanelJson.withAnswersInDiscord(ANSWER), List.of(), link -> { });
 
 		assertEquals("Drop · Tanzanite fang, opens the post in Discord where you answer it",
-			button(tab, "Drop · Tanzanite fang").getToolTipText());
+			button(tab, "Tanzanite fang · splitters to pick").getToolTipText());
 	}
 
 	@Test
@@ -86,8 +95,8 @@ public class MeTabYourPostsTest
 		MeTab tab = tabShowing(PanelJson.withAnswersInDiscord("[{\"kind\":\"drop\",\"title\":\"Tanzanite fang\",\"url\":\"https://example.org/x\"}]"),
 			List.of(), link -> { });
 
-		assertTrue(PanelTexts.of(tab).contains("Drop · Tanzanite fang"));
-		assertFalse(buttons(tab).stream().anyMatch(button -> button.getText().contains("Tanzanite")));
+		assertTrue(PanelTexts.of(tab).contains("Tanzanite fang · splitters to pick"));
+		assertFalse(buttons(tab).stream().anyMatch(button -> button.getText().contains("splitters")));
 	}
 
 	@Test

@@ -4,6 +4,7 @@ import com.slayclan.config.RemoteConfig;
 import com.slayclan.discord.PendingPost;
 import com.slayclan.notsent.NotSentPost;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.OptionalLong;
 import lombok.Builder;
@@ -30,6 +31,8 @@ public class PanelSources
 	@Builder.Default
 	List<NotSentPost> notSent = List.of();
 	Instant now;
+	@Builder.Default
+	ZoneId zone = ZoneId.systemDefault();
 	/** The member's own setting, which only hides the row on this computer. */
 	@Builder.Default
 	boolean showClanRanking = true;
