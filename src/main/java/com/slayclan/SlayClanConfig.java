@@ -17,6 +17,7 @@ public interface SlayClanConfig extends Config
 	String HIDE_PRIVATE_MESSAGES_KEY = "hidePrivateMessages";
 	String SHOW_GAME_CHAT_KEY = "showGameChat";
 	String HIDE_PLAYER_CHAT_KEY = "hidePlayerChat";
+	String PB_ANSWERS_IN_CHAT_KEY = "pbAnswersInChat";
 	String SHOW_SIDE_PANEL_KEY = "showSidePanel";
 	String HIDE_DONE_TASKS_KEY = "hideDoneTasks";
 	String SHOW_CLAN_RANKING_KEY = "showClanRanking";
@@ -112,10 +113,21 @@ public interface SlayClanConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = PB_ANSWERS_IN_CHAT_KEY,
+		name = "PB answers",
+		description = "Which personal best answers from the clan bot show in the chat. Refusals you can fix and questions waiting in Discord always show",
+		position = 8
+	)
+	default PbAnswersInChat pbAnswersInChat()
+	{
+		return PbAnswersInChat.SENT_FOR_REVIEW_ONLY;
+	}
+
+	@ConfigItem(
 		keyName = SHOW_CLAN_RANKING_KEY,
 		name = "Show clan ranking",
 		description = "Show your place in the clan by points on the side panel. Turning it off only hides the row from you, the clan ranking itself is unchanged",
-		position = 8
+		position = 9
 	)
 	default boolean showClanRanking()
 	{

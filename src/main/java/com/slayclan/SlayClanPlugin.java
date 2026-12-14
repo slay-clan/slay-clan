@@ -2472,8 +2472,13 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Override
 	public void tell(BotReply reply)
 	{
-		if (reply.getMessage() == null || blockerAlreadySaid(reply))
+		if (staysOutOfTheChat(reply))
 		{
+			return;
+		}
+		if (pbAnswerHidden(reply))
+		{
+			log.debug("Clan bot answer to a PB post kept out of the chat by the PB answers setting: {}", reply.getMessage());
 			return;
 		}
 		clientThread.invoke(() -> sayReply(reply));
@@ -2489,6 +2494,39 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		else
 		{
 			warnInChat(line);
+		}
+	}
+
+	private boolean staysOutOfTheChat(BotReply reply)
+	{
+		return reply.getMessage() == null || blockerAlreadySaid(reply);
+	}
+
+	private boolean pbAnswerHidden(BotReply reply)
+	{
+		return reply.isAnswerToPbPost() && !pbAnswerShown(reply);
+	}
+
+	private boolean pbAnswerShown(BotReply reply)
+	{
+		if (reply.asksTheMemberToAct())
+		{
+			return true;
+		}
+		PbAnswersInChat choice = config.pbAnswersInChat();
+		if (choice == null)
+		{
+			choice = PbAnswersInChat.SENT_FOR_REVIEW_ONLY;
+		}
+		switch (choice)
+		{
+			case ALL:
+				return true;
+			case NONE:
+				return false;
+			case SENT_FOR_REVIEW_ONLY:
+			default:
+				return !reply.isPbTooSlowForTheBoard();
 		}
 	}
 
