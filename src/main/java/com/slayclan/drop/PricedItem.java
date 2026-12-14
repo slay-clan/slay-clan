@@ -9,4 +9,9 @@ public class PricedItem
 	int quantity;
 	long unitPrice;
 	boolean stackable;
+
+	PricedItem withMore(int moreQuantity)
+	{
+		return new PricedItem(name, quantity + moreQuantity, unitPrice, stackable);
+	}
 }

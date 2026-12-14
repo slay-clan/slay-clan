@@ -17,11 +17,14 @@ public interface SlayClanConfig extends Config
 	String HIDE_PRIVATE_MESSAGES_KEY = "hidePrivateMessages";
 	String SHOW_GAME_CHAT_KEY = "showGameChat";
 	String HIDE_PLAYER_CHAT_KEY = "hidePlayerChat";
+	String SHOW_SIDE_PANEL_KEY = "showSidePanel";
+	String HIDE_DONE_TASKS_KEY = "hideDoneTasks";
+	String SHOW_CLAN_RANKING_KEY = "showClanRanking";
 
 	@ConfigItem(
 		keyName = ENABLED_KEY,
 		name = "Enable posting",
-		description = "Post your completed clan tasks, drops and personal bests to your clan's Discord for staff to approve",
+		description = "Post your completed clan tasks, drops and personal bests to your clan's Discord for staff to approve. It also lets the side panel read your clan numbers from your clan's bot, which sends the bot your Clan token and, as with any request, your IP address. Your account name is not sent for the panel",
 		warning = "This feature submits your IP address to a 3rd-party server not controlled or verified by RuneLite developers",
 		position = 0
 	)
@@ -95,5 +98,38 @@ public interface SlayClanConfig extends Config
 	default boolean hidePrivateMessages()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = SHOW_SIDE_PANEL_KEY,
+		name = "Show side panel",
+		description = "Adds the Slay Clan panel to the sidebar with your rank, points, clan tasks, events and waiting posts. It shows numbers only while Enable posting is on, and also needs the Clan bot URL and your Clan token",
+		position = 7
+	)
+	default boolean showSidePanel()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = SHOW_CLAN_RANKING_KEY,
+		name = "Show clan ranking",
+		description = "Show your place in the clan by points on the side panel. Turning it off only hides the row from you, the clan ranking itself is unchanged",
+		position = 8
+	)
+	default boolean showClanRanking()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = HIDE_DONE_TASKS_KEY,
+		name = "Hide done tasks",
+		description = "Remembers the hide completed tasks choice on the side panel's Tasks tab",
+		hidden = true
+	)
+	default boolean hideDoneTasks()
+	{
+		return false;
 	}
 }

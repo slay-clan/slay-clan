@@ -79,7 +79,7 @@ class ScreenshotChat
 		{
 			return;
 		}
-		if (!isLoggedIn())
+		if (!isInGame())
 		{
 			forget();
 			return;
@@ -120,12 +120,14 @@ class ScreenshotChat
 
 	private boolean isFirstHoldInGame()
 	{
-		return holds == 1 && isLoggedIn();
+		return holds == 1 && isInGame();
 	}
 
-	private boolean isLoggedIn()
+	// An area load keeps the chat interfaces, so what was hidden must be shown again by hand; a logout or hop rebuilds them
+	private boolean isInGame()
 	{
-		return client.getGameState() == GameState.LOGGED_IN;
+		GameState state = client.getGameState();
+		return state == GameState.LOGGED_IN || state == GameState.LOADING;
 	}
 
 	private void forget()

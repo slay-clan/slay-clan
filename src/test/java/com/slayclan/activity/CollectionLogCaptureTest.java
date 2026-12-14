@@ -2,6 +2,7 @@ package com.slayclan.activity;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import net.runelite.api.Client;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.MenuAction;
@@ -134,6 +135,48 @@ public class CollectionLogCaptureTest
 		openLog();
 
 		verify(client, times(1)).runScript(anyInt());
+	}
+
+	@Test
+	public void itemOnALogPageCountsAsALogEntryBeforeThePlayerHasEverOpenedTheLog()
+	{
+		cache.logPages(new int[]{21992});
+
+		assertEquals(OptionalInt.of(21992), capture.logIdOf(21992));
+		assertEquals(OptionalInt.empty(), capture.logIdOf(995));
+	}
+
+	@Test
+	public void lookAlikeTheGameCountsAsOneSlotIsListedUnderTheIdTheCapturedLogUses()
+	{
+		cache.logPages(new int[]{12013}, new int[]{29472});
+		cache.item(12013, "Prospector helmet");
+		cache.item(29472, "Prospector helmet");
+
+		assertEquals(OptionalInt.of(12013), capture.logIdOf(29472));
+	}
+
+	@Test
+	public void noItemCountsAsALogEntryWhenTheLogCannotBeReadFromTheCache()
+	{
+		when(client.getEnum(CollectionLogSlots.COLLECTION_LOG_TABS)).thenThrow(new IllegalStateException("cache"));
+
+		assertEquals(OptionalInt.empty(), capture.logIdOf(21992));
+	}
+
+	@Test
+	public void aCacheTheLogCannotBeReadFromIsTriedOnceUntilTheNextLoginHoweverManyItemsArrive()
+	{
+		when(client.getEnum(CollectionLogSlots.COLLECTION_LOG_TABS)).thenThrow(new IllegalStateException("cache"));
+
+		capture.logIdOf(21992);
+		capture.logIdOf(21992);
+		capture.logIdOf(995);
+		verify(client, times(1)).getEnum(CollectionLogSlots.COLLECTION_LOG_TABS);
+
+		capture.onLogin();
+		capture.logIdOf(21992);
+		verify(client, times(2)).getEnum(CollectionLogSlots.COLLECTION_LOG_TABS);
 	}
 
 	@Test
