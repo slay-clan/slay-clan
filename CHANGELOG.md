@@ -46,6 +46,7 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 - Posts are no longer sent on Deadman, Leagues, Fresh Start, speedrun, tournament and beta worlds, and posts waiting for a retry go out when you are back on a normal world
 - Your fastest kill record starts over when the clan starts a new PB season
 - Posts include the game's own account id, which stays the same after a rename, so the bot can tell a main from its alts
+- The RuneLite log names who was not found in the clan list when a clan only task is not posted
 
 ### Fixed
 

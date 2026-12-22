@@ -27,6 +27,12 @@ public class ClanMembershipChecker
 		return playerNames.stream().filter(name -> isMember(clan, name)).collect(Collectors.toList());
 	}
 
+	public List<String> notFoundAmong(ClanSettings clan, String expectedClanName, List<String> playerNames)
+	{
+		List<String> members = membersAmong(clan, expectedClanName, playerNames);
+		return playerNames.stream().filter(name -> !members.contains(name)).collect(Collectors.toList());
+	}
+
 	public ClanTeam team(ClanSettings clan, String expectedClanName, List<String> playerNames)
 	{
 		return new ClanTeam(membersAmong(clan, expectedClanName, playerNames), allMembers(clan, expectedClanName, playerNames));

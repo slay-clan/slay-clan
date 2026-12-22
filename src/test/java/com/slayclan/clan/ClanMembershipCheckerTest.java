@@ -102,6 +102,32 @@ public class ClanMembershipCheckerTest
 	}
 
 	@Test
+	public void namesTheOutsidersMissingFromTheClanListInPartyOrder()
+	{
+		assertEquals(List.of("Zezima", "Stranger"),
+			checker.notFoundAmong(clan, "SlayClan", List.of("Zezima", "Clanmate", "Stranger")));
+	}
+
+	@Test
+	public void namesNobodyAsMissingWhenThePartyIsAllClanMembers()
+	{
+		assertEquals(List.of(), checker.notFoundAmong(clan, "SlayClan", List.of("Clanmate", "Raidbuddy")));
+	}
+
+	@Test
+	public void namesTheWholePartyAsMissingWhenLoggedIntoAnotherClan()
+	{
+		assertEquals(List.of("Clanmate", "Raidbuddy"),
+			checker.notFoundAmong(clan, "OtherClan", List.of("Clanmate", "Raidbuddy")));
+	}
+
+	@Test
+	public void namesTheWholePartyAsMissingWhenClanSettingsAreMissing()
+	{
+		assertEquals(List.of("Clanmate"), checker.notFoundAmong(null, "SlayClan", List.of("Clanmate")));
+	}
+
+	@Test
 	public void normalizesNonBreakingSpacesInNames()
 	{
 		assertTrue(checker.allMembers(clan, "SlayClan", List.of("Iron Clanmate")));

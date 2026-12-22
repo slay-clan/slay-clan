@@ -1472,7 +1472,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		List<String> party = team.get();
 		if (!membershipChecker.allMembers(client.getClanSettings(), remoteConfig.getClanName(), party))
 		{
-			log.debug("Personal best at {} not posted: only clan teams count, party was {}", boss, party);
+			log.debug("Personal best at {} not posted: only clan teams count, {} not found in the clan list, party was {}",
+				boss, membershipChecker.notFoundAmong(client.getClanSettings(), remoteConfig.getClanName(), party), party);
 			notSent.newRecord(boss, bests, NotSentReason.NOT_ALL_CLAN);
 			return;
 		}
@@ -1735,7 +1736,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		}
 		else
 		{
-			log.info("Not posted {}: outsider among {}", trigger, participants);
+			log.info("Not posted {}: {} not found in the clan list of {} members, party was {}", trigger,
+				membershipChecker.notFoundAmong(clan, remoteConfig.getClanName(), participants), clan.getMembers().size(), participants);
 			notSent.tasks(clanOnlyTasks, NotSentReason.NOT_ALL_CLAN);
 		}
 	}
