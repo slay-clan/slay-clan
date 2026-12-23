@@ -8,7 +8,7 @@ public class ClanMembershipChecker
 {
 	public boolean isClan(ClanSettings clan, String expectedClanName)
 	{
-		return clan != null && normalize(expectedClanName).equalsIgnoreCase(normalize(clan.getName()));
+		return clan != null && ClanMemberLookup.withNormalSpaces(expectedClanName).equalsIgnoreCase(ClanMemberLookup.withNormalSpaces(clan.getName()));
 	}
 
 	public boolean allMembers(ClanSettings clan, String expectedClanName, List<String> playerNames)
@@ -40,11 +40,6 @@ public class ClanMembershipChecker
 
 	private static boolean isMember(ClanSettings clan, String name)
 	{
-		return clan.findMember(normalize(name)) != null;
-	}
-
-	private static String normalize(String name)
-	{
-		return name == null ? "" : name.replace(' ', ' ').trim();
+		return ClanMemberLookup.find(clan, name) != null;
 	}
 }

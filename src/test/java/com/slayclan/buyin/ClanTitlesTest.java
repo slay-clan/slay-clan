@@ -1,5 +1,6 @@
 package com.slayclan.buyin;
 
+import java.util.List;
 import net.runelite.api.clan.ClanMember;
 import net.runelite.api.clan.ClanRank;
 import net.runelite.api.clan.ClanSettings;
@@ -31,6 +32,17 @@ public class ClanTitlesTest
 	public void aPartnerOutsideTheClanHasNoTitle()
 	{
 		assertEquals(new TradeRanks("Captain", null), ClanTitles.of(clan, "Xalchs", "Stranger"));
+	}
+
+	@Test
+	public void aPartnerTheGameStoresWithNormalSpacesIsKnownByTheirClanTitle()
+	{
+		ClanMember ironRedFox = mock(ClanMember.class);
+		when(ironRedFox.getName()).thenReturn("Iron Red Fox");
+		when(ironRedFox.getRank()).thenReturn(new ClanRank(10));
+		when(clan.getMembers()).thenReturn(List.of(ironRedFox));
+
+		assertEquals(new TradeRanks("Captain", "Recruit"), ClanTitles.of(clan, "Xalchs", "Iron Red Fox"));
 	}
 
 	private void member(String name, ClanRank rank, String title)

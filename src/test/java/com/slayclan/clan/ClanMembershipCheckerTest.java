@@ -132,4 +132,15 @@ public class ClanMembershipCheckerTest
 	{
 		assertTrue(checker.allMembers(clan, "SlayClan", List.of("Iron Clanmate")));
 	}
+
+	@Test
+	public void acceptsAPartyWithAMemberTheGameStoresWithNormalSpaces()
+	{
+		ClanMember ironRedFox = mock(ClanMember.class);
+		when(ironRedFox.getName()).thenReturn("Iron Red Fox");
+		when(clan.getMembers()).thenReturn(List.of(ironRedFox));
+
+		assertTrue(checker.allMembers(clan, "SlayClan", List.of("Clanmate", "Iron Red Fox")));
+		assertEquals(List.of(), checker.notFoundAmong(clan, "SlayClan", List.of("Clanmate", "Iron Red Fox")));
+	}
 }
