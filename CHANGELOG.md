@@ -46,6 +46,7 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 - Posts are no longer sent on Deadman, Leagues, Fresh Start, speedrun, tournament and beta worlds, and posts waiting for a retry go out when you are back on a normal world
 - Your fastest kill record starts over when the clan starts a new PB season
 - Posts include the game's own account id, which stays the same after a rename, so the bot can tell a main from its alts
+- The RuneLite log names who was not found in the clan list when a clan only task is not posted (#71)
 
 ### Fixed
 
@@ -54,6 +55,7 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 - Tombs of Amascut clan only tasks post nothing when fewer team members can be read than the game's party slots hold (#12)
 - Tasks judged at login wait until the welcome screen is closed so the screenshot shows you in the game (#12)
 - A mistyped PB season date in the clan config no longer breaks posting
+- Clan members whose name the game stores with a different kind of space are found in the clan list, so raids and personal bests with them post for the whole team (#71)
 
 ## 2026-11-16 (8ae27cb)
 

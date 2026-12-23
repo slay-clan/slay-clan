@@ -8,7 +8,7 @@ public class ClanMembershipChecker
 {
 	public boolean isClan(ClanSettings clan, String expectedClanName)
 	{
-		return clan != null && normalize(expectedClanName).equalsIgnoreCase(normalize(clan.getName()));
+		return clan != null && ClanMemberLookup.withNormalSpaces(expectedClanName).equalsIgnoreCase(ClanMemberLookup.withNormalSpaces(clan.getName()));
 	}
 
 	public boolean allMembers(ClanSettings clan, String expectedClanName, List<String> playerNames)
@@ -27,6 +27,12 @@ public class ClanMembershipChecker
 		return playerNames.stream().filter(name -> isMember(clan, name)).collect(Collectors.toList());
 	}
 
+	public List<String> notFoundAmong(ClanSettings clan, String expectedClanName, List<String> playerNames)
+	{
+		List<String> members = membersAmong(clan, expectedClanName, playerNames);
+		return playerNames.stream().filter(name -> !members.contains(name)).collect(Collectors.toList());
+	}
+
 	public ClanTeam team(ClanSettings clan, String expectedClanName, List<String> playerNames)
 	{
 		return new ClanTeam(membersAmong(clan, expectedClanName, playerNames), allMembers(clan, expectedClanName, playerNames));
@@ -34,11 +40,6 @@ public class ClanMembershipChecker
 
 	private static boolean isMember(ClanSettings clan, String name)
 	{
-		return clan.findMember(normalize(name)) != null;
-	}
-
-	private static String normalize(String name)
-	{
-		return name == null ? "" : name.replace(' ', ' ').trim();
+		return ClanMemberLookup.find(clan, name) != null;
 	}
 }

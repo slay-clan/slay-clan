@@ -302,6 +302,7 @@ public class SlayClanPluginFlowTest
 	public void tearDown()
 	{
 		pluginLogger().detachAppender(pluginLog);
+		pluginLogger().setLevel(null);
 		pluginLog.stop();
 		plugin.shutDown();
 	}
@@ -1382,6 +1383,48 @@ public class SlayClanPluginFlowTest
 		ticks(3);
 
 		assertTrue(postedTasksDropsAndBests().isEmpty());
+	}
+
+	@Test
+	public void raidPersonalBestWithAnOutsiderIsNotPostedAndTheLogNamesWhoWasNotFound()
+	{
+		pluginLogger().setLevel(Level.DEBUG);
+		tasks();
+		when(participantReader.read(anyString())).thenReturn(List.of(ME, OUTSIDER));
+
+		chat("Tombs of Amascut total completion time: <col=ff0000>25:00</col> (new personal best)");
+		chat("Your completed Tombs of Amascut count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertTrue(postedTasksDropsAndBests().isEmpty());
+		assertEquals(List.of("Personal best at Tombs of Amascut not posted: only clan teams count, ["
+				+ OUTSIDER + "] not found in the clan list, party was [" + ME + ", " + OUTSIDER + "]"),
+			logLinesContaining("only clan teams count"));
+	}
+
+	@Test
+	public void clanOnlyRaidTaskWithAnOutsiderIsNotPostedAndTheLogNamesWhoWasNotFound()
+	{
+		tasks(task("any-raid", "RAID:*", null, 0, true));
+		when(clan.getMembers()).thenReturn(List.of(mock(ClanMember.class), mock(ClanMember.class)));
+		raidPartyOf(ME, "Raidbuddy", OUTSIDER);
+
+		chat("Theatre of Blood total completion time: <col=ff0000>25:00</col>");
+		chat("Your completed Theatre of Blood count is: <col=ff0000>10</col>.");
+		ticks(3);
+
+		assertEquals(List.of(), postedTasks());
+		assertEquals(List.of("Not posted RAID:Theatre of Blood: [" + OUTSIDER
+				+ "] not found in the clan list of 2 members, party was [" + ME + ", Raidbuddy, " + OUTSIDER + "]"),
+			logLinesContaining("Not posted RAID:"));
+	}
+
+	private List<String> logLinesContaining(String text)
+	{
+		return pluginLog.list.stream()
+			.map(ILoggingEvent::getFormattedMessage)
+			.filter(message -> message.contains(text))
+			.collect(Collectors.toList());
 	}
 
 	@Test

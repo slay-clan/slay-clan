@@ -1,5 +1,6 @@
 package com.slayclan.buyin;
 
+import com.slayclan.clan.ClanMemberLookup;
 import net.runelite.api.clan.ClanMember;
 import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.clan.ClanTitle;
@@ -20,7 +21,7 @@ public final class ClanTitles
 
 	private static String titleOf(ClanSettings clan, String name)
 	{
-		ClanMember member = name == null ? null : clan.findMember(name);
+		ClanMember member = ClanMemberLookup.find(clan, name);
 		if (member == null)
 		{
 			return null;
