@@ -7,17 +7,10 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.runelite.api.Actor;
-import net.runelite.api.Hitsplat;
-import net.runelite.api.NPC;
 import net.runelite.api.Player;
 
-/**
- * Remembers for a few minutes, set by the clan config, whether a clan member was in view and whether somebody else
- * hurt a monster the player hurt. The second one catches a clan mate on an account outside the clan, who looks like
- * any stranger.
- */
-public class SoloKillWatch
+/** Remembers for a few minutes, set by the clan config, whether a clan member was in view. */
+public class ClanMembersNearby
 {
 	/** Gives null until the clan config has loaded. */
 	private final Supplier<RemoteConfig> clanConfig;
@@ -26,14 +19,11 @@ public class SoloKillWatch
 
 	private final Set<Player> clanMembersInView = new HashSet<>();
 	private final Set<Player> uncheckedInView = new HashSet<>();
-	private final Set<NPC> hurtByPlayer = new HashSet<>();
-	private final Set<NPC> hurtByOthers = new HashSet<>();
 	private boolean playersAlreadyThereUnseen;
 	private Instant watchingSince;
 	private Instant possibleClanMemberLeftAt;
-	private Instant lastHitInSharedFightAt;
 
-	public SoloKillWatch(Supplier<RemoteConfig> clanConfig, Function<Player, Sighting> clanCheck, Supplier<Instant> clock)
+	public ClanMembersNearby(Supplier<RemoteConfig> clanConfig, Function<Player, Sighting> clanCheck, Supplier<Instant> clock)
 	{
 		this.clanConfig = clanConfig;
 		this.clanCheck = clanCheck;
@@ -83,33 +73,6 @@ public class SoloKillWatch
 		uncheckedInView.removeIf(this::isCheckedNow);
 	}
 
-	public void onHit(Actor target, Hitsplat hit)
-	{
-		if (!hurtsMonster(target, hit))
-		{
-			return;
-		}
-		NPC npc = (NPC) target;
-		if (hit.isMine())
-		{
-			hurtByPlayer.add(npc);
-		}
-		else if (hit.isOthers())
-		{
-			hurtByOthers.add(npc);
-		}
-		if (isSharedFight(npc))
-		{
-			lastHitInSharedFightAt = clock.get();
-		}
-	}
-
-	public void onNpcGone(NPC npc)
-	{
-		hurtByPlayer.remove(npc);
-		hurtByOthers.remove(npc);
-	}
-
 	public void onHop()
 	{
 		if (isPossibleClanMemberInView())
@@ -118,8 +81,6 @@ public class SoloKillWatch
 		}
 		clanMembersInView.clear();
 		uncheckedInView.clear();
-		hurtByPlayer.clear();
-		hurtByOthers.clear();
 	}
 
 	// The member can play on another device meanwhile, and after a lost connection the character stays in the game for a
@@ -135,18 +96,12 @@ public class SoloKillWatch
 		onLoggedOutOrDisconnected();
 		playersAlreadyThereUnseen = false;
 		possibleClanMemberLeftAt = null;
-		lastHitInSharedFightAt = null;
 	}
 
 	/** False also when it cannot be told, because the plugin has not been watching for long enough. */
 	public boolean noClanMemberNearby()
 	{
 		return hasWatchedLongEnough() && !isPossibleClanMemberInView() && !isRecent(possibleClanMemberLeftAt);
-	}
-
-	public boolean foughtWithOthers()
-	{
-		return isRecent(lastHitInSharedFightAt);
 	}
 
 	private boolean isCheckedNow(Player player)
@@ -157,11 +112,6 @@ public class SoloKillWatch
 			clanMembersInView.add(player);
 		}
 		return sighting != Sighting.UNCHECKED;
-	}
-
-	private static boolean hurtsMonster(Actor target, Hitsplat hit)
-	{
-		return target instanceof NPC && hit.getAmount() > 0;
 	}
 
 	private boolean isPossibleClanMemberInView(Player player)
@@ -177,11 +127,6 @@ public class SoloKillWatch
 	private boolean mayBeClanMember(Player player)
 	{
 		return clanCheck.apply(player) != Sighting.NOT_A_CLAN_MEMBER;
-	}
-
-	private boolean isSharedFight(NPC npc)
-	{
-		return hurtByPlayer.contains(npc) && hurtByOthers.contains(npc);
 	}
 
 	private boolean hasWatchedLongEnough()

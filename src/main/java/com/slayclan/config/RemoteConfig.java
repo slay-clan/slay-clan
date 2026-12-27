@@ -39,7 +39,7 @@ public class RemoteConfig
 	private BuyInSettings buyIns = BuyInSettings.OFF;
 	/** Counted from leaving an instance where a clan member was seen. */
 	private int sameFightMinutes = DEFAULT_SAME_FIGHT_MINUTES;
-	/** Counted from when a clan member was last in view, or a monster was last hurt by both the player and somebody else. */
+	/** Counted from when a clan member was last in view. */
 	private int clanMemberNearbyMinutes = DEFAULT_CLAN_MEMBER_NEARBY_MINUTES;
 	private List<String> rewardContainers;
 	private CollectionLogFallback collectionLogFallback;

@@ -73,9 +73,6 @@ import net.runelite.api.StructComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
-import net.runelite.api.Hitsplat;
-import net.runelite.api.HitsplatID;
-import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
 import net.runelite.api.clan.ClanMember;
@@ -87,8 +84,6 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuOptionClicked;
-import net.runelite.api.events.HitsplatApplied;
-import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.PlayerDespawned;
 import net.runelite.api.events.PlayerSpawned;
 import net.runelite.api.events.ScriptPostFired;
@@ -133,7 +128,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -2891,25 +2885,11 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void openWorldDropFromAMonsterAStrangerAlsoHurtLeavesOutWhetherClanMembersWereThere()
+	public void openWorldDropWithSomebodyOutsideTheClanNearbySaysItWasWithoutClanMembers()
 	{
 		tasks(dropsFrom500k());
 		playOnTheOpenWorldFor(5);
 		outsiderAround();
-		strangerHurtsTheMembersMonster();
-
-		assertNull(withoutClanMembersOnABarrowsDrop());
-	}
-
-	@Test
-	public void openWorldDropFromAMonsterThatCameBackAfterAStrangerFoughtItSaysItWasWithoutClanMembers()
-	{
-		tasks(dropsFrom500k());
-		playOnTheOpenWorldFor(5);
-		NPC monster = mock(NPC.class);
-		hurts(monster, HitsplatID.DAMAGE_OTHER);
-		plugin.onNpcDespawned(new NpcDespawned(monster));
-		hurts(monster, HitsplatID.DAMAGE_ME);
 
 		assertEquals("yes", withoutClanMembersOnABarrowsDrop());
 	}
@@ -2926,23 +2906,11 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void dropInAnInstanceWhereAStrangerAlsoHurtTheBossLeavesOutWhetherClanMembersWereThere()
-	{
-		tasks(dropsFrom500k());
-		enterInstance();
-		outsiderAround();
-		strangerHurtsTheMembersMonster();
-
-		assertNull(withoutClanMembersOnANexDrop());
-	}
-
-	@Test
 	public void raidDropWithOnlyStrangersInThePartySaysItWasWithoutClanMembers()
 	{
 		tasks(dropsFrom500k());
 		enterInstance();
 		raidPartyOf(ME, OUTSIDER);
-		strangerHurtsTheMembersMonster();
 
 		loot("Tombs of Amascut", "Tumeken's shadow (uncharged)", 1_000_000_000L);
 
@@ -3088,24 +3056,6 @@ public class SlayClanPluginFlowTest
 		appears(mate);
 		playersInView.remove(mate);
 		plugin.onPlayerDespawned(new PlayerDespawned(mate));
-	}
-
-	private void strangerHurtsTheMembersMonster()
-	{
-		NPC monster = mock(NPC.class);
-		hurts(monster, HitsplatID.DAMAGE_ME);
-		hurts(monster, HitsplatID.DAMAGE_OTHER);
-	}
-
-	private void hurts(NPC monster, int hitsplatType)
-	{
-		Hitsplat hitsplat = mock(Hitsplat.class, CALLS_REAL_METHODS);
-		doReturn(hitsplatType).when(hitsplat).getHitsplatType();
-		doReturn(10).when(hitsplat).getAmount();
-		HitsplatApplied event = new HitsplatApplied();
-		event.setActor(monster);
-		event.setHitsplat(hitsplat);
-		plugin.onHitsplatApplied(event);
 	}
 
 	private void enterInstance()
