@@ -104,7 +104,8 @@ public class RemoteConfigParser
 			.collect(Collectors.toList()));
 		config.setCollectionLogFallback(collectionLogFallback(root.get("collectionLogFallback")));
 		config.setBuyIns(buyIns(root.get("buyIns")));
-		config.setSameFightMinutes(sameFightMinutes(root.get("sameFightMinutes")));
+		config.setSameFightMinutes(minutesOr(RemoteConfig.DEFAULT_SAME_FIGHT_MINUTES, root.get("sameFightMinutes")));
+		config.setClanMemberNearbyMinutes(minutesOr(RemoteConfig.DEFAULT_CLAN_MEMBER_NEARBY_MINUTES, root.get("clanMemberNearbyMinutes")));
 		return config;
 	}
 
@@ -467,17 +468,17 @@ public class RemoteConfigParser
 	}
 
 	/**
-	 * Zero or less would switch the rule off and let a return after a death count as on the member's own, so it
-	 * reads as a mistake like any other unusable value.
+	 * Zero or less would switch the rule off and count a drop as on the member's own right after a clan member was
+	 * there, so it reads as a mistake like any other unusable value.
 	 */
-	private static int sameFightMinutes(JsonElement value)
+	private static int minutesOr(int fallback, JsonElement value)
 	{
 		if (!isWrittenAsAWholeNumber(value))
 		{
-			return RemoteConfig.DEFAULT_SAME_FIGHT_MINUTES;
+			return fallback;
 		}
 		int minutes = Integer.parseInt(value.getAsString());
-		return minutes > 0 ? minutes : RemoteConfig.DEFAULT_SAME_FIGHT_MINUTES;
+		return minutes > 0 ? minutes : fallback;
 	}
 
 	private static boolean isWrittenAsAWholeNumber(JsonElement value)

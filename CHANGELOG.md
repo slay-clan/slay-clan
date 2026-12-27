@@ -20,6 +20,7 @@ Everything below is on main and ships with the next Plugin Hub update. The bot c
 - A single stackable drop worth the minimum counts when the clan switches it on (#43)
 - Yama contracts are posted from the game's fulfilled message (#26)
 - A drop from an instance where you saw no other clan member is sent as on your own without a question (#44)
+- A drop outside an instance, such as from the Barrows chest, is also sent as on your own without a question when no clan member was near you in the last 5 minutes and nobody else hurt your monster
 - Private messages are hidden in posted screenshots when Split friends private chat is on in the game settings, with a setting to turn it off
 - Player chat is hidden in the screenshot frame and a collapsed chatbox is opened for it, then your chat is restored (two new options, on by default) (#12)
 - Posts one-time tasks you did before installing the plugin when the game remembers the work, such as combat achievements and raid and boss personal bests (#11)

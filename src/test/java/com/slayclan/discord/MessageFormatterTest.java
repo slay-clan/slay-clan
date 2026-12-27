@@ -53,7 +53,7 @@ public class MessageFormatterTest
 	{
 		ValuableDrop drop = new ValuableDrop("Arcane prayer scroll", 1, 4_000_000, 4);
 
-		PostPayload post = formatter.buildDrop("Clanmate", drop, "Great Olm", COMPLETED_AT);
+		PostPayload post = formatter.buildDrop("Clanmate", drop, unknownTeamAt("Great Olm"), COMPLETED_AT);
 
 		assertEquals("drop", post.getKind());
 		assertEquals(Map.of("Item", "Arcane prayer scroll", "Value in M", "4", "Points", "4", "Source", "Great Olm"), post.getFields());
@@ -70,7 +70,7 @@ public class MessageFormatterTest
 	private String valueInMillions(long value)
 	{
 		ValuableDrop drop = new ValuableDrop("Dragon warhammer", 1, value, 0);
-		return formatter.buildDrop("Clanmate", drop, "Lizardman shaman", COMPLETED_AT).getFields().get("Value in M");
+		return formatter.buildDrop("Clanmate", drop, unknownTeamAt("Lizardman shaman"), COMPLETED_AT).getFields().get("Value in M");
 	}
 
 	@Test
@@ -78,7 +78,7 @@ public class MessageFormatterTest
 	{
 		ValuableDrop drop = new ValuableDrop("Zulrah's scales", 500, 75_000, 7);
 
-		PostPayload post = formatter.buildDrop("Clanmate", drop, "Zulrah", COMPLETED_AT);
+		PostPayload post = formatter.buildDrop("Clanmate", drop, unknownTeamAt("Zulrah"), COMPLETED_AT);
 
 		assertEquals("Zulrah's scales x500", post.getFields().get("Item"));
 	}
@@ -180,7 +180,12 @@ public class MessageFormatterTest
 
 	private PostPayload teamDrop(String source, ClanTeam team, Optional<Boolean> withoutClanMembers)
 	{
-		return formatter.buildDrop("Clanmate", twistedBow(), new DropOrigin(source, team, withoutClanMembers), COMPLETED_AT);
+		return formatter.buildDrop("Clanmate", twistedBow(), new DropOrigin(source, Optional.of(team), withoutClanMembers), COMPLETED_AT);
+	}
+
+	private static DropOrigin unknownTeamAt(String source)
+	{
+		return new DropOrigin(source, Optional.empty(), Optional.empty());
 	}
 
 	private static ValuableDrop twistedBow()

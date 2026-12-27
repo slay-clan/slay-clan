@@ -317,6 +317,34 @@ public class RemoteConfigParserTest
 		assertEquals(10, sameFightMinutesWrittenAs("[3]"));
 	}
 
+	@Test
+	public void theMinutesAClanMemberCountsAsNearbyAreTakenFromTheClanConfig()
+	{
+		assertEquals(3, clanMemberNearbyMinutesWrittenAs("3"));
+	}
+
+	@Test
+	public void aClanConfigWithoutClanMemberNearbyMinutesGivesFiveMinutes()
+	{
+		assertEquals(5, parser.parse(TestConfigs.VALID_JSON).orElseThrow().getClanMemberNearbyMinutes());
+	}
+
+	@Test
+	public void clanMemberNearbyMinutesThatAreNotAWholeNumberAboveZeroGiveFiveMinutes()
+	{
+		assertEquals(5, clanMemberNearbyMinutesWrittenAs("\"soon\""));
+		assertEquals(5, clanMemberNearbyMinutesWrittenAs("2.5"));
+		assertEquals(5, clanMemberNearbyMinutesWrittenAs("0"));
+		assertEquals(5, clanMemberNearbyMinutesWrittenAs("-5"));
+		assertEquals(5, clanMemberNearbyMinutesWrittenAs("[3]"));
+	}
+
+	private int clanMemberNearbyMinutesWrittenAs(String value)
+	{
+		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"clanMemberNearbyMinutes\":" + value + ",\"tasks\"");
+		return parser.parse(json).orElseThrow().getClanMemberNearbyMinutes();
+	}
+
 	private int sameFightMinutesWrittenAs(String value)
 	{
 		String json = TestConfigs.VALID_JSON.replace("\"tasks\"", "\"sameFightMinutes\":" + value + ",\"tasks\"");

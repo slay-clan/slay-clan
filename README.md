@@ -21,7 +21,7 @@ Points go to your main when you play on an alt. Using several RuneLite profiles?
 
 - **One-time tasks** the first time you complete them, and **repeatable tasks** every time.
 - **Group tasks** only when everyone in the party is in the clan. Each player with the plugin posts their own.
-- **Valuable drops** at the Grand Exchange guide price. From a raid or instanced boss the bot asks you in Discord who you split with. A solo instance goes straight to review.
+- **Valuable drops** at the Grand Exchange guide price. The bot asks you in Discord who you split with. When no clan member was near you and nobody else helped with the kill, the drop goes straight to review as received on your own.
 - **Drops the Loot Tracker misses**, such as the Grand Hallowed Coffin, and untradeable pieces priced from the finished item.
 - **Personal bests** with a screenshot. The bot decides what makes the board.
 - **Activity** such as new collection log items, combat achievements and your progress, for the members hub. These give no points on their own.

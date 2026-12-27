@@ -35,6 +35,8 @@ import com.slayclan.clan.ClanInInstance;
 import com.slayclan.clan.ClanMembershipChecker;
 import com.slayclan.clan.ClanTeam;
 import com.slayclan.clan.MainGameWorld;
+import com.slayclan.clan.Sighting;
+import com.slayclan.clan.SoloKillWatch;
 import com.slayclan.config.CollectionLogFallback;
 import com.slayclan.config.RemoteConfig;
 import com.slayclan.config.RemoteConfigService;
@@ -115,6 +117,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -135,11 +138,14 @@ import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.ScriptCallbackEvent;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.NpcDespawned;
+import net.runelite.api.events.PlayerDespawned;
 import net.runelite.api.events.PlayerSpawned;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
@@ -290,6 +296,8 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	private final GameDataTaskEvaluator gameDataTaskEvaluator = new GameDataTaskEvaluator(taskMatcher, timedTaskFilter);
 	private final ClanMembershipChecker membershipChecker = new ClanMembershipChecker();
 	private final ClanInInstance clanInInstance = new ClanInInstance(() -> remoteConfigService.current());
+	Supplier<Instant> clock = Instant::now;
+	private final SoloKillWatch soloKillWatch = new SoloKillWatch(() -> remoteConfigService.current(), this::sightingOf, () -> clock.get());
 	private final MessageFormatter messageFormatter = new MessageFormatter();
 	private final LootRouter lootRouter = new LootRouter(this::gePriceOfItemNamed);
 	private final CollectionLogDetector collectionLogDetector = new CollectionLogDetector();
@@ -376,6 +384,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		if (client.getGameState() == GameState.LOGGED_IN)
 		{
 			clientThread.invoke(this::noteWhetherInInstance);
+			clientThread.invoke(soloKillWatch::onWorldEntered);
 			scheduleLoginChecks();
 			clientThread.invoke(this::showBuyInsOfAccountOnceKnown);
 		}
@@ -417,6 +426,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			configChangeRefresh.cancel(false);
 			configChangeRefresh = null;
 		}
+		clientThread.invoke(soloKillWatch::forget);
 		sidePanel.shutDown();
 		buyIns.stop();
 		clanCashQuestions.stop();
@@ -531,21 +541,25 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 				break;
 			case HOPPING:
 				clanInInstance.forget(Instant.now());
+				soloKillWatch.onHop();
 				endSessionUntilLoggedInAgain();
 				break;
 			case CONNECTION_LOST:
 				clanInInstance.onConnectionLost();
+				soloKillWatch.onLoggedOutOrDisconnected();
 				endSessionUntilLoggedInAgain();
 				break;
 			case LOGIN_SCREEN:
 				buyInAccountPending = false;
 				buyIns.loggedOut();
 				clanInInstance.forget(Instant.now());
+				soloKillWatch.onLoggedOutOrDisconnected();
 				onSessionEnd();
 				notSent.forget();
 				break;
 			case LOGGED_IN:
 				noteWhetherInInstance();
+				soloKillWatch.onWorldEntered();
 				if (loginPending)
 				{
 					loginPending = false;
@@ -688,10 +702,29 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onPlayerSpawned(PlayerSpawned event)
 	{
+		soloKillWatch.onPlayerAppeared(event.getPlayer());
 		if (clanInInstance.isInside())
 		{
 			seeInInstance(event.getPlayer());
 		}
+	}
+
+	@Subscribe
+	public void onPlayerDespawned(PlayerDespawned event)
+	{
+		soloKillWatch.onPlayerGone(event.getPlayer());
+	}
+
+	@Subscribe
+	public void onNpcDespawned(NpcDespawned event)
+	{
+		soloKillWatch.onNpcGone(event.getNpc());
+	}
+
+	@Subscribe
+	public void onHitsplatApplied(HitsplatApplied event)
+	{
+		soloKillWatch.onHit(event.getActor(), event.getHitsplat());
 	}
 
 	// A player already standing in the instance when it loaded may never spawn again
@@ -709,14 +742,30 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		{
 			return;
 		}
-		RemoteConfig remoteConfig = remoteConfigService.current();
-		ClanSettings clan = client.getClanSettings();
-		if (cannotCheckClanOf(player, clan, remoteConfig))
+		Sighting sighting = sightingOf(player);
+		if (sighting == Sighting.UNCHECKED)
 		{
 			clanInInstance.onUncheckedPlayer();
 			return;
 		}
-		clanInInstance.onOtherPlayer(!membershipChecker.membersAmong(clan, remoteConfig.getClanName(), List.of(player.getName())).isEmpty());
+		clanInInstance.onOtherPlayer(sighting == Sighting.CLAN_MEMBER);
+	}
+
+	private Sighting sightingOf(Player player)
+	{
+		if (!isOtherPlayer(player))
+		{
+			return Sighting.NOT_A_CLAN_MEMBER;
+		}
+		RemoteConfig remoteConfig = remoteConfigService.current();
+		ClanSettings clan = client.getClanSettings();
+		if (cannotCheckClanOf(player, clan, remoteConfig))
+		{
+			return Sighting.UNCHECKED;
+		}
+		return membershipChecker.membersAmong(clan, remoteConfig.getClanName(), List.of(player.getName())).isEmpty()
+			? Sighting.NOT_A_CLAN_MEMBER
+			: Sighting.CLAN_MEMBER;
 	}
 
 	private boolean isOtherPlayer(Player player)
@@ -1014,6 +1063,7 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		soloKillWatch.onTick(() -> client.getTopLevelWorldView().players());
 		if (clanInInstance.onTick())
 		{
 			seePlayersAlreadyInInstance();
@@ -2057,12 +2107,10 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 		Instant completedAt = Instant.now();
 		String account = account();
 		List<PostPayload> posts = new ArrayList<>();
+		DropOrigin origin = new DropOrigin(source, team, withoutClanMembers(source, account, team));
 		for (ValuableDrop drop : drops)
 		{
-			posts.add(team
-				.map(clanTeam -> messageFormatter.buildDrop(account, drop, new DropOrigin(source, clanTeam,
-					clanInInstance.withoutClanMembers(account, clanTeam.getClanMembers())), completedAt))
-				.orElseGet(() -> messageFormatter.buildDrop(account, drop, source, completedAt)));
+			posts.add(messageFormatter.buildDrop(account, drop, origin, completedAt));
 		}
 		for (LootMatch match : lootMatches)
 		{
@@ -2109,6 +2157,35 @@ public class SlayClanPlugin extends Plugin implements BotAnswers
 			log.info("No DROP task in the clan config, so {}",
 				remoteConfig.getPieceDrops().isEmpty() ? "valuable drops are not posted" : "only piece drops are posted");
 		}
+	}
+
+	private Optional<Boolean> withoutClanMembers(String source, String account, Optional<ClanTeam> team)
+	{
+		if (outsideInstance(lootTrigger(source)))
+		{
+			return wasAloneOutsideInstance(source) ? Optional.of(true) : Optional.empty();
+		}
+		return team
+			.flatMap(clanTeam -> clanInInstance.withoutClanMembers(account, clanTeam.getClanMembers()))
+			.filter(without -> !isDoubtfulYes(without, source));
+	}
+
+	private boolean isDoubtfulYes(boolean withoutClanMembers, String source)
+	{
+		return withoutClanMembers && mayHaveBeenHelpedByAnAlt(source);
+	}
+
+	// An item known only from the collection log does not say what it came from, so it may be from a team's chest
+	private boolean wasAloneOutsideInstance(String source)
+	{
+		return !UntrackedDrops.COLLECTION_LOG_SOURCE.equals(source) && soloKillWatch.noClanMemberNearby() && !soloKillWatch.foughtWithOthers();
+	}
+
+	// A clan mate on an alt outside the clan looks like a stranger. Teammates always hurt the same monsters in a raid, so
+	// there it would say nothing and the party list alone decides
+	private boolean mayHaveBeenHelpedByAnAlt(String source)
+	{
+		return !RAID_CHEST_SOURCES.contains(source) && soloKillWatch.foughtWithOthers();
 	}
 
 	// The collection log line says nothing about where the item came from, so whoever stands nearby is no team
