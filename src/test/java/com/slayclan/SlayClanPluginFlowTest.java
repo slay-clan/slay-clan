@@ -44,6 +44,7 @@ import com.slayclan.panel.RetryRounds;
 import com.slayclan.panel.SidePanel;
 import com.slayclan.progress.TaskProgressStore;
 import com.slayclan.raid.RaidParticipantReader;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -83,6 +84,7 @@ import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.PlayerDespawned;
 import net.runelite.api.events.PlayerSpawned;
 import net.runelite.api.events.ScriptPostFired;
 import net.runelite.api.events.ScriptPreFired;
@@ -223,6 +225,7 @@ public class SlayClanPluginFlowTest
 	private final Set<String> judged = new HashSet<>();
 	private final List<Player> playersInView = new ArrayList<>();
 	private int tick = 100;
+	private Instant now = Instant.parse("2026-12-28T12:00:00Z");
 
 	@Before
 	public void setUp()
@@ -295,6 +298,7 @@ public class SlayClanPluginFlowTest
 			.thenAnswer(invocation -> judged.contains(judgementKey(invocation.getArgument(0), invocation.getArgument(1))));
 		doAnswer(invocation -> judged.add(judgementKey(invocation.getArgument(0), invocation.getArgument(1))))
 			.when(progressStore).markJudgedFromGameData(anyString(), anyLong());
+		plugin.clock = () -> now;
 		plugin.startUp();
 	}
 
@@ -2767,15 +2771,150 @@ public class SlayClanPluginFlowTest
 	}
 
 	@Test
-	public void openWorldDropNeverSaysItWasWithoutClanMembers()
+	public void openWorldDropRightAfterLoggingInLeavesOutWhetherClanMembersWereThere()
 	{
 		tasks(dropsFrom500k());
-		when(worldView.isInstance()).thenReturn(false);
+		playOnTheOpenWorldFor(0);
+
+		assertNull(withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropWithNobodyNearbySaysItWasWithoutClanMembersAndNamesNoTeam()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+
+		assertEquals("yes", withoutClanMembersOnABarrowsDrop());
+		assertNull(postedDrop().get("Party"));
+		assertNull(postedDrop().get("Clan team"));
+	}
+
+	@Test
+	public void openWorldDropWithAClanMemberNearbyLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+		clanMateAround("Raidbuddy");
+
+		assertNull(withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropFourMinutesAfterAClanMemberWalkedAwayLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+		clanMateWalksPast("Raidbuddy");
+		minutesPass(4);
+
+		assertNull(withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropFiveMinutesAfterAClanMemberWalkedAwaySaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+		clanMateWalksPast("Raidbuddy");
+		minutesPass(5);
+
+		assertEquals("yes", withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropRightAfterHoppingAwayFromAClanMemberLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+		clanMateAround("Raidbuddy");
+		ticks(1);
+		playersInView.clear();
+		gameState(GameState.HOPPING);
 		gameState(GameState.LOGGED_IN);
 
-		loot("Callisto", "Voidwaker hilt", 30_000_000L);
+		assertNull(withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropRightAfterReconnectingLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+		reconnect();
+
+		assertNull(withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropRightAfterLoggingOutAndInAgainLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+		gameState(GameState.LOGIN_SCREEN);
+		minutesPass(10);
+		gameState(GameState.LOGGED_IN);
+
+		assertNull(withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropNextToAClanMemberWhoWasThereWhenThePluginWasTurnedOnDuringLoadingLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		playersInView.add(clanMate("Raidbuddy"));
+		when(client.getGameState()).thenReturn(GameState.LOADING);
+		plugin.startUp();
+		playOnTheOpenWorldFor(0);
+		ticks(1);
+		minutesPass(5);
+
+		assertNull(withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropNextToAClanMemberWhoWasThereWhenThePluginWasTurnedOnLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		playersInView.add(clanMate("Raidbuddy"));
+		turnThePluginOnWhileLoggedIn(false);
+		ticks(1);
+		minutesPass(5);
+
+		assertNull(withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropWithSomebodyOutsideTheClanNearbySaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+		outsiderAround();
+
+		assertEquals("yes", withoutClanMembersOnABarrowsDrop());
+	}
+
+	@Test
+	public void openWorldDropKnownOnlyFromTheCollectionLogLeavesOutWhetherClanMembersWereThere()
+	{
+		tasks(dropsFrom500k());
+		playOnTheOpenWorldFor(5);
+
+		loot(UntrackedDrops.COLLECTION_LOG_SOURCE, "Ring of endurance", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	@Test
+	public void raidDropWithOnlyStrangersInThePartySaysItWasWithoutClanMembers()
+	{
+		tasks(dropsFrom500k());
+		enterInstance();
+		raidPartyOf(ME, OUTSIDER);
+
+		loot("Tombs of Amascut", "Tumeken's shadow (uncharged)", 1_000_000_000L);
+
+		assertEquals("yes", postedDrop().get(WITHOUT_CLAN_MEMBERS));
 	}
 
 	@Test
@@ -2891,6 +3030,32 @@ public class SlayClanPluginFlowTest
 		loot("Vorkath", "Dragonbone necklace", 30_000_000L);
 
 		assertNull(postedDrop().get(WITHOUT_CLAN_MEMBERS));
+	}
+
+	private void playOnTheOpenWorldFor(int minutes)
+	{
+		when(worldView.isInstance()).thenReturn(false);
+		gameState(GameState.LOGGED_IN);
+		minutesPass(minutes);
+	}
+
+	private void minutesPass(int minutes)
+	{
+		now = now.plus(Duration.ofMinutes(minutes));
+	}
+
+	private String withoutClanMembersOnABarrowsDrop()
+	{
+		loot("Barrows", "Dharok's helm", 2_000_000L);
+		return postedDrop().get(WITHOUT_CLAN_MEMBERS);
+	}
+
+	private void clanMateWalksPast(String name)
+	{
+		Player mate = clanMate(name);
+		appears(mate);
+		playersInView.remove(mate);
+		plugin.onPlayerDespawned(new PlayerDespawned(mate));
 	}
 
 	private void enterInstance()

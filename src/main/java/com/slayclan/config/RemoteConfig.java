@@ -12,6 +12,7 @@ public class RemoteConfig
 {
 	// Long enough to die, regear and walk back into an instance a clan member kept open
 	public static final int DEFAULT_SAME_FIGHT_MINUTES = 10;
+	public static final int DEFAULT_CLAN_MEMBER_NEARBY_MINUTES = 5;
 
 	private String clanName;
 	/** Only the tasks this plugin version detects and posts. */
@@ -38,6 +39,8 @@ public class RemoteConfig
 	private BuyInSettings buyIns = BuyInSettings.OFF;
 	/** Counted from leaving an instance where a clan member was seen. */
 	private int sameFightMinutes = DEFAULT_SAME_FIGHT_MINUTES;
+	/** Counted from when a clan member was last in view. */
+	private int clanMemberNearbyMinutes = DEFAULT_CLAN_MEMBER_NEARBY_MINUTES;
 	private List<String> rewardContainers;
 	private CollectionLogFallback collectionLogFallback;
 
